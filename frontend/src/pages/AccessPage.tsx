@@ -31,7 +31,8 @@ export function AccessPage() {
   return (
     <>
       <PageHeader title="Users & access" description="Who can access this tenant, and what they are allowed to do." />
-      <Tabs defaultValue={canUsers ? 'members' : 'roles'} keepMounted={false}>
+      {/* Remount when permissions load so the first visible tab is selected. */}
+      <Tabs key={canUsers ? 'users' : 'roles-only'} defaultValue={canUsers ? 'members' : 'roles'} keepMounted={false}>
         <Tabs.List mb="md">
           {canUsers && <Tabs.Tab value="members">Members</Tabs.Tab>}
           {canUsers && <Tabs.Tab value="groups">Groups</Tabs.Tab>}
@@ -565,7 +566,7 @@ function RolesTab({ tenantId, canManage }: { tenantId: string; canManage: boolea
                     <Table.Td>
                       <Group gap={4}>
                         {r.permissions.map((code) => (
-                          <Badge key={code} size="xs" variant="outline">
+                          <Badge key={code} size="xs" variant="outline" tt="none">
                             {code}
                           </Badge>
                         ))}

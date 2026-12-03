@@ -15,7 +15,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text size="sm">{children}</Text>
+      <Text size="sm" component="div">
+        {children}
+      </Text>
     </div>
   )
 }
@@ -221,6 +223,7 @@ export function AutomationDetailPage() {
                   autosize
                   minRows={3}
                   maxLength={4000}
+                  data-autofocus
                   value={notes}
                   onChange={(e) => setNotes(e.currentTarget.value)}
                 />

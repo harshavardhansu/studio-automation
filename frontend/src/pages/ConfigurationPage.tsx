@@ -172,7 +172,6 @@ export function ConfigurationPage() {
               required
               autosize
               minRows={3}
-              formatOnBlur
               value={draft.value}
               onChange={(value) => setDraft({ ...draft, value })}
               error={parsed.ok ? undefined : 'Enter valid JSON, e.g. 30, "text", true or {"a": 1}'}
