@@ -1,0 +1,39 @@
+# Local development services for STUDIO AUTOMATION.
+# Values marked :? must be set in .env (copy .env.example). Ports bind to localhost only.
+name: studio-automation
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: studio_automation
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD: ${STUDIO_DB_MIGRATION_PASSWORD:?Set STUDIO_DB_MIGRATION_PASSWORD in .env}
+      STUDIO_DB_APP_PASSWORD: ${STUDIO_DB_APP_PASSWORD:?Set STUDIO_DB_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studio -d studio_automation"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    # Dev mode keeps Keycloak's own data inside the container; the realm below is re-imported
+    # whenever the container is recreated. Production uses a persistent database (see docs).
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8180"
+    volumes:
+      - ./infra/keycloak/realm-studio-automation.json:/opt/keycloak/data/import/realm-studio-automation.json:ro
+
+volumes:
+  postgres-data:

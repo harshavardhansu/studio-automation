@@ -28,7 +28,7 @@ import com.studioautomation.platform.shared.security.SecurityConfiguration;
  * Verifies the platform-wide API conventions: authentication is required by default and
  * errors are returned as RFC 9457 Problem Details without leaking internals.
  */
-@WebMvcTest(controllers = ApiConventionsTests.ProbeController.class)
+@WebMvcTest(controllers = ApiConventionsTests.ProbeController.class, useDefaultFilters = false)
 @Import({SecurityConfiguration.class, ApiExceptionHandler.class, ApiConventionsTests.ProbeController.class})
 class ApiConventionsTests {
 

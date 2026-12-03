@@ -7,21 +7,23 @@ spring:
   threads:
     virtual:
       enabled: true
+  # The application connects as a restricted role (member of studio_app) so that row-level
+  # security applies. Migrations run as the schema owner with separate credentials.
   datasource:
     url: ${STUDIO_DB_URL:jdbc:postgresql://localhost:5432/studio_automation}
-    username: ${STUDIO_DB_USERNAME:studio}
-    password: ${STUDIO_DB_PASSWORD:}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
+    username: ${STUDIO_DB_APP_USERNAME:studio_app_user}
+    password: ${STUDIO_DB_APP_PASSWORD:}
   flyway:
     locations: classpath:db/migration
+    user: ${STUDIO_DB_MIGRATION_USERNAME:studio}
+    password: ${STUDIO_DB_MIGRATION_PASSWORD:}
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${STUDIO_OIDC_ISSUER_URI:http://localhost:8180/realms/studio-automation}
+          # Tokens must be issued for this API, not merely by the trusted issuer.
+          audiences: ${STUDIO_OIDC_AUDIENCE:studio-api}
 
 server:
   shutdown: graceful
@@ -46,11 +48,24 @@ info:
   product:
     name: STUDIO AUTOMATION
 
+studio:
+  bootstrap:
+    # First platform administrator for an empty installation (see PlatformAdminBootstrap).
+    platform-admin-email: ${STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL:}
+
 springdoc:
   api-docs:
     path: /api/openapi
   swagger-ui:
     path: /api/docs
+
+---
+# Local development: reads settings from the repository's .env file (never committed).
+spring:
+  config:
+    activate:
+      on-profile: local
+    import: optional:file:../.env[.properties]
 
 ---
 # Production-like profiles: structured JSON logs, no interactive API docs.

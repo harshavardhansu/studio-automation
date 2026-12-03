@@ -1,0 +1,159 @@
+{
+  "realm": "studio-automation",
+  "displayName": "STUDIO AUTOMATION",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "passwordPolicy": "length(12)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "eventsEnabled": true,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "CODE_TO_TOKEN_ERROR"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "clients": [
+    {
+      "clientId": "studio-web",
+      "name": "STUDIO AUTOMATION Web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "studio-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "studio-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "studio-dev-tester",
+      "name": "Local API smoke tests (dev realm only)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "studio-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "studio-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "platform.admin",
+      "email": "platform.admin@studio.local",
+      "emailVerified": true,
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Studio-Dev-Only-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "tenant.admin",
+      "email": "tenant.admin@studio.local",
+      "emailVerified": true,
+      "firstName": "Tenant",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Studio-Dev-Only-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "developer",
+      "email": "developer@studio.local",
+      "emailVerified": true,
+      "firstName": "Dana",
+      "lastName": "Developer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Studio-Dev-Only-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "viewer",
+      "email": "viewer@studio.local",
+      "emailVerified": true,
+      "firstName": "Vic",
+      "lastName": "Viewer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Studio-Dev-Only-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "outsider",
+      "email": "outsider@studio.local",
+      "emailVerified": true,
+      "firstName": "Olly",
+      "lastName": "Outsider",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Studio-Dev-Only-2026!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
