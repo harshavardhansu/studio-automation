@@ -27,7 +27,7 @@ export type Dashboard = {
     active: number
     archived: number
     byCriticality: Record<Criticality, number>
-    draftVersions: number
+    publishedVersions: number
   } | null
   environments: number | null
   members: number | null
@@ -95,6 +95,9 @@ export type AutomationVersion = {
   versionNumber: number
   status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'
   changeNotes: string
+  schemaVersion: string | null
+  /** Null for versions registered before workflow definitions existed. */
+  definitionHash: string | null
   createdBy: string
   createdByEmail: string
   createdAt: string

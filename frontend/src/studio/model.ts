@@ -1,0 +1,285 @@
+// Pure editing operations on a workflow definition. The Studio keeps the definition as its single
+// source of state; the canvas is derived from it.
+
+import type {
+  ActivitySpec,
+  Argument,
+  Connection,
+  PortSpec,
+  Position,
+  ValidationIssue,
+  WorkflowDefinition,
+  WorkflowNode,
+} from './types'
+
+export const MAX_PARALLEL_BRANCHES = 10
+
+/** Output ports of a node, including those defined by its configuration (mirrors ActivityCatalog.ports). */
+export function portsOf(node: WorkflowNode, spec: ActivitySpec | undefined): PortSpec[] {
+  if (!spec) return []
+  const ports: PortSpec[] = []
+  if (spec.dynamicPorts === 'cases') {
+    const cases = Array.isArray(node.config?.cases) ? (node.config.cases as Record<string, unknown>[]) : []
+    for (const c of cases) {
+      if (typeof c?.port === 'string' && c.port.trim() !== '') ports.push({ name: c.port, label: c.port, kind: 'FLOW' })
+    }
+  }
+  if (spec.dynamicPorts === 'branches') {
+    const raw = node.config?.branches
+    const count = typeof raw === 'number' && Number.isFinite(raw) ? raw : 2
+    for (let i = 1; i <= Math.min(count, MAX_PARALLEL_BRANCHES); i++) {
+      ports.push({ name: `branch-${i}`, label: `Branch ${i}`, kind: 'REGION' })
+    }
+  }
+  return [...ports, ...spec.ports]
+}
+
+/** A new node id that is unique in the definition and valid for the schema (letters, digits, - and _). */
+export function newNodeId(definition: WorkflowDefinition, type: string): string {
+  const base = type.replace(/[^A-Za-z0-9]/g, '') || 'node'
+  const taken = new Set(definition.nodes.map((n) => n.id))
+  for (let i = 1; ; i++) {
+    const id = `${base}${i}`
+    if (!taken.has(id)) return id
+  }
+}
+
+/** The configuration a freshly added activity starts with: defaults, plus empty lists for required lists. */
+export function defaultConfig(spec: ActivitySpec): Record<string, unknown> {
+  const config: Record<string, unknown> = {}
+  for (const field of spec.fields) {
+    if (field.defaultValue !== null && field.defaultValue !== undefined) {
+      config[field.name] = field.defaultValue
+    } else if (field.kind === 'ASSIGNMENTS' || field.kind === 'CASES') {
+      config[field.name] = []
+    } else if (field.kind === 'OUTPUT_MAPPINGS') {
+      config[field.name] = {}
+    }
+  }
+  return config
+}
+
+export function addNode(
+  definition: WorkflowDefinition,
+  spec: ActivitySpec,
+  position: Position,
+): { definition: WorkflowDefinition; id: string } {
+  const id = newNodeId(definition, spec.type)
+  const node: WorkflowNode = { id, type: spec.type, label: spec.label, config: defaultConfig(spec) }
+  return {
+    id,
+    definition: {
+      ...definition,
+      nodes: [...definition.nodes, node],
+      layout: { ...definition.layout, [id]: { x: Math.round(position.x), y: Math.round(position.y) } },
+    },
+  }
+}
+
+export function updateNode(definition: WorkflowDefinition, id: string, patch: Partial<WorkflowNode>): WorkflowDefinition {
+  return { ...definition, nodes: definition.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) }
+}
+
+export function setNodeConfig(definition: WorkflowDefinition, id: string, field: string, value: unknown): WorkflowDefinition {
+  return {
+    ...definition,
+    nodes: definition.nodes.map((n) => {
+      if (n.id !== id) return n
+      const config = { ...n.config }
+      if (value === undefined) delete config[field]
+      else config[field] = value
+      return { ...n, config }
+    }),
+  }
+}
+
+/** Removes nodes together with every connection that touches them. */
+export function removeNodes(definition: WorkflowDefinition, ids: string[]): WorkflowDefinition {
+  if (ids.length === 0) return definition
+  const gone = new Set(ids)
+  const layout = { ...definition.layout }
+  ids.forEach((id) => delete layout[id])
+  return {
+    ...definition,
+    nodes: definition.nodes.filter((n) => !gone.has(n.id)),
+    connections: (definition.connections ?? []).filter((c) => !gone.has(c.source) && !gone.has(c.target)),
+    layout,
+  }
+}
+
+export function connectionId(c: Connection): string {
+  return `${c.source}:${c.sourcePort}->${c.target}`
+}
+
+/** Adds a connection. An output port has at most one connection, so an existing one is replaced. */
+export function connect(definition: WorkflowDefinition, connection: Connection): WorkflowDefinition {
+  const others = (definition.connections ?? []).filter(
+    (c) => !(c.source === connection.source && c.sourcePort === connection.sourcePort),
+  )
+  return { ...definition, connections: [...others, connection] }
+}
+
+export function removeConnections(definition: WorkflowDefinition, ids: string[]): WorkflowDefinition {
+  if (ids.length === 0) return definition
+  const gone = new Set(ids)
+  return { ...definition, connections: (definition.connections ?? []).filter((c) => !gone.has(connectionId(c))) }
+}
+
+/** Drops connections from ports that no longer exist (after Switch cases or Parallel branches change). */
+export function pruneDanglingPorts(definition: WorkflowDefinition, specs: Map<string, ActivitySpec>): WorkflowDefinition {
+  const portNames = new Map(definition.nodes.map((n) => [n.id, new Set(portsOf(n, specs.get(n.type)).map((p) => p.name))]))
+  const connections = (definition.connections ?? []).filter((c) => portNames.get(c.source)?.has(c.sourcePort) ?? true)
+  return connections.length === (definition.connections ?? []).length ? definition : { ...definition, connections }
+}
+
+export function moveNode(definition: WorkflowDefinition, id: string, position: Position): WorkflowDefinition {
+  return { ...definition, layout: { ...definition.layout, [id]: { x: Math.round(position.x), y: Math.round(position.y) } } }
+}
+
+/** A position for a node that has none: to the right of the right-most node. */
+export function fallbackPosition(_definition: WorkflowDefinition, index: number): Position {
+  return { x: 80 + index * 220, y: 200 }
+}
+
+export function issuesByNode(issues: ValidationIssue[]): Map<string, ValidationIssue[]> {
+  const map = new Map<string, ValidationIssue[]>()
+  for (const issue of issues) {
+    if (!issue.nodeId) continue
+    map.set(issue.nodeId, [...(map.get(issue.nodeId) ?? []), issue])
+  }
+  return map
+}
+
+/** JSON with object keys sorted, for comparing definitions regardless of key order. */
+export function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+    }
+    return v
+  })
+}
+
+/**
+ * Whether two definitions mean the same thing for saving purposes. Nodes and connections are
+ * compared as sets (the backend stores them sorted); empty and missing optional values are equal.
+ */
+export function sameDefinition(a: WorkflowDefinition, b: WorkflowDefinition): boolean {
+  return stableStringify(normalize(a)) === stableStringify(normalize(b))
+}
+
+function normalize(d: WorkflowDefinition): unknown {
+  const clean = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(clean)
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {}
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (x === null || x === undefined || x === '') continue
+        out[k] = clean(x)
+      }
+      return out
+    }
+    return v
+  }
+  return clean({
+    ...d,
+    nodes: [...d.nodes].sort((x, y) => x.id.localeCompare(y.id)),
+    connections: [...(d.connections ?? [])].map(connectionId).sort(),
+  })
+}
+
+/** Parses a definition from an imported file; throws an Error with a readable message if it is not one. */
+export function parseImportedDefinition(text: string): WorkflowDefinition {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error('The file is not valid JSON.')
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('The file does not contain a workflow definition.')
+  const d = parsed as Partial<WorkflowDefinition>
+  if (typeof d.schemaVersion !== 'string') throw new Error('The file has no schemaVersion; it is not a workflow definition.')
+  if (!Array.isArray(d.nodes)) throw new Error('The file has no nodes list; it is not a workflow definition.')
+  return parsed as WorkflowDefinition
+}
+
+export const DRAG_TYPE = 'application/x-studio-activity'
+
+export const categoryColors: Record<string, string> = {
+  Flow: 'gray',
+  Data: 'blue',
+  Control: 'violet',
+  Loops: 'grape',
+  'Error handling': 'red',
+  Reuse: 'teal',
+  Integration: 'orange',
+  People: 'yellow',
+}
+
+function shorten(value: unknown, length = 38): string {
+  const text = typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value)
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text
+}
+
+/** One line describing what a node is configured to do. */
+export function nodeSummary(node: WorkflowNode): string {
+  const c = node.config ?? {}
+  switch (node.type) {
+    case 'if':
+    case 'while':
+      return shorten(c.condition)
+    case 'switch':
+      return shorten(c.value)
+    case 'log':
+      return shorten(c.message)
+    case 'assign': {
+      const list = Array.isArray(c.assignments) ? (c.assignments as { variable?: string; value?: string }[]) : []
+      if (list.length === 0) return 'No assignments'
+      const first = `${list[0].variable ?? '?'} = ${list[0].value ?? ''}`
+      return shorten(list.length > 1 ? `${first} (+${list.length - 1})` : first)
+    }
+    case 'forEach':
+      return shorten(`${String(c.itemVariable ?? '?')} in ${String(c.items ?? '?')}`)
+    case 'delay':
+      return shorten(`${String(c.seconds ?? '?')} s`)
+    case 'throw':
+      return shorten(c.code)
+    case 'tryCatch':
+      return shorten(c.errorVariable ? `error → ${String(c.errorVariable)}` : '')
+    case 'parallel':
+      return `${String(c.branches ?? 2)} branches`
+    case 'invokeWorkflow':
+      return c.version ? `version ${String(c.version)}` : ''
+    case 'httpRequest':
+      return shorten(`${String(c.method ?? 'GET')} ${String(c.url ?? '')}`)
+    case 'humanApproval':
+      return shorten(c.title)
+    case 'end': {
+      const outputs = c.outputs && typeof c.outputs === 'object' ? Object.keys(c.outputs) : []
+      return outputs.length ? `Sets ${outputs.join(', ')}` : ''
+    }
+    default:
+      return ''
+  }
+}
+
+/** Converts the text typed for an input into the value sent to the server, by the argument's type. */
+export function parseInput(text: string, arg: Pick<Argument, 'type'>): { value?: unknown; error?: string } {
+  if (text.trim() === '') return {}
+  switch (arg.type) {
+    case 'STRING':
+      return { value: text }
+    case 'INTEGER':
+      return /^-?\d+$/.test(text.trim()) ? { value: Number(text.trim()) } : { error: 'Enter a whole number.' }
+    case 'NUMBER':
+      return Number.isFinite(Number(text.trim())) ? { value: Number(text.trim()) } : { error: 'Enter a number.' }
+    case 'BOOLEAN':
+      return text.trim() === 'true' || text.trim() === 'false' ? { value: text.trim() === 'true' } : { error: 'Enter true or false.' }
+    default:
+      try {
+        return { value: JSON.parse(text) }
+      } catch {
+        return arg.type === 'ANY' ? { value: text } : { error: 'Enter JSON, for example [1, 2] or {"a": 1}.' }
+      }
+  }
+}

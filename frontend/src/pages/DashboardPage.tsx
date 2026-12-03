@@ -49,7 +49,7 @@ export function DashboardPage() {
               <Stat label="Active automations" value={d.automations?.active} to={`${base}/automations`} />
               <Stat label="Environments" value={d.environments} to={`${base}/environments`} />
               <Stat label="Members" value={d.members} to={`${base}/access`} />
-              <Stat label="Draft versions" value={d.automations?.draftVersions} />
+              <Stat label="Published versions" value={d.automations?.publishedVersions} />
             </SimpleGrid>
 
             {d.automations && (

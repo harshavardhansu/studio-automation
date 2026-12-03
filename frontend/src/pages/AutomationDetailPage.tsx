@@ -1,4 +1,5 @@
-import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Modal, SimpleGrid, Stack, Table, Text, Textarea, Title } from '@mantine/core'
+import { Anchor, Badge, Breadcrumbs, Button, Card, Modal, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { IconSitemap } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -28,8 +29,6 @@ export function AutomationDetailPage() {
   const api = useApi()
   const { permissions } = useAccess(tenantId)
   const [editing, setEditing] = useState(false)
-  const [registering, setRegistering] = useState(false)
-  const [notes, setNotes] = useState('')
 
   const automation = useQuery({
     queryKey: ['tenant', tenantId, 'automations', automationId],
@@ -52,15 +51,6 @@ export function AutomationDetailPage() {
     invalidate,
     successMessage: 'Automation saved',
     onSuccess: () => setEditing(false),
-  })
-  const register = useActionMutation({
-    action: () => api.post<AutomationVersion>(tenantApi(tenantId, `/automations/${automationId}/versions`), { changeNotes: notes }),
-    invalidate,
-    successMessage: (v) => `Version ${v.versionNumber} registered`,
-    onSuccess: () => {
-      setRegistering(false)
-      setNotes('')
-    },
   })
   const retire = useActionMutation({
     action: (versionId: string) =>
@@ -86,6 +76,9 @@ export function AutomationDetailPage() {
               actions={
                 <>
                   <StatusBadge value={a.status} />
+                  <Button component={Link} to={`/t/${tenantId}/automations/${a.id}/studio`} leftSection={<IconSitemap size={16} />}>
+                    {canManage && a.status === 'ACTIVE' ? 'Open in Studio' : 'View workflow'}
+                  </Button>
                   {canManage && (
                     <Button variant="default" onClick={() => setEditing(true)}>
                       Edit
@@ -128,21 +121,13 @@ export function AutomationDetailPage() {
               </Card>
 
               <div>
-                <Group justify="space-between" mb="sm">
-                  <Title order={4}>Version registry</Title>
-                  {canManage && a.status === 'ACTIVE' && (
-                    <Button size="xs" onClick={() => setRegistering(true)}>
-                      Register version
-                    </Button>
-                  )}
-                </Group>
-                <Alert color="gray" variant="light" mb="sm">
-                  Versions are registry records in this release. Workflow definitions and publishing are added with Studio (Phase 2).
-                </Alert>
+                <Title order={4} mb="sm">
+                  Versions
+                </Title>
                 <QueryState query={versions}>
                   {(items) =>
                     items.length === 0 ? (
-                      <EmptyState>No versions registered.</EmptyState>
+                      <EmptyState>No versions yet. Design the workflow in the Studio and publish it.</EmptyState>
                     ) : (
                       <Table.ScrollContainer minWidth={600}>
                         <Table striped>
@@ -151,14 +136,24 @@ export function AutomationDetailPage() {
                               <Table.Th>Version</Table.Th>
                               <Table.Th>Status</Table.Th>
                               <Table.Th>Change notes</Table.Th>
-                              <Table.Th>Registered</Table.Th>
+                              <Table.Th>Created</Table.Th>
                               <Table.Th />
                             </Table.Tr>
                           </Table.Thead>
                           <Table.Tbody>
                             {items.map((v) => (
                               <Table.Tr key={v.id}>
-                                <Table.Td>v{v.versionNumber}</Table.Td>
+                                <Table.Td>
+                                  {v.definitionHash ? (
+                                    <Anchor component={Link} to={`/t/${tenantId}/automations/${a.id}/studio?version=${v.id}`} size="sm">
+                                      v{v.versionNumber}
+                                    </Anchor>
+                                  ) : (
+                                    <Text size="sm" title="Registered before workflow definitions existed">
+                                      v{v.versionNumber}
+                                    </Text>
+                                  )}
+                                </Table.Td>
                                 <Table.Td>
                                   <StatusBadge value={v.status} />
                                 </Table.Td>
@@ -215,27 +210,6 @@ export function AutomationDetailPage() {
                 onCancel={() => setEditing(false)}
                 onSubmit={(values) => update.mutate(values)}
               />
-            </Modal>
-            <Modal opened={registering} onClose={() => setRegistering(false)} title="Register version">
-              <Stack>
-                <Textarea
-                  label="Change notes"
-                  autosize
-                  minRows={3}
-                  maxLength={4000}
-                  data-autofocus
-                  value={notes}
-                  onChange={(e) => setNotes(e.currentTarget.value)}
-                />
-                <Group justify="flex-end">
-                  <Button variant="default" onClick={() => setRegistering(false)}>
-                    Cancel
-                  </Button>
-                  <Button loading={register.isPending} onClick={() => register.mutate(undefined)}>
-                    Register
-                  </Button>
-                </Group>
-              </Stack>
             </Modal>
           </>
         )

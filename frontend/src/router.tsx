@@ -13,6 +13,7 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { PlatformPage } from './pages/PlatformPage'
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
 import { WorkspacesPage } from './pages/WorkspacesPage'
+import { StudioPage } from './studio/StudioPage'
 
 export const router = createBrowserRouter([
   {
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
           { path: 'workspaces/:workspaceId', element: <WorkspaceDetailPage /> },
           { path: 'automations', element: <AutomationsPage /> },
           { path: 'automations/:automationId', element: <AutomationDetailPage /> },
+          { path: 'automations/:automationId/studio', element: <StudioPage /> },
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'access', element: <AccessPage /> },
           { path: 'audit', element: <AuditPage /> },

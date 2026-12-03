@@ -10,6 +10,8 @@ export class ApiError extends Error {
   readonly title: string
   readonly errors: FieldError[]
   readonly errorId?: string
+  /** The full problem body, for extension members such as workflow validation issues. */
+  readonly problem: Record<string, unknown>
 
   constructor(status: number, problem: Record<string, unknown> | undefined) {
     const detail = typeof problem?.detail === 'string' ? problem.detail : `Request failed with status ${status}`
@@ -19,6 +21,7 @@ export class ApiError extends Error {
     this.title = typeof problem?.title === 'string' ? problem.title : 'Request failed'
     this.errors = Array.isArray(problem?.errors) ? (problem.errors as FieldError[]) : []
     this.errorId = typeof problem?.errorId === 'string' ? problem.errorId : undefined
+    this.problem = problem ?? {}
   }
 
   /** A single human-readable message including field errors and the support reference. */
@@ -80,9 +83,38 @@ export function useApi() {
       put: <T,>(path: string, body?: unknown) => request<T>('PUT', path, body),
       patch: <T,>(path: string, body: unknown) => request<T>('PATCH', path, body),
       del: (path: string) => request<void>('DELETE', path),
+      /** Downloads a file response and saves it under the server-provided file name. */
+      download: async (path: string, fallbackName: string) => {
+        const response = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        if (!response.ok) {
+          const text = await response.text()
+          let problem: Record<string, unknown> | undefined
+          try {
+            problem = text ? (JSON.parse(text) as Record<string, unknown>) : undefined
+          } catch {
+            problem = undefined
+          }
+          throw new ApiError(response.status, problem)
+        }
+        const disposition = response.headers.get('Content-Disposition') ?? ''
+        const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
+        saveFile(await response.blob(), name)
+      },
     }),
-    [request],
+    [request, token],
   )
+}
+
+/** Offers a blob to the user as a file download. */
+export function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function errorMessage(error: unknown): string {
