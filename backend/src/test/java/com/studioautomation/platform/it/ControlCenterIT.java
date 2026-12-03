@@ -8,8 +8,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
-/** Workspaces, projects, environments, automations and the version registry, persisted end to end. */
+/** Workspaces, projects, environments, automations and published versions, persisted end to end. */
 class ControlCenterIT extends IntegrationTestSupport {
 
     @Test
@@ -43,15 +44,22 @@ class ControlCenterIT extends IntegrationTestSupport {
         patchJson(tenantPath(tenant, "/automations/" + automation), as(admin), Map.of(
                 "name", "Invoice intake", "criticality", "LOW", "status", "ACTIVE", "version", 0), 409);
 
-        // Version registry numbers versions sequentially.
-        postJson(tenantPath(tenant, "/automations/" + automation + "/versions"), as(admin), Map.of("changeNotes", "Initial"), 201);
-        JsonNode v2 = postJson(tenantPath(tenant, "/automations/" + automation + "/versions"), as(admin), Map.of("changeNotes", "Fix"), 201);
+        // Publishing the saved workflow draft numbers versions sequentially.
+        String path = tenantPath(tenant, "/automations/" + automation);
+        JsonNode draft = getJson(path + "/workflow", as(admin), 200);
+        JsonNode saved = putJson(path + "/workflow", as(admin), Map.of("definition", draft.get("definition")), 200);
+        postJson(path + "/versions", as(admin), Map.of("changeNotes", "Initial", "draftVersion", saved.get("version").asLong()), 201);
+        ObjectNode changed = (ObjectNode) saved.get("definition").deepCopy();
+        changed.put("description", "Second revision");
+        saved = putJson(path + "/workflow", as(admin), Map.of("definition", changed, "version", saved.get("version").asLong()), 200);
+        JsonNode v2 = postJson(path + "/versions", as(admin),
+                Map.of("changeNotes", "Fix", "draftVersion", saved.get("version").asLong()), 201);
         assertThat(v2.get("versionNumber").asInt()).isEqualTo(2);
-        assertThat(v2.get("status").asString()).isEqualTo("DRAFT");
-        postJson(tenantPath(tenant, "/automations/" + automation + "/versions/" + v2.get("id").asString() + "/retire"), as(admin), null, 200);
-        JsonNode versions = getJson(tenantPath(tenant, "/automations/" + automation + "/versions"), as(admin), 200);
-        assertThat(versions.findValuesAsString("status")).containsExactly("RETIRED", "DRAFT");
-        assertThat(getJson(tenantPath(tenant, "/automations/" + automation), as(admin), 200).get("latestVersion").asInt()).isEqualTo(2);
+        assertThat(v2.get("status").asString()).isEqualTo("PUBLISHED");
+        postJson(path + "/versions/" + v2.get("id").asString() + "/retire", as(admin), null, 200);
+        JsonNode versions = getJson(path + "/versions", as(admin), 200);
+        assertThat(versions.findValuesAsString("status")).containsExactly("RETIRED", "PUBLISHED");
+        assertThat(getJson(path, as(admin), 200).get("latestVersion").asInt()).isEqualTo(2);
 
         // Search finds by tag and by text.
         assertThat(getJson(tenantPath(tenant, "/automations?q=sap"), as(admin), 200).get("totalItems").asLong()).isEqualTo(1);
@@ -65,7 +73,7 @@ class ControlCenterIT extends IntegrationTestSupport {
 
         JsonNode audit = getJson(tenantPath(tenant, "/audit-events?resourceType=automation&resourceId=" + automation), as(admin), 200);
         assertThat(audit.findValuesAsString("action")).contains("AUTOMATION_CREATED", "AUTOMATION_UPDATED",
-                "AUTOMATION_VERSION_REGISTERED", "AUTOMATION_VERSION_RETIRED");
+                "WORKFLOW_DRAFT_SAVED", "AUTOMATION_VERSION_PUBLISHED", "AUTOMATION_VERSION_RETIRED");
         JsonNode updateEvent = audit.get("items").findParents("action").stream()
                 .filter(e -> e.get("action").asString().equals("AUTOMATION_UPDATED")).findFirst().orElseThrow();
         assertThat(updateEvent.get("details").get("changes").get("criticality").get("to").asString()).isEqualTo("CRITICAL");
@@ -73,7 +81,7 @@ class ControlCenterIT extends IntegrationTestSupport {
         JsonNode dashboard = getJson(tenantPath(tenant, "/dashboard"), as(admin), 200);
         assertThat(dashboard.get("automations").get("active").asLong()).isEqualTo(1);
         assertThat(dashboard.get("automations").get("byCriticality").get("CRITICAL").asLong()).isEqualTo(1);
-        assertThat(dashboard.get("automations").get("draftVersions").asLong()).isEqualTo(1);
+        assertThat(dashboard.get("automations").get("publishedVersions").asLong()).isEqualTo(1);
         assertThat(dashboard.get("executions").get("available").asBoolean()).isFalse();
     }
 

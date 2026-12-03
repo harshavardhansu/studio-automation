@@ -28,8 +28,8 @@ import com.studioautomation.platform.shared.web.PageResponse;
 /**
  * Automation inventory and version registry.
  *
- * <p>In Phase 1 a version is a registry record (number, notes, status). Workflow definitions and
- * publishing arrive in Phase 2; until then a version can only be DRAFT or RETIRED.
+ * <p>Versions are created by publishing a workflow draft ({@link StudioService#publish}). Versions
+ * registered in Phase 1 have no definition and stay DRAFT or RETIRED.
  */
 @Service
 public class AutomationService {
@@ -56,7 +56,8 @@ public class AutomationService {
     }
 
     public record VersionView(UUID id, UUID automationId, int versionNumber, String status, String changeNotes,
-                              UUID createdBy, String createdByEmail, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+                              String schemaVersion, String definitionHash, UUID createdBy, String createdByEmail,
+                              OffsetDateTime createdAt, OffsetDateTime updatedAt) {
     }
 
     public record AutomationInput(String name, String description, String businessProcess, String criticality,
@@ -186,7 +187,8 @@ public class AutomationService {
     }
 
     private static final String SELECT_VERSION = """
-            select v.id, v.automation_id, v.version_number, v.status, v.change_notes, v.created_by,
+            select v.id, v.automation_id, v.version_number, v.status, v.change_notes, v.schema_version,
+                   v.definition_hash, v.created_by,
                    u.email as created_by_email, v.created_at, v.updated_at
               from automation_version v join app_user u on u.id = v.created_by
              where v.tenant_id = :t""";
@@ -197,28 +199,6 @@ public class AutomationService {
         return jdbc.sql(SELECT_VERSION + " and v.automation_id = :a order by v.version_number desc")
                 .param("t", TenantContext.require()).param("a", automationId)
                 .query(VersionView.class).list();
-    }
-
-    @Transactional
-    public VersionView createVersion(UUID automationId, String changeNotes) {
-        AutomationView automation = find(automationId);
-        access.require(Permission.AUTOMATION_MANAGE, automation.workspaceId());
-        if (!"ACTIVE".equals(automation.status())) {
-            throw ApiException.conflict("Versions cannot be registered for an archived automation.");
-        }
-        // Serialize version numbering per automation.
-        jdbc.sql("select id from automation where id = :a for update").param("a", automationId).query(UUID.class).single();
-        int next = jdbc.sql("select coalesce(max(version_number), 0) + 1 from automation_version where automation_id = :a")
-                .param("a", automationId).query(Integer.class).single();
-        UUID id = jdbc.sql("""
-                        insert into automation_version (tenant_id, automation_id, version_number, change_notes, created_by)
-                        values (:t, :a, :n, :notes, :by) returning id""")
-                .param("t", TenantContext.require()).param("a", automationId).param("n", next)
-                .param("notes", WorkspaceService.trim(changeNotes)).param("by", currentUser.get().id())
-                .query(UUID.class).single();
-        audit.record(currentUser.get().actor(), "AUTOMATION_VERSION_REGISTERED", "automation", automationId,
-                Map.of("versionId", id.toString(), "versionNumber", next));
-        return findVersion(id);
     }
 
     @Transactional
@@ -239,13 +219,13 @@ public class AutomationService {
         return findVersion(versionId);
     }
 
-    private AutomationView find(UUID id) {
+    AutomationView find(UUID id) {
         return jdbc.sql(SELECT + " and a.id = :id").param("t", TenantContext.require()).param("id", id)
                 .query(AutomationService::map).optional()
                 .orElseThrow(() -> ApiException.notFound("Automation"));
     }
 
-    private VersionView findVersion(UUID id) {
+    VersionView findVersion(UUID id) {
         return jdbc.sql(SELECT_VERSION + " and v.id = :id").param("t", TenantContext.require()).param("id", id)
                 .query(VersionView.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Automation version"));

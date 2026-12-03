@@ -34,7 +34,7 @@ public class DashboardService {
     }
 
     public record AutomationSummary(long total, long active, long archived, Map<String, Long> byCriticality,
-                                    long draftVersions) {
+                                    long publishedVersions) {
     }
 
     /** Executions are delivered by the orchestration engine (Phase 3); until then none exist. */
@@ -91,9 +91,9 @@ public class DashboardService {
             byCriticality.put(level, rows.stream().filter(r -> "ACTIVE".equals(r.status()) && level.equals(r.criticality()))
                     .mapToLong(Row::count).sum());
         }
-        long drafts = jdbc.sql("select count(*) from automation_version v join automation a on a.id = v.automation_id"
-                        + " where v.tenant_id = :t and v.status = 'DRAFT'" + filter)
+        long published = jdbc.sql("select count(*) from automation_version v join automation a on a.id = v.automation_id"
+                        + " where v.tenant_id = :t and v.status = 'PUBLISHED'" + filter)
                 .params(params).query(Long.class).single();
-        return new AutomationSummary(active + archived, active, archived, byCriticality, drafts);
+        return new AutomationSummary(active + archived, active, archived, byCriticality, published);
     }
 }

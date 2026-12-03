@@ -80,6 +80,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
         problem.setType(type(ex.kind()));
         problem.setTitle(ex.title());
+        ex.properties().forEach(problem::setProperty);
         return problem;
     }
 

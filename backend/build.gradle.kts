@@ -30,6 +30,8 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+	// Workflow expression language (Common Expression Language): sandboxed, type-checked, non-Turing-complete.
+	implementation("dev.cel:cel:0.15.0")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	runtimeOnly("org.postgresql:postgresql")
 	runtimeOnly("org.springframework.modulith:spring-modulith-actuator")

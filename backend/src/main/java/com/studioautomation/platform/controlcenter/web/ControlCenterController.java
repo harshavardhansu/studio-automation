@@ -81,8 +81,6 @@ class ControlCenterController {
                                    @NotNull @Pattern(regexp = LIFECYCLE) String status, @NotNull Long version) {
     }
 
-    record CreateVersionRequest(@Size(max = 4000) String changeNotes) {
-    }
 
     @GetMapping("/dashboard")
     Dashboard dashboard(@PathVariable UUID tenantId) {
@@ -186,13 +184,6 @@ class ControlCenterController {
     @GetMapping("/automations/{automationId}/versions")
     List<VersionView> versions(@PathVariable UUID tenantId, @PathVariable UUID automationId) {
         return automations.versions(automationId);
-    }
-
-    @PostMapping("/automations/{automationId}/versions")
-    @ResponseStatus(HttpStatus.CREATED)
-    VersionView createVersion(@PathVariable UUID tenantId, @PathVariable UUID automationId,
-                              @Valid @RequestBody CreateVersionRequest request) {
-        return automations.createVersion(automationId, request.changeNotes());
     }
 
     @PostMapping("/automations/{automationId}/versions/{versionId}/retire")
