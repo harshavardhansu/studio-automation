@@ -1,0 +1,181 @@
+import {
+  ActionIcon,
+  Alert,
+  AppShell,
+  Badge,
+  Burger,
+  Group,
+  Indicator,
+  Menu,
+  NavLink,
+  Select,
+  Stack,
+  Text,
+  Title,
+  Tooltip,
+} from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
+import {
+  IconAdjustments,
+  IconBell,
+  IconBuildingSkyscraper,
+  IconFolders,
+  IconGauge,
+  IconHistory,
+  IconLogout,
+  IconRobot,
+  IconServer2,
+  IconUsers,
+} from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { useAuth } from 'react-oidc-context'
+import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { useApi } from '../api/client'
+import { fetchBackendStatus } from '../api/health'
+import { useAccess, useMe } from '../api/hooks'
+
+type NavItem = { label: string; to: string; icon: ReactNode; visible: boolean; badge?: number }
+
+export function AppLayout() {
+  const [opened, { toggle, close }] = useDisclosure()
+  const auth = useAuth()
+  const me = useMe()
+  const { tenantId } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const api = useApi()
+  const access = useAccess(tenantId)
+  const unread = useQuery({
+    queryKey: ['tenant', tenantId, 'notifications', 'unread'],
+    queryFn: () => api.get<{ unread: number }>(`/tenants/${tenantId}/notifications/unread-count`),
+    enabled: !!tenantId,
+    refetchInterval: 30_000,
+  })
+  const backend = useQuery({ queryKey: ['backend-status'], queryFn: ({ signal }) => fetchBackendStatus(signal), refetchInterval: 30_000 })
+
+  const p = access.permissions
+  const base = tenantId ? `/t/${tenantId}` : ''
+  const tenantItems: NavItem[] = tenantId
+    ? [
+        { label: 'Dashboard', to: base, icon: <IconGauge size={18} />, visible: true },
+        { label: 'Workspaces', to: `${base}/workspaces`, icon: <IconFolders size={18} />, visible: p.canAnywhere('workspace:read') },
+        { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
+        { label: 'Environments', to: `${base}/environments`, icon: <IconServer2 size={18} />, visible: p.can('environment:read') },
+        { label: 'Users & access', to: `${base}/access`, icon: <IconUsers size={18} />, visible: p.can('user:read') || p.can('role:read') },
+        { label: 'Audit history', to: `${base}/audit`, icon: <IconHistory size={18} />, visible: p.can('audit:read') },
+        { label: 'Configuration', to: `${base}/configuration`, icon: <IconAdjustments size={18} />, visible: p.can('config:read') },
+        { label: 'Notifications', to: `${base}/notifications`, icon: <IconBell size={18} />, visible: true, badge: unread.data?.unread },
+      ]
+    : []
+
+  const tenants = me.data?.tenants ?? []
+  const currentTenant = tenants.find((t) => t.id === tenantId)
+
+  return (
+    <AppShell header={{ height: 56 }} navbar={{ width: 250, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="lg">
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
+            <Title order={4} style={{ whiteSpace: 'nowrap' }}>
+              STUDIO AUTOMATION
+            </Title>
+            {backend.data && backend.data !== 'UP' && (
+              <Badge color="red" variant="light">
+                Backend {backend.data}
+              </Badge>
+            )}
+          </Group>
+          <Group gap="xs" wrap="nowrap">
+            {tenantId && (
+              <Tooltip label="Notifications">
+                <Indicator disabled={!unread.data?.unread} label={unread.data?.unread} size={16}>
+                  <ActionIcon variant="subtle" aria-label="Notifications" onClick={() => navigate(`${base}/notifications`)}>
+                    <IconBell size={20} />
+                  </ActionIcon>
+                </Indicator>
+              </Tooltip>
+            )}
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="light" radius="xl" size="lg" aria-label="Account">
+                  {(me.data?.displayName ?? '?').slice(0, 1).toUpperCase()}
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>
+                  <Text size="sm" fw={500}>
+                    {me.data?.displayName}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {me.data?.email}
+                  </Text>
+                </Menu.Label>
+                <Menu.Divider />
+                <Menu.Item leftSection={<IconLogout size={16} />} onClick={() => void auth.signoutRedirect()}>
+                  Sign out
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="sm">
+        <Stack gap="sm">
+          {tenants.length > 0 && (
+            <Select
+              label="Tenant"
+              data={tenants.map((t) => ({ value: t.id, label: `${t.name} (${t.organizationName})` }))}
+              value={tenantId ?? null}
+              onChange={(value) => {
+                if (value) {
+                  navigate(`/t/${value}`)
+                  close()
+                }
+              }}
+              allowDeselect={false}
+              comboboxProps={{ withinPortal: true }}
+            />
+          )}
+          <Stack gap={2}>
+            {tenantItems
+              .filter((item) => item.visible)
+              .map((item) => (
+                <NavLink
+                  key={item.to}
+                  component={RouterNavLink}
+                  to={item.to}
+                  end={item.to === base}
+                  label={item.label}
+                  leftSection={item.icon}
+                  rightSection={item.badge ? <Badge size="xs" circle>{item.badge}</Badge> : undefined}
+                  onClick={close}
+                />
+              ))}
+          </Stack>
+          {me.data?.platformAdmin && (
+            <NavLink
+              component={RouterNavLink}
+              to="/platform"
+              label="Platform administration"
+              leftSection={<IconBuildingSkyscraper size={18} />}
+              onClick={close}
+            />
+          )}
+        </Stack>
+      </AppShell.Navbar>
+
+      <AppShell.Main>
+        {tenantId && me.data && !currentTenant && !location.pathname.startsWith('/platform') ? (
+          <Alert color="orange" title="Tenant not available">
+            You are not a member of this tenant, or your access was removed.
+          </Alert>
+        ) : (
+          <Outlet />
+        )}
+      </AppShell.Main>
+    </AppShell>
+  )
+}

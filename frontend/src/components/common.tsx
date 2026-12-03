@@ -1,0 +1,82 @@
+import { Alert, Badge, Center, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import type { ReactNode } from 'react'
+import { errorMessage } from '../api/client'
+
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+  return (
+    <Group justify="space-between" align="flex-start" mb="lg" wrap="wrap">
+      <Stack gap={4}>
+        <Title order={2}>{title}</Title>
+        {description && (
+          <Text c="dimmed" size="sm">
+            {description}
+          </Text>
+        )}
+      </Stack>
+      {actions && <Group gap="sm">{actions}</Group>}
+    </Group>
+  )
+}
+
+/** Renders loading and error states of a query; children render only when data is present. */
+export function QueryState<T>({
+  query,
+  children,
+}: {
+  query: { isPending: boolean; error: unknown; data: T | undefined }
+  children: (data: T) => ReactNode
+}) {
+  if (query.isPending) {
+    return (
+      <Center py="xl">
+        <Loader size="sm" />
+      </Center>
+    )
+  }
+  if (query.error) {
+    return (
+      <Alert color="red" title="Could not load data">
+        {errorMessage(query.error)}
+      </Alert>
+    )
+  }
+  return <>{query.data !== undefined && children(query.data)}</>
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <Text c="dimmed" ta="center" py="xl" size="sm">
+      {children}
+    </Text>
+  )
+}
+
+const statusColors: Record<string, string> = {
+  ACTIVE: 'green',
+  ARCHIVED: 'gray',
+  SUSPENDED: 'orange',
+  DISABLED: 'red',
+  PENDING: 'yellow',
+  DRAFT: 'blue',
+  PUBLISHED: 'green',
+  RETIRED: 'gray',
+  SUCCESS: 'green',
+  DENIED: 'orange',
+  FAILURE: 'red',
+  LOW: 'gray',
+  MEDIUM: 'blue',
+  HIGH: 'orange',
+  CRITICAL: 'red',
+  DEVELOPMENT: 'cyan',
+  TEST: 'violet',
+  STAGING: 'grape',
+  PRODUCTION: 'red',
+}
+
+export function StatusBadge({ value }: { value: string }) {
+  return (
+    <Badge color={statusColors[value] ?? 'gray'} variant="light">
+      {value}
+    </Badge>
+  )
+}

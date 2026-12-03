@@ -1,0 +1,45 @@
+import { createBrowserRouter } from 'react-router'
+import { RequireAuth } from './auth/RequireAuth'
+import { AppLayout } from './components/AppLayout'
+import { AccessPage } from './pages/AccessPage'
+import { AuditPage } from './pages/AuditPage'
+import { AutomationDetailPage } from './pages/AutomationDetailPage'
+import { AutomationsPage } from './pages/AutomationsPage'
+import { ConfigurationPage } from './pages/ConfigurationPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { EnvironmentsPage } from './pages/EnvironmentsPage'
+import { HomePage } from './pages/HomePage'
+import { NotificationsPage } from './pages/NotificationsPage'
+import { PlatformPage } from './pages/PlatformPage'
+import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
+import { WorkspacesPage } from './pages/WorkspacesPage'
+
+export const router = createBrowserRouter([
+  {
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/platform', element: <PlatformPage /> },
+      {
+        path: '/t/:tenantId',
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: 'workspaces', element: <WorkspacesPage /> },
+          { path: 'workspaces/:workspaceId', element: <WorkspaceDetailPage /> },
+          { path: 'automations', element: <AutomationsPage /> },
+          { path: 'automations/:automationId', element: <AutomationDetailPage /> },
+          { path: 'environments', element: <EnvironmentsPage /> },
+          { path: 'access', element: <AccessPage /> },
+          { path: 'audit', element: <AuditPage /> },
+          { path: 'configuration', element: <ConfigurationPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
+        ],
+      },
+      { path: '*', element: <HomePage /> },
+    ],
+  },
+])
