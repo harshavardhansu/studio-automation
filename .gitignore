@@ -13,3 +13,6 @@
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Database backups contain tenant data
+backups/

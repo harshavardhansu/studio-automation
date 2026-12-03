@@ -17,7 +17,9 @@ Every status report and claim about functionality uses one of: **VERIFIED**, **O
 
 - Java 25, 4-space indentation, constructor injection only.
 - Module boundaries per ADR-0003; never access another module's internal package or tables.
-- Schema changes only through Flyway migrations (`backend/src/main/resources/db/migration/V<n>__<description>.sql`); Hibernate validates but never generates schema.
+- Schema changes only through Flyway migrations (`backend/src/main/resources/db/migration/V<n>__<description>.sql`), run as the schema owner. The application connects as a restricted role.
+- Data access through `JdbcClient` with explicit SQL. Every tenant-owned query filters by `tenant_id`, and every new tenant-owned table gets a row-level security policy and composite foreign keys (ADR-0004).
+- Every state change publishes an audit record in the same transaction.
 - Configuration through `application.yml` with environment-variable overrides; secrets only from the environment or a secret store.
 - Tests that need a database use Testcontainers with a pinned PostgreSQL image.
 
@@ -29,4 +31,5 @@ Every status report and claim about functionality uses one of: **VERIFIED**, **O
 
 ## Git
 
-- `main` is always buildable. Work happens on short-lived branches merged through pull requests once CI passes.
+- `main` is always buildable; every push runs CI.
+- While a single developer builds the early phases, verified work is committed directly to `main`. Once others contribute, work moves to short-lived branches merged through pull requests after CI passes.

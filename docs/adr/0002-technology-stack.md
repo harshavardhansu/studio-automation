@@ -15,7 +15,7 @@ The platform must integrate with enterprise systems (SAP, Oracle, SOAP services,
 | Backend structure | One deployable modular monolith; boundaries enforced by Spring Modulith (see ADR-0003) | Meets the requirement to avoid unnecessary microservices while keeping modules separable later. |
 | AI and document intelligence (Phase 6) | Python service (FastAPI, Pydantic) | Best OCR, ML and LLM tooling. This is the only additional backend language. |
 | Frontend | React, TypeScript, Vite, Mantine, TanStack Query; React Flow (`@xyflow/react`) for the Studio canvas in Phase 2 | Widely supported; React Flow is the standard for node-based editors. |
-| Database | PostgreSQL 18; Flyway migrations; row-level security as a second tenant-isolation layer | Reliable transactional store that also covers work queues (`SKIP LOCKED`) and an outbox. |
+| Database | PostgreSQL 18; Flyway migrations; Spring `JdbcClient` with explicit SQL (no ORM); row-level security as an additional tenant-isolation layer (see ADR-0004) | Reliable transactional store that also covers work queues (`SKIP LOCKED`) and an outbox. |
 | Identity | Keycloak as the OIDC/SAML identity provider (login, SSO, MFA); authorization (roles, permissions, tenant scope) is enforced inside the platform | Avoids building login, MFA and federation ourselves. Swappable for any OIDC provider. |
 | API | REST under `/api/v1`, OpenAPI 3 contract (springdoc), RFC 9457 Problem Details for errors | Single contract shared by the frontend and future SDKs. |
 | Observability | Spring Boot Actuator, structured logs (ECS JSON); OpenTelemetry added in Phase 8 | Standards-based and vendor-neutral. |

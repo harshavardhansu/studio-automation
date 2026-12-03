@@ -184,6 +184,35 @@ class IdentityAndAccessIT extends IntegrationTestSupport {
     }
 
     @Test
+    void suspendedTenantRefusesItsMembersUntilReactivated() throws Exception {
+        String admin = unique("admin");
+        UUID tenant = newTenant(admin);
+        getJson(tenantPath(tenant, "/workspaces"), as(admin), 200);
+        String path = "/api/v1/platform/tenants/" + tenant;
+
+        long version = tenantVersion(tenant);
+        patchJson(path, as(admin), Map.of("status", "SUSPENDED", "version", version), 403);
+        JsonNode suspended = patchJson(path, as(PLATFORM_ADMIN), Map.of("status", "SUSPENDED", "version", version), 200);
+        assertThat(suspended.get("status").asString()).isEqualTo("SUSPENDED");
+
+        JsonNode problem = getJson(tenantPath(tenant, "/workspaces"), as(admin), 403);
+        assertThat(problem.get("detail").asString()).contains("suspended");
+        patchJson(path, as(PLATFORM_ADMIN), Map.of("status", "ACTIVE", "version", version), 409);
+
+        patchJson(path, as(PLATFORM_ADMIN), Map.of("status", "ACTIVE", "version", tenantVersion(tenant)), 200);
+        getJson(tenantPath(tenant, "/workspaces"), as(admin), 200);
+    }
+
+    private long tenantVersion(UUID tenant) throws Exception {
+        for (JsonNode t : getJson("/api/v1/platform/tenants", as(PLATFORM_ADMIN), 200)) {
+            if (t.get("id").asString().equals(tenant.toString())) {
+                return t.get("version").asLong();
+            }
+        }
+        throw new AssertionError("tenant not listed: " + tenant);
+    }
+
+    @Test
     void customRolesAreTenantOwnedAndBuiltInRolesAreImmutable() throws Exception {
         String admin = unique("admin");
         UUID tenant = newTenant(admin);
