@@ -1,0 +1,12 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Local environment files — never commit secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key

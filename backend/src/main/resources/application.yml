@@ -1,0 +1,69 @@
+# STUDIO AUTOMATION — platform backend configuration.
+# Secrets are never stored here. Every sensitive value comes from the environment.
+
+spring:
+  application:
+    name: studio-automation-platform
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${STUDIO_DB_URL:jdbc:postgresql://localhost:5432/studio_automation}
+    username: ${STUDIO_DB_USERNAME:studio}
+    password: ${STUDIO_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${STUDIO_OIDC_ISSUER_URI:http://localhost:8180/realms/studio-automation}
+
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    build:
+      enabled: true
+
+info:
+  product:
+    name: STUDIO AUTOMATION
+
+springdoc:
+  api-docs:
+    path: /api/openapi
+  swagger-ui:
+    path: /api/docs
+
+---
+# Production-like profiles: structured JSON logs, no interactive API docs.
+spring:
+  config:
+    activate:
+      on-profile: prod
+logging:
+  structured:
+    format:
+      console: ecs
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
