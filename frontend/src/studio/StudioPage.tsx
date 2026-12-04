@@ -589,13 +589,13 @@ function Editor({
             )}
           </Tabs.List>
           <Tabs.Panel value="problems">
-            <ScrollArea h={230} type="auto">
+            <ScrollArea h={190} type="auto">
               <ProblemsPanel issues={issues} nodeLabel={nodeLabel} onSelect={selectIssueTarget} />
             </ScrollArea>
           </Tabs.Panel>
           {canManage && (
             <Tabs.Panel value="debug">
-              <ScrollArea h={230} type="auto">
+              <ScrollArea h={190} type="auto">
                 <DebugPanel
                   tenantId={tenantId}
                   automationId={automationId}

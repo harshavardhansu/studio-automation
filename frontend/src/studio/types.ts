@@ -121,6 +121,9 @@ export type VersionDetail = {
   issues: ValidationIssue[]
 }
 
+/** Why a run or an activity failed (WorkflowInterpreter.Failure). */
+export type Failure = { code: string; message: string; nodeId: string | null }
+
 export type StepStatus = 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'PAUSED' | 'RUNNING'
 export type Step = {
   sequence: number
@@ -134,13 +137,14 @@ export type Step = {
   port: string | null
   detail: string | null
   variables: Record<string, unknown>
-  error: string | null
+  error: Failure | null
   durationMicros: number
 }
 export type Trace = {
   status: 'COMPLETED' | 'FAILED' | 'PAUSED'
-  outputs: Record<string, unknown>
-  error: { code: string; message: string; nodeId: string | null } | null
+  /** Null unless the run completed. */
+  outputs: Record<string, unknown> | null
+  error: Failure | null
   pausedAt: { nodeId: string; breakpointHit: number } | null
   steps: Step[]
   logs: { sequence: number; depth: number; nodeId: string; level: string; message: string }[]

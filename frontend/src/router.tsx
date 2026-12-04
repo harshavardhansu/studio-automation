@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/AppLayout'
+import { RouteError } from './components/RouteError'
 import { AccessPage } from './pages/AccessPage'
 import { AuditPage } from './pages/AuditPage'
 import { AutomationDetailPage } from './pages/AutomationDetailPage'
@@ -13,7 +14,6 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { PlatformPage } from './pages/PlatformPage'
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
 import { WorkspacesPage } from './pages/WorkspacesPage'
-import { StudioPage } from './studio/StudioPage'
 
 export const router = createBrowserRouter([
   {
@@ -27,13 +27,18 @@ export const router = createBrowserRouter([
       { path: '/platform', element: <PlatformPage /> },
       {
         path: '/t/:tenantId',
+        errorElement: <RouteError />,
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'workspaces', element: <WorkspacesPage /> },
           { path: 'workspaces/:workspaceId', element: <WorkspaceDetailPage /> },
           { path: 'automations', element: <AutomationsPage /> },
           { path: 'automations/:automationId', element: <AutomationDetailPage /> },
-          { path: 'automations/:automationId/studio', element: <StudioPage /> },
+          {
+            path: 'automations/:automationId/studio',
+            // The Studio (React Flow and the editors) is loaded only when it is opened.
+            lazy: async () => ({ Component: (await import('./studio/StudioPage')).StudioPage }),
+          },
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'access', element: <AccessPage /> },
           { path: 'audit', element: <AuditPage /> },

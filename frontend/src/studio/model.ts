@@ -65,6 +65,7 @@ export function addNode(
   position: Position,
 ): { definition: WorkflowDefinition; id: string } {
   const id = newNodeId(definition, spec.type)
+  position = freePosition(definition, position)
   const node: WorkflowNode = { id, type: spec.type, label: spec.label, config: defaultConfig(spec) }
   return {
     id,
@@ -74,6 +75,22 @@ export function addNode(
       layout: { ...definition.layout, [id]: { x: Math.round(position.x), y: Math.round(position.y) } },
     },
   }
+}
+
+/**
+ * Moves a requested position down until it does not sit on top of an existing node. Nodes are
+ * 220 px wide and up to about 150 px tall (activities with several output ports), so a new node
+ * needs that much room below each node it would otherwise overlap.
+ */
+export function freePosition(definition: WorkflowDefinition, position: Position): Position {
+  const taken = Object.values(definition.layout ?? {})
+  const candidate = { x: Math.round(position.x), y: Math.round(position.y) }
+  for (let i = 0; i < 50; i++) {
+    const blocker = taken.find((p) => Math.abs(p.x - candidate.x) < 230 && candidate.y > p.y - 90 && candidate.y < p.y + 150)
+    if (!blocker) break
+    candidate.y = blocker.y + 150
+  }
+  return candidate
 }
 
 export function updateNode(definition: WorkflowDefinition, id: string, patch: Partial<WorkflowNode>): WorkflowDefinition {

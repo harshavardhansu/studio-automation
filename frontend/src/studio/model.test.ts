@@ -57,11 +57,15 @@ describe('workflow editing model', () => {
     const first = addNode(d, log, { x: 10.4, y: 20.6 })
     d = first.definition
     const second = addNode(d, log, { x: 0, y: 0 })
+    d = second.definition
     expect(first.id).toBe('log1')
     expect(second.id).toBe('log2')
-    expect(d.nodes.at(-1)).toEqual({ id: 'log1', type: 'log', label: 'Log', config: { level: 'INFO' } })
+    expect(d.nodes.find((n) => n.id === 'log1')).toEqual({ id: 'log1', type: 'log', label: 'Log', config: { level: 'INFO' } })
     expect(d.layout?.log1).toEqual({ x: 10, y: 21 })
     expect(newNodeId(d, 'tryCatch')).toBe('tryCatch1')
+    // activities never land on top of existing ones
+    expect(d.layout?.log2).toEqual({ x: 0, y: 350 }) // below log1 and the Start node
+    expect(addNode(d, log, { x: 400, y: 210 }).definition.layout?.log3).toEqual({ x: 400, y: 350 })
     expect(defaultConfig(spec({ type: 'assign', fields: [{ name: 'assignments', label: '', kind: 'ASSIGNMENTS', required: true, expectedType: null, options: null, defaultValue: null, help: null }] }))).toEqual({ assignments: [] })
   })
 

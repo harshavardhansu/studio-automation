@@ -1,8 +1,8 @@
 .studio-node {
   width: 220px;
   background: var(--mantine-color-body);
-  border: 1px solid var(--mantine-color-default-border);
-  border-top-width: 3px;
+  border: 1px solid var(--studio-node-border, var(--mantine-color-default-border));
+  border-top: 3px solid var(--studio-node-accent, var(--mantine-color-gray-6));
   border-radius: var(--mantine-radius-sm);
   box-shadow: var(--mantine-shadow-xs);
   font-family: var(--mantine-font-family);
@@ -31,7 +31,7 @@
   position: relative;
   display: flex;
   justify-content: flex-end;
-  padding: 1px 12px;
+  padding: 3px 12px;
 }
 
 .studio-port[data-region] p {
@@ -64,4 +64,13 @@
 
 .studio-palette-item:active {
   cursor: grabbing;
+}
+
+/* React Flow's own dark edge colour is too faint on Mantine's dark surface; use Mantine's greys. */
+.react-flow {
+  --xy-edge-stroke: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-2));
+  --xy-edge-stroke-selected: var(--mantine-color-blue-5);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--mantine-color-blue-5);
+  --xy-connectionline-stroke-width: 1.5;
 }

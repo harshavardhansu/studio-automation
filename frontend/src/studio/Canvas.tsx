@@ -7,6 +7,7 @@ import {
   MiniMap,
   Position as HandlePosition,
   ReactFlow,
+  useNodesInitialized,
   useReactFlow,
   useUpdateNodeInternals,
   type Connection as FlowConnection,
@@ -16,7 +17,7 @@ import {
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type DragEvent } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { categoryColors, connect, connectionId, DRAG_TYPE, fallbackPosition, moveNode, nodeSummary, portsOf, removeConnections, removeNodes } from './model'
 import type { ActivitySpec, StepStatus, ValidationIssue, WorkflowDefinition } from './types'
 import './studio.css'
@@ -79,7 +80,7 @@ function ActivityNode({ id, selected }: NodeProps<ActivityFlowNode>) {
       className="studio-node"
       data-selected={selected || undefined}
       data-testid={`node-${id}`}
-      style={{ borderColor: border, borderTopColor: `var(--mantine-color-${color}-6)` }}
+      style={{ '--studio-node-border': border, '--studio-node-accent': `var(--mantine-color-${color}-6)` } as CSSProperties}
     >
       {node.type !== 'start' && <Handle type="target" position={HandlePosition.Left} id="in" className="studio-handle" />}
       <div className="studio-node-header">
@@ -161,8 +162,26 @@ type CanvasProps = {
 export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate, onAddActivity }: CanvasProps) {
   const { definition, specs } = view
   const flow = useReactFlow()
-  const [nodes, setNodes] = useState<ActivityFlowNode[]>([])
+  // Initialised from the definition on first render so that fitView sees every node.
+  const [nodes, setNodes] = useState<ActivityFlowNode[]>(() =>
+    definition.nodes.map((n, index) => ({
+      id: n.id,
+      type: 'activity',
+      position: definition.layout?.[n.id] ?? fallbackPosition(definition, index),
+      data: {},
+      deletable: !readOnly && n.type !== 'start',
+    })),
+  )
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set())
+
+  // Fit the whole workflow into view once every node has been measured.
+  const nodesInitialized = useNodesInitialized()
+  const fitted = useRef(false)
+  useEffect(() => {
+    if (!nodesInitialized || fitted.current) return
+    fitted.current = true
+    void flow.fitView({ padding: 0.2, maxZoom: 1 })
+  }, [nodesInitialized, flow])
 
   // Bring React Flow's nodes in line with the definition (added, removed or moved from outside).
   useEffect(() => {
@@ -266,15 +285,17 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
-        fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+        // Keep every node and edge on one layer: raising a selected node also raises its edges,
+        // whose hit areas then cover the output handles of neighbouring nodes.
+        elevateNodesOnSelect={false}
+        defaultEdgeOptions={{ interactionWidth: 12 }}
         minZoom={0.2}
         maxZoom={2}
         proOptions={{ hideAttribution: false }}
       >
         <Background gap={16} />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable ariaLabel="Workflow overview" />
+        <MiniMap pannable zoomable ariaLabel="Workflow overview" style={{ width: 150, height: 100 }} />
       </ReactFlow>
     </StudioViewContext.Provider>
   )

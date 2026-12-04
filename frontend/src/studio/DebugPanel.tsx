@@ -226,8 +226,8 @@ export function DebugPanel({
                         </Badge>
                       </Table.Td>
                       <Table.Td>
-                        <Text size="xs" truncate="end" maw={260}>
-                          {s.error ?? s.detail ?? (s.port && s.port !== 'next' ? `→ ${s.port}` : '')}
+                        <Text size="xs" truncate="end" maw={260} title={s.error ? `${s.error.code}: ${s.error.message}` : undefined}>
+                          {s.error ? `${s.error.code}: ${s.error.message}` : (s.detail ?? (s.port && s.port !== 'next' ? `→ ${s.port}` : ''))}
                         </Text>
                       </Table.Td>
                     </Table.Tr>
@@ -269,7 +269,7 @@ export function DebugPanel({
               </ScrollArea>
             </>
           ) : (
-            trace && (
+            trace?.status === 'COMPLETED' && (
               <>
                 <Text size="xs" fw={600}>
                   Outputs
