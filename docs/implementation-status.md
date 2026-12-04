@@ -42,7 +42,9 @@ Automated tests: backend 32 (0 failures, 0 skipped, against real PostgreSQL 18.7
 - **Audit hash chains** detect tampering but cannot prevent a database owner from rewriting a whole chain. External anchoring is not built.
 - **Idempotency keys** (listed in the API conventions) are not implemented yet. Duplicate submissions of creates are possible.
 
-## Phase 2 — Studio Workflow Designer: built, awaiting approval
+## Phase 2 — Studio Workflow Designer: approved
+
+Approved by the client on 2026-12-04 ("Approve, start Phase 3"). Summary of Phases 1 and 2: [build report](reports/phase-1-2-build-report.md).
 
 Exit criterion: *a user can visually create a workflow, configure activities, validate it, save it, reload it and publish a version that the backend can interpret. The workflow uses a consistent, versioned definition shared between the Studio and the execution engine.* Design decisions are in [ADR-0005](adr/0005-workflow-definition-and-expressions.md).
 
@@ -85,6 +87,10 @@ Automated tests: backend 60 (against real PostgreSQL 18.7); frontend 19.
 - **No automated end-to-end UI tests.** The browser walkthrough was manual; Playwright is planned.
 - **Credentials** are declared by name. Values, the vault and their use are Phase 3/5.
 
-## Phases 3–9
+## Phase 3 — Orchestration Engine and Execution Management: in progress
 
-Not started. Phase 3 starts only after explicit approval of Phase 2.
+Started 2026-12-04.
+
+## Phases 4–9
+
+Not started.

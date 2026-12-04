@@ -2,7 +2,7 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phase 1 (Platform Foundation and Control Center) is approved. Phase 2 (Studio Workflow Designer) is built and awaiting approval. See [implementation status](docs/implementation-status.md).
+> **Status:** Phases 1 (Platform Foundation and Control Center) and 2 (Studio Workflow Designer) are approved; see the [Phase 1–2 build report](docs/reports/phase-1-2-build-report.md). Phase 3 (Orchestration Engine) is in progress.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
 ## Repository layout
@@ -16,6 +16,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 | `docs/adr/` | Architecture decision records |
 | `docs/operations/` | Backup and recovery |
 | `docs/engineering/` | Coding standards and API conventions |
+| `docs/reports/` | Phase build reports |
 | `.github/workflows/` | Continuous integration |
 
 ## Prerequisites
