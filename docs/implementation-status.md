@@ -2,7 +2,9 @@
 
 Evidence classes follow [engineering conventions](engineering/conventions.md#evidence-classification). "Live stack" means the local deployment: PostgreSQL 18.7 and Keycloak 26.8.2 under Colima, the backend via `bootRun`, and the frontend via Vite.
 
-## Phase 1 — Platform Foundation and Control Center: built, awaiting approval
+## Phase 1 — Platform Foundation and Control Center: approved
+
+Approved by the client on 2026-12-04 ("Approve, start Phase 2").
 
 Exit criterion: *an authorized user can log in, access permitted workspaces, create and manage automation records, manage environments, and view persisted data through the real backend and database.* Every step below was VERIFIED on the live stack, through the browser and API, on 2026-12-04.
 
@@ -34,12 +36,55 @@ Automated tests: backend 32 (0 failures, 0 skipped, against real PostgreSQL 18.7
 
 - **Browser coverage:** the browser checks were manual (OBSERVED, then recorded above). There is no automated end-to-end UI test suite yet; Playwright is planned.
 - **Per-workspace existence:** inside a tenant, opening another workspace's automation returns 403 ("no permission for this workspace") rather than 404. That confirms the record exists to a fellow member. Tenants are never revealed to non-members (404).
-- **Frontend bundle** is 841 kB minified (248 kB gzip) in one chunk. Route-level code splitting is a later optimization.
+- **Frontend bundle** is 845 kB minified (250 kB gzip) in the main chunk. The Studio is split into its own chunk (Phase 2); further splitting is a later optimization.
 - **Identity provider** runs in Keycloak dev mode with seeded dev users. MFA, SSO federation and a production Keycloak deployment are UNVERIFIED and depend on the deployment target.
 - **Deployment target, TLS, secret store, recovery objectives:** not decided; UNKNOWN.
 - **Audit hash chains** detect tampering but cannot prevent a database owner from rewriting a whole chain. External anchoring is not built.
 - **Idempotency keys** (listed in the API conventions) are not implemented yet. Duplicate submissions of creates are possible.
 
-## Phases 2–9
+## Phase 2 — Studio Workflow Designer: built, awaiting approval
 
-Not started. Phase 2 starts only after explicit approval of Phase 1.
+Exit criterion: *a user can visually create a workflow, configure activities, validate it, save it, reload it and publish a version that the backend can interpret. The workflow uses a consistent, versioned definition shared between the Studio and the execution engine.* Design decisions are in [ADR-0005](adr/0005-workflow-definition-and-expressions.md).
+
+The browser walkthrough ran on 2026-12-04 on the live stack as the tenant admin. It built "Vendor invoice matching": it sums the `amount` of each item in an `invoices` list into an OUT argument `total`.
+
+| Item | Evidence |
+|---|---|
+| Canonical definition, schema `1.0`, shared by the Studio and the backend (`platform.workflow`, no DB or web layer) | VERIFIED: `WorkflowInterpreterTests`, `DefinitionDiffTests`, `ModularityTests`. The Studio reads the activity catalog from `GET /studio/catalog`. |
+| Visual canvas: add activities (palette double-click; drag-and-drop), move, connect output ports, delete, region edges for loop bodies and branches | VERIFIED in the browser: added For each, Assign and Log, then connected Start→For each, For each Body→Assign and For each Done→End. Drag-and-drop: the drop handler was exercised with a scripted DragEvent, because the browser tool cannot perform native HTML5 drag; OBSERVED. |
+| Activity configuration: properties panel per activity, typed fields, expression inputs, variable pickers | VERIFIED in the browser: For each (items, item variable, item type), Assign (`sum = sum + double(invoice.amount)`), End output mapping (`total = sum`) |
+| Workflow arguments (IN/OUT/IN_OUT, types, defaults, constraints), variables, parameters, credentials (by name only), timeout, runner roles | VERIFIED: `StudioIT`, interpreter tests. In the browser: arguments `invoices` (IN, LIST) and `total` (OUT, NUMBER), variable `sum` (NUMBER, 0.0). Parameters, credentials and runner roles were covered by tests, not clicked through. |
+| Validation by the server: graph (cycles, unreachable, dangling ports, region crossing), types, CEL expressions, references, configuration keys, roles, sub-workflow contracts. Issues are shown on nodes and in a Problems panel. | VERIFIED: validator and interpreter tests and `StudioIT`. In the browser, live validation flagged an unconnected activity, missing configuration and a missing output, and cleared to "Valid" once they were fixed. |
+| Save draft (optimistic concurrency; invalid drafts can be saved), reload, unsaved-changes guard | VERIFIED: `StudioIT` (stale version → 409). In the browser: saved with Cmd+S, the reload restored nodes, configuration and layout, and leaving with unsaved changes asked for confirmation. |
+| Debug runs (in memory, on the server): typed inputs, environment configuration, breakpoints with Continue, step trace, variables, outputs, logs, failures | VERIFIED: `StudioIT`, interpreter tests. In the browser: inputs `[{"amount":10},{"amount":20.5}]` paused at the breakpoint on Assign for each iteration, then completed with `total = 30.5`. A bad amount (`"x"`) failed on iteration 2 with the CEL error shown on the step and the node. |
+| Publish: validated, immutable version with the definition and SHA-256 hash; 409 when nothing changed | VERIFIED: `StudioIT`. Browser: published v2. On the live database, v2 is stored as PUBLISHED with schema `1.0` and its hash, and an `UPDATE` of its definition was rejected by the trigger ("published workflow definitions are immutable"), even as the schema owner. |
+| Backend can interpret a published version | VERIFIED: `StudioIT` runs debug runs against published versions, including a sub-workflow resolved to its published version. Durable execution is Phase 3. |
+| Compare versions (structural diff and hashes) | VERIFIED: `DefinitionDiffTests`, `StudioIT`. Browser: v2 compared with the draft listed the added Log activity and the layout change. |
+| Export / import JSON | VERIFIED: `StudioIT` (export). In the browser, export produced `vendor-invoice-matching-draft.workflow.json`; it was captured in the page rather than saved to disk. Importing it (edited) replaced the editor contents, and a malformed file was rejected with a message. |
+| Read-only view of a published version; Copy into draft | VERIFIED in the browser: no palette, nodes cannot be dragged or connected, and properties are read-only. Copy into draft followed by Save gave "Same as v2", the same canonical hash. |
+| Authorization: automation:manage to edit, debug and publish; viewers read only; tenant isolation | VERIFIED: `StudioIT` (viewer 403s, cross-tenant 404). The viewer's read-only Studio was not checked in the browser; it uses the same read-only path as the version view. |
+| Audit: draft saves, debug runs, publishes | VERIFIED: `StudioIT` |
+| CI | VERIFIED: GitHub Actions passed on the Phase 2 commits |
+
+Automated tests: backend 60 (against real PostgreSQL 18.7); frontend 19.
+
+### Fixed during the browser walkthrough
+
+- Output ports could not be connected while a neighbouring node was selected, because edge hit areas covered the handles.
+- Edges were nearly invisible in dark mode.
+- New activities could be placed on top of tall nodes.
+- A failed debug run crashed the page, because the error type did not match the API.
+- Pages now show an error panel instead of a blank developer screen.
+
+### Not covered, or known limitations
+
+- **Design-only activities:** API request (Phase 5) and Human approval (Phase 3) can be designed and validated. Debug runs stop when they reach one. Browser automation (Phase 4) and document processing (Phase 6) are not in the palette yet.
+- **Debug runs are not executions.** They run in memory, are limited to 2,000 steps, 10 s and 5 sub-workflow levels, and are not stored. Breakpoint Continue replays the run from the start. Durable execution, retries over time and runners are Phase 3. Error policies and timeouts are validated and interpreted only within a debug run.
+- **Breakpoints** are editor state and are not saved with the draft.
+- **One draft per automation.** Two editors saving the same draft get a 409 conflict, but there is no merging or live collaboration.
+- **No automated end-to-end UI tests.** The browser walkthrough was manual; Playwright is planned.
+- **Credentials** are declared by name. Values, the vault and their use are Phase 3/5.
+
+## Phases 3–9
+
+Not started. Phase 3 starts only after explicit approval of Phase 2.

@@ -2,7 +2,7 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phase 1 (Platform Foundation and Control Center) is built and awaiting approval. Phase 2 has not started.
+> **Status:** Phase 1 (Platform Foundation and Control Center) is approved. Phase 2 (Studio Workflow Designer) is built and awaiting approval. See [implementation status](docs/implementation-status.md).
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
 ## Repository layout
