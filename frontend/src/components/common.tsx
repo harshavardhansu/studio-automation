@@ -71,12 +71,45 @@ const statusColors: Record<string, string> = {
   TEST: 'violet',
   STAGING: 'grape',
   PRODUCTION: 'red',
+  // Executions
+  CREATED: 'gray',
+  VALIDATING: 'gray',
+  QUEUED: 'gray',
+  DISPATCHED: 'indigo',
+  RUNNING: 'blue',
+  WAITING_FOR_APPROVAL: 'yellow',
+  RETRYING: 'orange',
+  COMPENSATING: 'orange',
+  SUCCEEDED: 'green',
+  FAILED: 'red',
+  CANCELLED: 'gray',
+  TIMED_OUT: 'red',
+  UNKNOWN: 'grape',
+  NEEDS_REVIEW: 'grape',
+  // Steps, waits and work items
+  COMPLETED: 'green',
+  SKIPPED: 'gray',
+  WAITING: 'yellow',
+  RESOLVED: 'green',
+  NEW: 'blue',
+  IN_PROGRESS: 'blue',
+  RETRY_PENDING: 'orange',
+  DEAD_LETTER: 'grape',
+  PAUSED: 'yellow',
+  APPROVED: 'green',
+  REJECTED: 'red',
+  // Trigger events
+  FIRED: 'green',
+  MISSED: 'orange',
+  SKIPPED_CALENDAR: 'gray',
+  ENABLED: 'green',
+  UPDATED: 'blue',
 }
 
 export function StatusBadge({ value }: { value: string }) {
   return (
     <Badge color={statusColors[value] ?? 'gray'} variant="light">
-      {value}
+      {value.replaceAll('_', ' ')}
     </Badge>
   )
 }

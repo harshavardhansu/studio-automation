@@ -87,9 +87,46 @@ Automated tests: backend 60 (against real PostgreSQL 18.7); frontend 19.
 - **No automated end-to-end UI tests.** The browser walkthrough was manual; Playwright is planned.
 - **Credentials** are declared by name. Values, the vault and their use are Phase 3/5.
 
-## Phase 3 — Orchestration Engine and Execution Management: in progress
+## Phase 3 — Orchestration Engine and Execution Management: built, awaiting approval
 
-Started 2026-12-04.
+Started 2026-12-04. Built and verified on 2026-12-07. Design: [ADR-0006](adr/0006-orchestration-engine.md) (PostgreSQL engine, the client's decision). Report: [phase-3-report.md](reports/phase-3-report.md).
+
+Exit criterion: *a published workflow can be scheduled, persisted, dispatched and tracked through a durable lifecycle. Restarting the orchestration service must not silently lose execution state.* Met: every part is VERIFIED below, and the restart was VERIFIED with a real process kill on the live stack.
+
+Live stack for this phase: Windows 11, Docker Desktop (PostgreSQL 18.7, Keycloak), backend via `bootRun` with JDK 25, frontend via Vite.
+
+| Item | Evidence |
+|---|---|
+| Durable executions by deterministic replay of the shared `WorkflowInterpreter` (ADR-0006 §2). Steps, logs, waits and transitions are written in one transaction. | VERIFIED: `DurableReplayTests` (10 tests, including a differential test showing executions match debug runs) and `OrchestrationIT` |
+| Lifecycle: CREATED → VALIDATING → QUEUED → DISPATCHED → RUNNING → terminal. Every transition is checked against the transition table, stored in `execution_transition` and audited. | VERIFIED: `OrchestrationIT.manualExecutionRunsThroughTheLifecycle…`. In the browser, the Lifecycle tab of a live execution showed all 8 transitions. |
+| Manual start with `Idempotency-Key` (same key and body → same execution, 200; different body → 422). Re-run. | VERIFIED: `OrchestrationIT`. In the browser, the Run dialog started "Vendor invoice matching" v1 → SUCCEEDED, total 200. |
+| Validation before queueing (inputs, retired version, archived environment, runner roles, design-only activities) → FAILED with `ValidationFailed`. Viewers cannot start executions (403). | VERIFIED: `OrchestrationIT.invalidInputsFailValidation…` covers inputs and the 403. The other validation checks are INFERRED from code. |
+| Durable timers (Delay) and Human approvals: inbox filtered by approver role, decisions with comments, audit `APPROVAL_DECIDED`, approval notification to role holders | VERIFIED: `OrchestrationIT.timersAndApprovalsAreDurableWaits`. In the browser, approved "Release payment of 4800" → SUCCEEDED, `released: true`. |
+| Pause, resume, cancel | VERIFIED: `OrchestrationIT.pauseResumeAndCancel` |
+| Workflow time limit (`timeoutSeconds`) → TIMED_OUT, with a failure notification | VERIFIED: `OrchestrationIT.workflowTimeLimitEndsTheExecution` |
+| Engine tasks with `SKIP LOCKED` leases. Node heartbeats. A dead node's leases are taken over. | VERIFIED: `OrchestrationIT.tasksOfADeadEngineNodeAreTakenOver…` (simulated dead node, DISPATCHED execution completes) |
+| **Crash recovery on the live stack** | VERIFIED 2026-12-07: "Payment release" was RUNNING with a 20 s timer when the backend was killed (`taskkill /F`). After the restart, the new node resolved the timer, moved the execution to WAITING_FOR_APPROVAL, and the approval completed it. Nothing was lost or duplicated: 5 steps, 2 waits, 8 transitions. |
+| Work queues: concurrency limit, priority, retry with exponential backoff, DEAD_LETTER, `Business*` errors → FAILED with no retry, duplicate reference → 409, requeue, cancel, item history | VERIFIED: `OrchestrationIT.workQueueRunsItems…`. The queue pages were checked in the browser (OBSERVED: list and detail render; the item flow was exercised through the API). |
+| Schedules: cron (5 or 6 fields) in an IANA time zone, one-time, excluded dates (SKIPPED_CALENDAR), missed fire skipped (`SKIP`), enable and disable, cron preview, idempotent fire keys | VERIFIED: `OrchestrationIT.schedulesFireOnce…` |
+| Completion triggers with an upstream argument; chains stop at depth 10 | VERIFIED: `OrchestrationIT.completionTriggersChain…` |
+| Tenant isolation and RLS on all 13 new tables | VERIFIED: `OrchestrationIT.executionsAndQueuesAreIsolatedBetweenTenants` |
+| Notifications: FAILED and TIMED_OUT (warning), NEEDS_REVIEW and UNKNOWN (critical) to the run-as member; approvals to role holders | VERIFIED for TIMED_OUT and approvals. The others are INFERRED (same listener). |
+| UI: Executions list and detail (steps, logs, lifecycle, waits, actions), Approvals inbox with count badge, Work queues, triggers panel and Run dialog on the automation page, execution figures on the dashboard | VERIFIED in the browser for the run, approval and execution detail. OBSERVED for queues and triggers. `tsc` clean, oxlint clean, vitest 19/19. |
+
+**Test totals:** backend 79/79 (including `ModularityTests`, 10 `OrchestrationIT` and 10 `DurableReplayTests`), against real PostgreSQL 18.7 via Testcontainers. Frontend 19/19.
+
+### Not covered, or known limitations
+
+- **No external side effects yet,** so `COMPENSATING` and `UNKNOWN` are never entered, and there is no compensation or external reconciliation. These arrive with workers (Phase 4) and connectors (Phase 5).
+- **API request** is still design-only: executions that use it fail validation with an explanation.
+- **Not tested automatically:** the `RUN_ONCE` misfire policy, losing `execution:run` before a fire, DST transitions, the engine giving up after 8 failed advances (→ NEEDS_REVIEW), and the definition-hash check. These are INFERRED from code.
+- **Pause** stops advancing. Timers that come due during a pause resolve on resume, and the workflow time limit keeps counting while paused.
+- **Engine retries** do not show `RETRYING`; it is used only for sub-workflow retry backoff.
+- **No 1,000-wait limit** separate from the 50,000-step limit per replay.
+- **Idempotency-Key** is implemented for starting executions only. Work items use the business reference for deduplication.
+- **Notifications** are sent only for failures and approvals, not for successes.
+- **Replay cost not measured;** there is no performance report for this phase.
+- **No automated end-to-end UI tests** (Playwright is still planned).
 
 ## Phases 4–9
 

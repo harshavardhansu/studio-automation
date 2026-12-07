@@ -21,7 +21,7 @@ The platform must integrate with enterprise systems (SAP, Oracle, SOAP services,
 | Observability | Spring Boot Actuator, structured logs (ECS JSON); OpenTelemetry added in Phase 8 | Standards-based and vendor-neutral. |
 | Testing | JUnit 5, Testcontainers (real PostgreSQL), Spring Modulith tests; Vitest + Testing Library; Playwright for end-to-end | Database tests run against a real database, not mocks. |
 | Build and CI | Gradle (Kotlin DSL, wrapper), npm, GitHub Actions | Reproducible builds without local tool installs. |
-| Orchestration (Phase 3) | **Provisional:** Temporal for durable workflow execution; PostgreSQL for business work queues | Durable execution is where reliability bugs concentrate; using a proven engine avoids rebuilding it. Fallback if Temporal is not acceptable to the deployment target: a PostgreSQL-backed state machine. Decided by spike in Phase 3. |
+| Orchestration (Phase 3) | **Decided (ADR-0006):** PostgreSQL-backed durable engine (deterministic replay of the shared interpreter, leases, `SKIP LOCKED` task and work queues) | Chosen by the client on 2026-12-07 over Temporal: no new stateful infrastructure while the deployment target is unknown, and execution state stays under the same row-level security, audit chain and backups. |
 | Windows worker (Phase 4) | **Provisional:** .NET (C#) agent using Windows UI Automation (FlaUI) and Playwright for .NET | Native access to Windows UI Automation. Decided by spike on a real Windows machine in Phase 4. |
 | Messaging | None initially; transactional outbox in PostgreSQL | Kafka/NATS only when measured load requires it. |
 | Secrets | **Provisional:** HashiCorp Vault / OpenBao or a cloud key vault behind a `SecretReference` abstraction | Choice depends on the deployment target. |

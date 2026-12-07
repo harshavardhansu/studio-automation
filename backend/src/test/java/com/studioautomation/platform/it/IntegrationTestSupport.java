@@ -15,7 +15,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -32,11 +35,22 @@ import com.studioautomation.platform.TestcontainersConfiguration;
  * Base for end-to-end API tests: the full application against real PostgreSQL, called through
  * the HTTP layer with signed-in users simulated as validated OIDC tokens.
  */
-@SpringBootTest(properties = "studio.bootstrap.platform-admin-email=" + IntegrationTestSupport.PLATFORM_ADMIN)
+// The engine loop is off: tests drive the engine with Engine.runDueTasks() and move TestClock.
+@SpringBootTest(properties = {"studio.bootstrap.platform-admin-email=" + IntegrationTestSupport.PLATFORM_ADMIN,
+        "studio.engine.enabled=false"})
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, IntegrationTestSupport.ClockConfiguration.class})
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class IntegrationTestSupport {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockConfiguration {
+        @Bean
+        @Primary
+        TestClock testClock() {
+            return new TestClock();
+        }
+    }
 
     static final String ISSUER = "http://localhost:8180/realms/studio-automation";
     static final String PLATFORM_ADMIN = "platform.admin@test.local";

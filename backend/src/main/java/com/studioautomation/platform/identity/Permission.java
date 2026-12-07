@@ -23,7 +23,13 @@ public enum Permission {
     ROLE_MANAGE("role:manage", false),
     AUDIT_READ("audit:read", false),
     CONFIG_READ("config:read", false),
-    CONFIG_MANAGE("config:manage", false);
+    CONFIG_MANAGE("config:manage", false),
+    EXECUTION_READ("execution:read", true),
+    EXECUTION_RUN("execution:run", true),
+    EXECUTION_MANAGE("execution:manage", true),
+    QUEUE_READ("queue:read", true),
+    QUEUE_MANAGE("queue:manage", true),
+    TRIGGER_MANAGE("trigger:manage", true);
 
     private final String code;
     private final boolean workspaceScoped;

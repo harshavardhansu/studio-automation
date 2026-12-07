@@ -184,3 +184,199 @@ export type PlatformTenant = {
   memberCount: number
   version: number
 }
+
+// ---------------------------------------------------------------------------------------------
+// Orchestration (Phase 3)
+// ---------------------------------------------------------------------------------------------
+
+export type ExecutionStatus =
+  | 'CREATED'
+  | 'VALIDATING'
+  | 'QUEUED'
+  | 'DISPATCHED'
+  | 'RUNNING'
+  | 'WAITING_FOR_APPROVAL'
+  | 'RETRYING'
+  | 'COMPENSATING'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'TIMED_OUT'
+  | 'UNKNOWN'
+  | 'NEEDS_REVIEW'
+
+export type ExecutionError = { code: string; message: string; nodeId?: string; problems?: string[] }
+
+export type Execution = {
+  id: string
+  workspaceId: string
+  automationId: string
+  automationName: string
+  versionNumber: number
+  environmentId: string | null
+  environmentName: string | null
+  status: ExecutionStatus
+  triggerType: 'MANUAL' | 'RERUN' | 'SCHEDULE' | 'QUEUE' | 'AUTOMATION_COMPLETED'
+  triggerId: string | null
+  workItemId: string | null
+  rerunOf: string | null
+  chainDepth: number
+  priority: number
+  paused: boolean
+  inputs: Record<string, unknown>
+  outputs: Record<string, unknown> | null
+  error: ExecutionError | null
+  runAsUserId: string | null
+  createdBy: string | null
+  createdAt: string
+  queuedAt: string | null
+  startedAt: string | null
+  endedAt: string | null
+  deadlineAt: string | null
+  updatedAt: string
+  replays: number
+  durationMillis: number | null
+  allowedActions: ('CANCEL' | 'PAUSE' | 'RESUME' | 'RERUN')[]
+}
+
+export type ExecutionTransition = { fromStatus: string | null; toStatus: string; reason: string; actor: string; occurredAt: string }
+
+export type ExecutionWait = {
+  id: string
+  key: string
+  kind: 'TIMER' | 'APPROVAL' | 'DEADLINE'
+  nodeId: string
+  label: string
+  status: 'PENDING' | 'RESOLVED' | 'CANCELLED'
+  dueAt: string | null
+  request: Record<string, unknown>
+  resolution: Record<string, unknown> | null
+  createdAt: string
+  resolvedAt: string | null
+}
+
+export type ExecutionDetail = { execution: Execution; transitions: ExecutionTransition[]; waits: ExecutionWait[] }
+
+export type ExecutionStep = {
+  seq: number
+  key: string
+  depth: number
+  workflow: string
+  nodeId: string
+  nodeType: string
+  label: string
+  status: 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'RUNNING' | 'WAITING'
+  context: string
+  port: string | null
+  detail: string | null
+  variables: Record<string, unknown>
+  error: ExecutionError | null
+  durationMicros: number
+  startedAt: string
+  updatedAt: string
+}
+
+export type ExecutionLog = { seq: number; depth: number; nodeId: string; level: 'INFO' | 'WARN' | 'ERROR'; message: string; loggedAt: string }
+
+export type ExecutionSummary = { active: number; waitingForApproval: number; succeeded24h: number; failed24h: number; needsReview: number }
+
+export type Approval = {
+  id: string
+  executionId: string
+  automationId: string
+  automationName: string
+  versionNumber: number
+  nodeId: string
+  title: string
+  instructions: string
+  assigneeRoleId: string | null
+  status: 'PENDING' | 'RESOLVED' | 'CANCELLED'
+  requestedAt: string
+  dueAt: string | null
+  resolution: { decision: string; comment: string; decidedBy: string } | null
+  resolvedAt: string | null
+}
+
+export type WorkItemStatus = 'NEW' | 'IN_PROGRESS' | 'RETRY_PENDING' | 'SUCCEEDED' | 'FAILED' | 'DEAD_LETTER' | 'CANCELLED'
+
+export type WorkQueue = {
+  id: string
+  workspaceId: string
+  name: string
+  description: string
+  automationId: string
+  automationName: string
+  versionNumber: number
+  environmentId: string | null
+  itemArgument: string
+  maxConcurrency: number
+  maxAttempts: number
+  retryInitialSeconds: number
+  retryBackoff: number
+  status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
+  ownerUserId: string
+  createdAt: string
+  updatedAt: string
+  version: number
+  counts: Record<WorkItemStatus, number>
+}
+
+export type WorkItem = {
+  id: string
+  queueId: string
+  reference: string | null
+  payload: unknown
+  priority: number
+  status: WorkItemStatus
+  attempts: number
+  nextAttemptAt: string | null
+  executionId: string | null
+  result: unknown
+  lastError: ExecutionError | null
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export type WorkItemEvent = {
+  event: string
+  fromStatus: string | null
+  toStatus: string
+  executionId: string | null
+  detail: string
+  actor: string
+  occurredAt: string
+}
+
+export type Trigger = {
+  id: string
+  workspaceId: string
+  automationId: string
+  automationName: string
+  versionNumber: number
+  environmentId: string | null
+  name: string
+  kind: 'SCHEDULE' | 'COMPLETION'
+  enabled: boolean
+  inputs: Record<string, unknown>
+  ownerUserId: string
+  scheduleType: 'ONCE' | 'CRON' | null
+  runAt: string | null
+  cron: string | null
+  timeZone: string | null
+  startAt: string | null
+  endAt: string | null
+  excludedDates: string[]
+  misfirePolicy: 'SKIP' | 'RUN_ONCE'
+  nextFireAt: string | null
+  lastFiredAt: string | null
+  sourceAutomationId: string | null
+  sourceAutomationName: string | null
+  sourceStatuses: string[]
+  upstreamArgument: string | null
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export type TriggerEvent = { event: string; fireTime: string | null; executionId: string | null; detail: string; occurredAt: string }

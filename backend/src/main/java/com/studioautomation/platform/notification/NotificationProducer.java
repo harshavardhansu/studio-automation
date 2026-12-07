@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.studioautomation.platform.identity.MemberAddedEvent;
+import com.studioautomation.platform.orchestration.ApprovalRequestedEvent;
+import com.studioautomation.platform.orchestration.ExecutionFinishedEvent;
 import com.studioautomation.platform.identity.RoleAssignedEvent;
 
 /** Turns domain events into notifications, inside the transaction that produced the event. */
@@ -38,12 +40,49 @@ class NotificationProducer {
         }
     }
 
+    /** Failed, timed-out and stuck executions are reported to the member they ran as. Successes are not. */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void on(ExecutionFinishedEvent event) {
+        if (event.notifyUserId() == null) {
+            return;
+        }
+        String severity = switch (event.status()) {
+            case FAILED, TIMED_OUT -> "WARNING";
+            case NEEDS_REVIEW, UNKNOWN -> "CRITICAL";
+            default -> null;
+        };
+        if (severity == null) {
+            return;
+        }
+        String status = event.status().name().toLowerCase().replace('_', ' ');
+        insert(event.tenantId(), event.notifyUserId(), "EXECUTION", severity,
+                event.automationName() + " v" + event.versionNumber() + " " + status,
+                event.errorMessage() == null ? "" : event.errorMessage(), "execution", event.executionId().toString());
+    }
+
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    void on(ApprovalRequestedEvent event) {
+        for (UUID userId : event.approverUserIds()) {
+            insert(event.tenantId(), userId, "APPROVAL", "INFO", "Approval needed: " + event.title(),
+                    event.automationName() + " is waiting for your decision.", "execution", event.executionId().toString());
+        }
+    }
+
     private void insert(UUID tenantId, UUID userId, String category, String title, String body, String resourceType,
                         String resourceId) {
+        insert(tenantId, userId, category, "INFO", title, body, resourceType, resourceId);
+    }
+
+    private void insert(UUID tenantId, UUID userId, String category, String severity, String title, String body,
+                        String resourceType, String resourceId) {
         jdbc.sql("""
-                        insert into notification (tenant_id, recipient_user_id, category, title, body, resource_type, resource_id)
-                        values (:t, :u, :c, :title, :body, :rt, :rid)""")
-                .param("t", tenantId).param("u", userId).param("c", category).param("title", title).param("body", body)
+                        insert into notification (tenant_id, recipient_user_id, category, severity, title, body,
+                                                  resource_type, resource_id)
+                        values (:t, :u, :c, :sev, :title, :body, :rt, :rid)""")
+                .param("t", tenantId).param("u", userId).param("c", category).param("sev", severity)
+                .param("title", title.length() > 300 ? title.substring(0, 300) : title).param("body", body)
                 .param("rt", resourceType).param("rid", resourceId)
                 .update();
     }

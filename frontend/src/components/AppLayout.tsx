@@ -17,6 +17,9 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import {
   IconAdjustments,
+  IconChecklist,
+  IconPlayerPlay,
+  IconStack2,
   IconBell,
   IconBuildingSkyscraper,
   IconFolders,
@@ -52,6 +55,12 @@ export function AppLayout() {
     enabled: !!tenantId,
     refetchInterval: 30_000,
   })
+  const approvals = useQuery({
+    queryKey: ['tenant', tenantId, 'approvals'],
+    queryFn: () => api.get<unknown[]>(`/tenants/${tenantId}/approvals`),
+    enabled: !!tenantId,
+    refetchInterval: 30_000,
+  })
   const backend = useQuery({ queryKey: ['backend-status'], queryFn: ({ signal }) => fetchBackendStatus(signal), refetchInterval: 30_000 })
 
   const p = access.permissions
@@ -61,6 +70,9 @@ export function AppLayout() {
         { label: 'Dashboard', to: base, icon: <IconGauge size={18} />, visible: true },
         { label: 'Workspaces', to: `${base}/workspaces`, icon: <IconFolders size={18} />, visible: p.canAnywhere('workspace:read') },
         { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
+        { label: 'Executions', to: `${base}/executions`, icon: <IconPlayerPlay size={18} />, visible: p.canAnywhere('execution:read') },
+        { label: 'Approvals', to: `${base}/approvals`, icon: <IconChecklist size={18} />, visible: true, badge: approvals.data?.length },
+        { label: 'Work queues', to: `${base}/queues`, icon: <IconStack2 size={18} />, visible: p.canAnywhere('queue:read') },
         { label: 'Environments', to: `${base}/environments`, icon: <IconServer2 size={18} />, visible: p.can('environment:read') },
         { label: 'Users & access', to: `${base}/access`, icon: <IconUsers size={18} />, visible: p.can('user:read') || p.can('role:read') },
         { label: 'Audit history', to: `${base}/audit`, icon: <IconHistory size={18} />, visible: p.can('audit:read') },

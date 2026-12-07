@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,13 +22,25 @@ import com.studioautomation.platform.workflow.WorkflowDefinition.Variable;
 import com.studioautomation.platform.workflow.WorkflowEnvironment.SubWorkflow;
 
 /**
- * Interprets a workflow definition in memory. Used by Studio debug runs: no state is persisted,
- * delays and retry intervals are not waited for, parallel branches run one after another, and
- * activities whose runtime belongs to a later phase stop the run with an explanation.
+ * Interprets a workflow definition. The same interpreter serves two purposes:
+ *
+ * <ul>
+ *   <li><b>Debug runs</b> (no {@link ExecutionHost}): in memory, nothing persisted, delays and retry
+ *       intervals are not waited for, parallel branches run one after another, human approvals and
+ *       activities whose runtime belongs to a later phase stop the run with an explanation.</li>
+ *   <li><b>Executions</b> (with a host, ADR-0006): delays, retry intervals, approvals and deadlines
+ *       become durable waits answered by the host from stored history. The engine replays the
+ *       definition from the start on every advance; an unresolved wait suspends its path, and a
+ *       Parallel keeps running its other branches so their waits overlap.</li>
+ * </ul>
  *
  * <p>Breakpoints are stateless: a run stops before the (n+1)-th breakpoint hit when asked to
- * skip n hits. Because debug runs are deterministic (no clock, no external calls), "continue"
+ * skip n hits. Because runs are deterministic (no clock, no external calls), "continue"
  * re-runs from the start with a higher skip count and reaches the same state.
+ *
+ * <p>Every step and wait has a structural key: the chain of sub-workflow calls (with attempt
+ * numbers), the enclosing loop iterations and branches, and the node id. It does not depend on
+ * the order in which branches reach their waits, so it is stable across replays.
  */
 public final class WorkflowInterpreter {
 
@@ -43,19 +56,35 @@ public final class WorkflowInterpreter {
 
     public record Limits(int maxSteps, long maxMillis, int maxDepth) {
         public static final Limits DEBUG = new Limits(2000, 10_000, 5);
+        /** Per replay of a durable execution (ADR-0006). */
+        public static final Limits EXECUTION = new Limits(50_000, 30_000, 5);
     }
 
-    public record Options(UUID environmentId, Set<String> breakpoints, int skipBreakpointHits, Limits limits) {
+    /** @param host null for debug runs; the engine's durable host for executions */
+    public record Options(UUID environmentId, Set<String> breakpoints, int skipBreakpointHits, Limits limits,
+                          ExecutionHost host) {
         public Options {
             breakpoints = breakpoints == null ? Set.of() : Set.copyOf(breakpoints);
-            limits = limits == null ? Limits.DEBUG : limits;
+            limits = limits == null ? (host == null ? Limits.DEBUG : Limits.EXECUTION) : limits;
+        }
+
+        public Options(UUID environmentId, Set<String> breakpoints, int skipBreakpointHits, Limits limits) {
+            this(environmentId, breakpoints, skipBreakpointHits, limits, null);
+        }
+
+        public static Options execution(UUID environmentId, ExecutionHost host) {
+            return new Options(environmentId, Set.of(), 0, Limits.EXECUTION, host);
         }
     }
 
-    public enum Status { COMPLETED, FAILED, PAUSED }
+    /** SUSPENDED: an execution is waiting for at least one durable wait (never for debug runs). */
+    public enum Status { COMPLETED, FAILED, PAUSED, SUSPENDED }
 
-    /** RUNNING: an enclosing activity (loop, branch, try) that was still running when the run paused. */
-    public enum StepStatus { COMPLETED, FAILED, SKIPPED, PAUSED, RUNNING }
+    /**
+     * RUNNING: an enclosing activity (loop, branch, try) that was still running when the run paused
+     * or suspended. WAITING: the activity itself waits for a timer or a person.
+     */
+    public enum StepStatus { COMPLETED, FAILED, SKIPPED, PAUSED, RUNNING, WAITING }
 
     public record Failure(String code, String message, String nodeId) {
     }
@@ -71,13 +100,15 @@ public final class WorkflowInterpreter {
      * @param context   enclosing loop iterations and branches, outermost first
      * @param port      the output taken next, if any
      * @param variables visible variables after the activity ran
+     * @param key       structural key, unique within the run and stable across replays
      */
     public record Step(int sequence, int depth, String workflow, String nodeId, String nodeType, String label,
                        StepStatus status, String context, String port, String detail, Map<String, Object> variables,
-                       Failure error, long durationMicros) {
+                       Failure error, long durationMicros, String key) {
     }
 
-    public record LogEntry(int sequence, int depth, String nodeId, String level, String message) {
+    /** @param key the key of the Log step that wrote the entry */
+    public record LogEntry(int sequence, int depth, String nodeId, String level, String message, String key) {
     }
 
     public record Trace(Status status, Map<String, Object> outputs, Failure error, Pause pausedAt, List<Step> steps,
@@ -99,6 +130,26 @@ public final class WorkflowInterpreter {
             return run.trace(Status.FAILED, null, s.failure, null);
         } catch (PauseSignal p) {
             return run.trace(Status.PAUSED, null, null, new Pause(p.nodeId, p.hit));
+        } catch (SuspendSignal s) {
+            return run.trace(Status.SUSPENDED, null, null, null);
+        }
+    }
+
+    /**
+     * Checks a run's inputs and parameters without running any activity: required inputs, types,
+     * constraints and configuration values. Executions use it while VALIDATING so bad input fails
+     * before the execution is queued.
+     */
+    public Optional<Failure> checkInputs(WorkflowDefinition definition, Map<String, Object> inputs,
+                                         WorkflowEnvironment environment, UUID environmentId) {
+        Run run = new Run(environment, new Options(environmentId, Set.of(), 0, null));
+        try {
+            run.initialize(run.frame(definition, 0, "main"), inputs == null ? Map.of() : inputs);
+            return Optional.empty();
+        } catch (Fault f) {
+            return Optional.of(f.failure);
+        } catch (Stop s) {
+            return Optional.of(s.failure);
         }
     }
 
@@ -133,6 +184,19 @@ public final class WorkflowInterpreter {
         }
     }
 
+    /** A path reached an unresolved durable wait (executions only). Not catchable by Try / catch. */
+    private static final class SuspendSignal extends RuntimeException {
+        /** Key of the step that waits itself; null when a container suspends because of its children. */
+        final String originKey;
+        final String detail;
+
+        SuspendSignal(String originKey, String detail) {
+            super(null, null, false, false);
+            this.originKey = originKey;
+            this.detail = detail;
+        }
+    }
+
     private static final class EndSignal extends RuntimeException {
         final Map<String, Object> outputs;
 
@@ -148,27 +212,34 @@ public final class WorkflowInterpreter {
         final WorkflowGraph graph;
         final int depth;
         final String name;
+        /** "main", or the caller's path plus the calling step and attempt for sub-workflows. */
+        final String path;
         final Map<String, Object> globals = new LinkedHashMap<>();
         final Map<String, Compiled> compiled = new HashMap<>();
 
-        Frame(WorkflowDefinition definition, WorkflowGraph graph, int depth, String name) {
+        Frame(WorkflowDefinition definition, WorkflowGraph graph, int depth, String name, String path) {
             this.definition = definition;
             this.graph = graph;
             this.depth = depth;
             this.name = name;
+            this.path = path;
         }
     }
 
-    /** Variables introduced by enclosing containers plus a human-readable description of where we are. */
-    private record Locals(Map<String, Object> values, String context) {
-        static final Locals NONE = new Locals(Map.of(), "");
+    /**
+     * Variables introduced by enclosing containers, a human-readable description of where we are,
+     * and the machine path of enclosing iterations and branches (part of every step key).
+     */
+    private record Locals(Map<String, Object> values, String context, String path) {
+        static final Locals NONE = new Locals(Map.of(), "", "");
 
-        Locals with(String name, Object value, String label) {
+        Locals with(String name, Object value, String label, String segment) {
             Map<String, Object> v = new LinkedHashMap<>(values);
             if (name != null) {
                 v.put(name, value);
             }
-            return new Locals(v, context.isEmpty() ? label : context + " › " + label);
+            return new Locals(v, context.isEmpty() ? label : context + " › " + label,
+                    path.isEmpty() ? segment : path + "/" + segment);
         }
     }
 
@@ -183,15 +254,31 @@ public final class WorkflowInterpreter {
         Run(WorkflowEnvironment environment, Options options) {
             this.environment = environment;
             this.options = options;
+            this.host = options.host();
         }
 
+        final ExecutionHost host;
+
         Frame frame(WorkflowDefinition definition, int depth, String name) {
+            return frame(definition, depth, name, "main");
+        }
+
+        Frame frame(WorkflowDefinition definition, int depth, String name, String path) {
             WorkflowValidator.Result result = validator.validate(definition, environment);
             if (!result.valid()) {
                 throw new Stop("InvalidDefinition", (depth == 0 ? "The workflow" : name) + " has validation errors: "
                         + result.errors().getFirst().message(), result.errors().getFirst().nodeId());
             }
-            return new Frame(definition, result.graph(), depth, name);
+            return new Frame(definition, result.graph(), depth, name, path);
+        }
+
+        String key(Frame frame, Locals locals, Node node) {
+            return frame.path + "|" + locals.path() + "|" + node.id();
+        }
+
+        /** Asks the host for a timer or approval; suspends the current path while it is pending. */
+        Map<String, Object> awaitOrSuspend(ExecutionHost.WaitRequest request, String waitingDetail) {
+            return host.await(request).orElseThrow(() -> new SuspendSignal(request.key(), waitingDetail));
         }
 
         void initialize(Frame frame, Map<String, Object> inputs) {
@@ -297,6 +384,13 @@ public final class WorkflowInterpreter {
                             started, index);
                 }
                 throw pause;
+            } catch (SuspendSignal suspend) {
+                String stepKey = key(frame, locals, node);
+                boolean waitsItself = suspend.originKey != null
+                        && (suspend.originKey.equals(stepKey) || suspend.originKey.startsWith(stepKey + "#"));
+                record(frame, node, locals, waitsItself ? StepStatus.WAITING : StepStatus.RUNNING, null,
+                        waitsItself ? suspend.detail : "Waiting for activities inside it", null, started, index);
+                throw suspend;
             }
         }
 
@@ -341,7 +435,7 @@ public final class WorkflowInterpreter {
                     String message = (String) coerce(DataType.STRING, evaluate(frame, node, Config.string(node, "message"),
                             locals), "Log message", node.id(), false);
                     String level = Config.string(node, "level").isBlank() ? "INFO" : Config.string(node, "level");
-                    logs.add(new LogEntry(stepIndex + 1, frame.depth, node.id(), level, message));
+                    logs.add(new LogEntry(stepIndex + 1, frame.depth, node.id(), level, message, key(frame, locals, node)));
                     return Outcome.next("[" + level + "] " + message);
                 }
                 case ActivityCatalog.IF -> {
@@ -370,7 +464,8 @@ public final class WorkflowInterpreter {
                     for (Object item : list) {
                         i++;
                         Object typed = coerce(itemType, item, "Item " + i + " of '" + label + "'", node.id(), false);
-                        runRegion(frame, node, "body", locals.with(itemVariable, typed, label + " #" + i));
+                        runRegion(frame, node, "body", locals.with(itemVariable, typed, label + " #" + i,
+                                node.id() + "#" + i));
                     }
                     return new Outcome(StepStatus.COMPLETED, "done", list.size() + " item(s) processed");
                 }
@@ -384,28 +479,40 @@ public final class WorkflowInterpreter {
                             throw new Fault("LoopLimitExceeded", "'" + label + "' exceeded its maximum of " + max
                                     + " iterations.", node.id());
                         }
-                        runRegion(frame, node, "body", locals.with(null, null, label + " #" + iterations));
+                        runRegion(frame, node, "body", locals.with(null, null, label + " #" + iterations,
+                                node.id() + "#" + iterations));
                     }
                     return new Outcome(StepStatus.COMPLETED, "done", iterations + " iteration(s)");
                 }
                 case ActivityCatalog.PARALLEL -> {
                     long branches = Config.integer(node, "branches").orElse(2L);
+                    int waiting = 0;
                     for (int b = 1; b <= branches; b++) {
-                        runRegion(frame, node, "branch-" + b, locals.with(null, null, label + " branch " + b));
+                        try {
+                            runRegion(frame, node, "branch-" + b, locals.with(null, null, label + " branch " + b,
+                                    node.id() + ".b" + b));
+                        } catch (SuspendSignal s) {
+                            // Keep going: the other branches' waits overlap with this one.
+                            waiting++;
+                        }
                     }
-                    return Outcome.next(branches + " branch(es) completed (run one after another in debug runs)");
+                    if (waiting > 0) {
+                        throw new SuspendSignal(null, waiting + " of " + branches + " branch(es) waiting");
+                    }
+                    return Outcome.next(branches + " branch(es) completed"
+                            + (host == null ? " (run one after another in debug runs)" : ""));
                 }
                 case ActivityCatalog.TRY_CATCH -> {
                     try {
-                        runRegion(frame, node, "try", locals.with(null, null, label + " try"));
+                        runRegion(frame, node, "try", locals.with(null, null, label + " try", node.id() + ".try"));
                         return Outcome.next("Try completed without error");
                     } catch (Fault f) {
                         Map<String, Object> error = new LinkedHashMap<>();
                         error.put("code", f.failure.code());
                         error.put("message", f.failure.message());
                         error.put("nodeId", f.failure.nodeId());
-                        runRegion(frame, node, "catch",
-                                locals.with(Config.string(node, "errorVariable"), error, label + " catch"));
+                        runRegion(frame, node, "catch", locals.with(Config.string(node, "errorVariable"), error,
+                                label + " catch", node.id() + ".catch"));
                         return Outcome.next("Caught " + f.failure.code() + ": " + f.failure.message());
                     }
                 }
@@ -421,15 +528,26 @@ public final class WorkflowInterpreter {
                         throw new Fault("InvalidDelay", "Delay must be between 0 and 31536000 seconds, got " + seconds + ".",
                                 node.id());
                     }
-                    return new Outcome(StepStatus.SKIPPED, "next",
-                            "Would wait " + seconds + " s; debug runs do not wait");
+                    if (host == null) {
+                        return new Outcome(StepStatus.SKIPPED, "next",
+                                "Would wait " + seconds + " s; debug runs do not wait");
+                    }
+                    if (seconds > 0) {
+                        awaitOrSuspend(new ExecutionHost.WaitRequest(key(frame, locals, node), ExecutionHost.WaitKind.TIMER,
+                                node.id(), label, seconds, Map.of()), "Waiting " + seconds + " s");
+                    }
+                    return Outcome.next("Waited " + seconds + " s");
                 }
                 case ActivityCatalog.INVOKE_WORKFLOW -> {
                     return invoke(frame, node, locals);
                 }
+                case ActivityCatalog.HUMAN_APPROVAL -> {
+                    return approval(frame, node, locals);
+                }
                 default -> {
                     ActivitySpec spec = catalog.find(node.type()).orElseThrow();
-                    throw new Stop("NotAvailableInDebugRun", spec.label() + " cannot run yet: " + spec.runtimeNote(), node.id());
+                    throw new Stop(host == null ? "NotAvailableInDebugRun" : "ActivityNotAvailable",
+                            spec.label() + " cannot run yet: " + spec.runtimeNote(), node.id());
                 }
             }
         }
@@ -447,14 +565,33 @@ public final class WorkflowInterpreter {
             Map<String, Object> inputs = new LinkedHashMap<>();
             Config.mapping(node, "inputs").forEach((arg, expr) -> inputs.put(arg, evaluate(frame, node, expr, locals)));
             RetryPolicy retry = node.errorPolicy() == null ? null : node.errorPolicy().retry();
+            Integer timeout = node.errorPolicy() == null ? null : node.errorPolicy().timeoutSeconds();
             int attempts = retry == null ? 1 : retry.maxAttempts();
             String name = sub.automationName() + " v" + version;
+            String stepKey = key(frame, locals, node);
             Fault last = null;
             for (int attempt = 1; attempt <= attempts; attempt++) {
-                Frame child = frame(sub.definition(), frame.depth + 1, name);
+                if (host != null && attempt > 1 && retry.initialIntervalSeconds() > 0) {
+                    long wait = Math.round(retry.initialIntervalSeconds() * Math.pow(retry.backoffCoefficient(), attempt - 2));
+                    awaitOrSuspend(new ExecutionHost.WaitRequest(stepKey + "#retry" + attempt, ExecutionHost.WaitKind.TIMER,
+                            node.id(), node.displayName(), wait, Map.of("attempt", attempt)),
+                            "Waiting " + wait + " s before attempt " + attempt);
+                }
+                String deadlineKey = stepKey + "#deadline" + attempt;
+                if (host != null && timeout != null && timeout > 0
+                        && host.await(new ExecutionHost.WaitRequest(deadlineKey, ExecutionHost.WaitKind.DEADLINE, node.id(),
+                        node.displayName(), timeout, Map.of("attempt", attempt))).isPresent()) {
+                    last = new Fault("Timeout", name + " did not finish within " + timeout + " s.", node.id());
+                    continue;
+                }
+                Frame child = frame(sub.definition(), frame.depth + 1, name, frame.path + ">" + locals.path() + "/"
+                        + node.id() + "@" + attempt);
                 try {
                     initializeChild(child, inputs, node);
                     Map<String, Object> outputs = execute(child);
+                    if (host != null && timeout != null && timeout > 0) {
+                        host.release(deadlineKey);
+                    }
                     List<String> details = new ArrayList<>();
                     Config.mapping(node, "outputs").forEach((variable, outArg) -> {
                         Variable v = frame.definition.variables().stream().filter(x -> x.name().equals(variable))
@@ -466,11 +603,45 @@ public final class WorkflowInterpreter {
                     String retried = attempt > 1 ? " after " + attempt + " attempts" : "";
                     return Outcome.next("Ran " + name + retried + (details.isEmpty() ? "" : "; " + String.join("; ", details)));
                 } catch (Fault f) {
+                    if (host != null && timeout != null && timeout > 0) {
+                        host.release(deadlineKey);
+                    }
                     last = f;
                 }
             }
             throw new Fault("SubWorkflowFailed", name + " failed" + (attempts > 1 ? " after " + attempts + " attempts" : "")
                     + ": " + last.failure.message(), node.id());
+        }
+
+        /** Human approval: a durable wait for a decision by a member of the approver role. */
+        Outcome approval(Frame frame, Node node, Locals locals) {
+            if (host == null) {
+                throw new Stop("NotAvailableInDebugRun", "Human approval waits for a person, so debug runs stop here."
+                        + " Start an execution to wait for a real decision.", node.id());
+            }
+            String title = (String) coerce(DataType.STRING, evaluate(frame, node, Config.string(node, "title"), locals),
+                    "Title", node.id(), false);
+            Integer timeout = node.errorPolicy() == null ? null : node.errorPolicy().timeoutSeconds();
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("title", title);
+            details.put("instructions", Config.string(node, "instructions"));
+            details.put("assigneeRoleId", Config.string(node, "assigneeRoleId"));
+            Map<String, Object> resolution = awaitOrSuspend(new ExecutionHost.WaitRequest(key(frame, locals, node),
+                    ExecutionHost.WaitKind.APPROVAL, node.id(), node.displayName(), timeout == null ? 0 : timeout, details),
+                    "Waiting for approval: " + title);
+            String decision = String.valueOf(resolution.get("decision"));
+            if ("TIMED_OUT".equals(decision)) {
+                throw new Fault("ApprovalTimedOut", "No decision on '" + title + "' within " + timeout + " s.", node.id());
+            }
+            Object comment = resolution.get("comment") == null ? "" : resolution.get("comment");
+            String commentVariable = Config.string(node, "commentVariable");
+            if (!commentVariable.isBlank()) {
+                frame.globals.put(commentVariable, coerce(DataType.STRING, comment, "Comment", node.id(), false));
+            }
+            boolean approved = "APPROVED".equals(decision);
+            return new Outcome(StepStatus.COMPLETED, approved ? "approved" : "rejected",
+                    (approved ? "Approved" : "Rejected") + " by " + resolution.get("decidedBy")
+                            + (String.valueOf(comment).isBlank() ? "" : ": " + comment));
         }
 
         void initializeChild(Frame child, Map<String, Object> inputs, Node caller) {
@@ -528,12 +699,12 @@ public final class WorkflowInterpreter {
 
         void checkLimits(Node node) {
             if (steps.size() >= options.limits().maxSteps()) {
-                throw new Stop("StepLimitExceeded", "Debug runs stop after " + options.limits().maxSteps() + " steps.",
-                        node.id());
+                throw new Stop("StepLimitExceeded", (host == null ? "Debug runs" : "Executions") + " stop after "
+                        + options.limits().maxSteps() + " steps.", node.id());
             }
             if ((System.nanoTime() - startedNanos) / 1_000_000 > options.limits().maxMillis()) {
-                throw new Stop("TimeLimitExceeded", "Debug runs stop after " + options.limits().maxMillis() / 1000
-                        + " seconds.", node.id());
+                throw new Stop("TimeLimitExceeded", (host == null ? "Debug runs stop after " : "An execution may compute for at most ")
+                        + options.limits().maxMillis() / 1000 + " seconds" + (host == null ? "." : " per advance."), node.id());
             }
         }
 
@@ -548,7 +719,7 @@ public final class WorkflowInterpreter {
             variables.putAll(locals.values());
             long micros = startedNanos == 0 ? 0 : (System.nanoTime() - startedNanos) / 1000;
             Step step = new Step(0, frame.depth, frame.name, node.id(), node.type(), node.displayName(), status,
-                    locals.context(), port, detail, variables, error, micros);
+                    locals.context(), port, detail, variables, error, micros, key(frame, locals, node));
             // Containers finish after their bodies; keep the step at the position where the activity began.
             steps.add(Math.min(index, steps.size()), step);
         }
@@ -558,7 +729,7 @@ public final class WorkflowInterpreter {
             for (int i = 0; i < steps.size(); i++) {
                 Step s = steps.get(i);
                 numbered.add(new Step(i + 1, s.depth(), s.workflow(), s.nodeId(), s.nodeType(), s.label(), s.status(),
-                        s.context(), s.port(), s.detail(), s.variables(), s.error(), s.durationMicros()));
+                        s.context(), s.port(), s.detail(), s.variables(), s.error(), s.durationMicros(), s.key()));
             }
             return new Trace(status, outputs, error, pause, numbered, List.copyOf(logs),
                     (System.nanoTime() - startedNanos) / 1_000_000);

@@ -34,8 +34,14 @@ export class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export async function apiRequest<T>(token: string | undefined, method: Method, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+export async function apiRequest<T>(
+  token: string | undefined,
+  method: Method,
+  path: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders }
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(`/api/v1${path}`, {
@@ -63,9 +69,9 @@ export function useApi() {
   const auth = useAuth()
   const token = auth.user?.access_token
   const request = useCallback(
-    async <T,>(method: Method, path: string, body?: unknown): Promise<T> => {
+    async <T,>(method: Method, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> => {
       try {
-        return await apiRequest<T>(token, method, path, body)
+        return await apiRequest<T>(token, method, path, body, headers)
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           // The session ended (expired or revoked): sign in again and come back here.
@@ -80,6 +86,8 @@ export function useApi() {
     () => ({
       get: <T,>(path: string) => request<T>('GET', path),
       post: <T,>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+      postWithHeaders: <T,>(path: string, body: unknown, headers: Record<string, string>) =>
+        request<T>('POST', path, body, headers),
       put: <T,>(path: string, body?: unknown) => request<T>('PUT', path, body),
       patch: <T,>(path: string, body: unknown) => request<T>('PATCH', path, body),
       del: (path: string) => request<void>('DELETE', path),

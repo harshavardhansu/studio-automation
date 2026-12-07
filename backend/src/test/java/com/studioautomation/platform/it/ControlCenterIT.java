@@ -82,7 +82,7 @@ class ControlCenterIT extends IntegrationTestSupport {
         assertThat(dashboard.get("automations").get("active").asLong()).isEqualTo(1);
         assertThat(dashboard.get("automations").get("byCriticality").get("CRITICAL").asLong()).isEqualTo(1);
         assertThat(dashboard.get("automations").get("publishedVersions").asLong()).isEqualTo(1);
-        assertThat(dashboard.get("executions").get("available").asBoolean()).isFalse();
+        assertThat(dashboard.get("executions").get("available").asBoolean()).isTrue();
     }
 
     @Test

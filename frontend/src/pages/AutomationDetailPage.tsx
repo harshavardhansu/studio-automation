@@ -1,14 +1,17 @@
 import { Anchor, Badge, Breadcrumbs, Button, Card, Modal, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
-import { IconSitemap } from '@tabler/icons-react'
+import { IconPlayerPlay, IconSitemap } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
-import type { Automation, AutomationVersion, Member, Page } from '../api/types'
+import type { Automation, AutomationVersion, Execution, Member, Page } from '../api/types'
 import { AutomationForm, type AutomationFormValues } from '../components/AutomationForm'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { RunExecutionModal } from '../components/RunExecutionModal'
+import { TriggersPanel } from '../components/TriggersPanel'
+import { ExecutionTable } from '../components/ExecutionTable'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -29,6 +32,13 @@ export function AutomationDetailPage() {
   const api = useApi()
   const { permissions } = useAccess(tenantId)
   const [editing, setEditing] = useState(false)
+  const [running, setRunning] = useState(false)
+  const executions = useQuery({
+    queryKey: ['tenant', tenantId, 'executions', 'automation', automationId],
+    queryFn: () => api.get<Page<Execution>>(tenantApi(tenantId, `/executions?automationId=${automationId}&size=10`)),
+    enabled: permissions.canAnywhere('execution:read'),
+    refetchInterval: 5000,
+  })
 
   const automation = useQuery({
     queryKey: ['tenant', tenantId, 'automations', automationId],
@@ -76,6 +86,11 @@ export function AutomationDetailPage() {
               actions={
                 <>
                   <StatusBadge value={a.status} />
+                  {permissions.can('execution:run', a.workspaceId) && a.status === 'ACTIVE' && (
+                    <Button color="green" leftSection={<IconPlayerPlay size={16} />} onClick={() => setRunning(true)}>
+                      Run
+                    </Button>
+                  )}
                   <Button component={Link} to={`/t/${tenantId}/automations/${a.id}/studio`} leftSection={<IconSitemap size={16} />}>
                     {canManage && a.status === 'ACTIVE' ? 'Open in Studio' : 'View workflow'}
                   </Button>
@@ -186,6 +201,36 @@ export function AutomationDetailPage() {
                   }
                 </QueryState>
               </div>
+              {permissions.can('execution:read', a.workspaceId) && (
+                <div>
+                  <Title order={4} mb="sm">
+                    Recent executions
+                  </Title>
+                  <QueryState query={executions}>
+                    {(p) =>
+                      p.items.length === 0 ? (
+                        <EmptyState>No executions yet.</EmptyState>
+                      ) : (
+                        <>
+                          <ExecutionTable tenantId={tenantId} items={p.items} showAutomation={false} />
+                          {p.totalItems > p.items.length && (
+                            <Anchor component={Link} to={`/t/${tenantId}/executions?automationId=${a.id}`} size="sm">
+                              All {p.totalItems} executions
+                            </Anchor>
+                          )}
+                        </>
+                      )
+                    }
+                  </QueryState>
+                </div>
+              )}
+              {permissions.can('execution:read', a.workspaceId) && (
+                <TriggersPanel
+                  tenantId={tenantId}
+                  automationId={a.id}
+                  canManage={permissions.can('trigger:manage', a.workspaceId) && permissions.can('execution:run', a.workspaceId)}
+                />
+              )}
               {permissions.can('audit:read') && (
                 <Anchor component={Link} to={`/t/${tenantId}/audit?resourceType=automation&resourceId=${a.id}`} size="sm">
                   View audit history for this automation
@@ -193,6 +238,13 @@ export function AutomationDetailPage() {
               )}
             </Stack>
 
+            <RunExecutionModal
+              tenantId={tenantId}
+              automationId={a.id}
+              automationName={a.name}
+              opened={running}
+              onClose={() => setRunning(false)}
+            />
             <Modal opened={editing} onClose={() => setEditing(false)} title="Edit automation" size="lg">
               <AutomationForm
                 initial={{

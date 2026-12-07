@@ -3,6 +3,11 @@ import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/AppLayout'
 import { RouteError } from './components/RouteError'
 import { AccessPage } from './pages/AccessPage'
+import { ApprovalsPage } from './pages/ApprovalsPage'
+import { ExecutionDetailPage } from './pages/ExecutionDetailPage'
+import { ExecutionsPage } from './pages/ExecutionsPage'
+import { QueueDetailPage } from './pages/QueueDetailPage'
+import { QueuesPage } from './pages/QueuesPage'
 import { AuditPage } from './pages/AuditPage'
 import { AutomationDetailPage } from './pages/AutomationDetailPage'
 import { AutomationsPage } from './pages/AutomationsPage'
@@ -39,6 +44,11 @@ export const router = createBrowserRouter([
             // The Studio (React Flow and the editors) is loaded only when it is opened.
             lazy: async () => ({ Component: (await import('./studio/StudioPage')).StudioPage }),
           },
+          { path: 'executions', element: <ExecutionsPage /> },
+          { path: 'executions/:executionId', element: <ExecutionDetailPage /> },
+          { path: 'approvals', element: <ApprovalsPage /> },
+          { path: 'queues', element: <QueuesPage /> },
+          { path: 'queues/:queueId', element: <QueueDetailPage /> },
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'access', element: <AccessPage /> },
           { path: 'audit', element: <AuditPage /> },

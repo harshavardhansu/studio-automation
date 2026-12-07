@@ -15,7 +15,8 @@ import com.studioautomation.platform.workflow.WorkflowDefinition.Node;
  *
  * <p>Only activities whose behaviour is fully defined are listed. Activities whose runtime
  * belongs to a later phase are marked {@link Runtime#DESIGN_ONLY}: they can be designed,
- * validated and published, but debug runs stop with an explanation when they reach them.
+ * validated and published, but debug runs stop with an explanation when they reach them, and
+ * executions refuse definitions that contain them.
  */
 public final class ActivityCatalog {
 
@@ -145,7 +146,8 @@ public final class ActivityCatalog {
                 List.of(new FieldSpec("branches", "Branches", FieldKind.INTEGER, true, null, null, 2L,
                         "Number of branches (2 to " + MAX_PARALLEL_BRANCHES + ").")),
                 Runtime.EXECUTABLE,
-                "Debug runs execute branches one after another; concurrent execution comes with the orchestration engine (Phase 3).",
+                "Executions overlap the branches' waits (timers, approvals); computation runs one branch after another. "
+                        + "Debug runs execute branches strictly one after another.",
                 false, false));
         add(new ActivitySpec(TRY_CATCH, "Try / catch", "Error handling",
                 "Runs Try. If it fails, runs Catch with the error. Then continues on Next.",
@@ -162,7 +164,8 @@ public final class ActivityCatalog {
         add(new ActivitySpec(DELAY, "Delay", "Flow", "Waits for a number of seconds.",
                 List.of(NEXT), null,
                 List.of(field("seconds", "Seconds", FieldKind.EXPRESSION, true, "INTEGER", "0 to 31536000.")),
-                Runtime.EXECUTABLE, "Debug runs do not wait; they record the delay and continue.", false, false));
+                Runtime.EXECUTABLE, "Executions wait durably, across restarts. Debug runs do not wait; they record the delay "
+                        + "and continue.", false, false));
         add(new ActivitySpec(INVOKE_WORKFLOW, "Run sub-workflow", "Reuse",
                 "Runs a published version of another automation's workflow and returns its outputs.",
                 List.of(NEXT), null,
@@ -194,8 +197,9 @@ public final class ActivityCatalog {
                         field("assigneeRoleId", "Approver role", FieldKind.ROLE_REF, true, null, null),
                         field("commentVariable", "Store comment in", FieldKind.VARIABLE_REF, false, null,
                                 "A STRING or ANY variable.")),
-                Runtime.DESIGN_ONLY,
-                "Runs with the orchestration engine (Phase 3), which can pause a workflow durably.",
+                Runtime.EXECUTABLE,
+                "Executions wait durably until a member of the approver role decides (or the timeout passes). "
+                        + "Debug runs stop here because they cannot wait for a person.",
                 false, true));
     }
 

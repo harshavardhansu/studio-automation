@@ -1,9 +1,9 @@
-import { Alert, Anchor, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useMe, useTenantId } from '../api/hooks'
-import type { Dashboard } from '../api/types'
+import type { ExecutionSummary, Dashboard } from '../api/types'
 import { PageHeader, QueryState, StatusBadge } from '../components/common'
 
 function Stat({ label, value, to }: { label: string; value: number | null | undefined; to?: string }) {
@@ -33,6 +33,11 @@ export function DashboardPage() {
   const dashboard = useQuery({
     queryKey: ['tenant', tenantId, 'dashboard'],
     queryFn: () => api.get<Dashboard>(tenantApi(tenantId, '/dashboard')),
+  })
+  const summary = useQuery({
+    queryKey: ['tenant', tenantId, 'executions', 'summary'],
+    queryFn: () => api.get<ExecutionSummary>(tenantApi(tenantId, '/executions/summary')),
+    refetchInterval: 10_000,
   })
   const tenant = me.data?.tenants.find((t) => t.id === tenantId)
   const base = `/t/${tenantId}`
@@ -68,16 +73,20 @@ export function DashboardPage() {
               </Card>
             )}
 
-            <Card withBorder padding="lg">
-              <Text fw={500} mb="xs">
-                Execution overview
-              </Text>
-              {d.executions.available ? null : (
-                <Alert color="gray" variant="light">
-                  {d.executions.note} No execution data is shown until real executions exist.
-                </Alert>
-              )}
-            </Card>
+            {summary.data && (
+              <Card withBorder padding="lg">
+                <Text fw={500} mb="sm">
+                  Executions
+                </Text>
+                <SimpleGrid cols={{ base: 2, md: 5 }}>
+                  <Stat label="Active now" value={summary.data.active} to={`${base}/executions?status=RUNNING&status=QUEUED&status=DISPATCHED&status=RETRYING&status=WAITING_FOR_APPROVAL`} />
+                  <Stat label="Waiting for approval" value={summary.data.waitingForApproval} to={`${base}/approvals`} />
+                  <Stat label="Succeeded (24 h)" value={summary.data.succeeded24h} to={`${base}/executions?status=SUCCEEDED`} />
+                  <Stat label="Failed or timed out (24 h)" value={summary.data.failed24h} to={`${base}/executions?status=FAILED&status=TIMED_OUT`} />
+                  <Stat label="Need review (24 h)" value={summary.data.needsReview} to={`${base}/executions?status=NEEDS_REVIEW`} />
+                </SimpleGrid>
+              </Card>
+            )}
           </Stack>
         )}
       </QueryState>

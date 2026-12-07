@@ -37,7 +37,7 @@ public class DashboardService {
                                     long publishedVersions) {
     }
 
-    /** Executions are delivered by the orchestration engine (Phase 3); until then none exist. */
+    /** Execution figures come from the orchestration module: GET /executions/summary. */
     public record Executions(boolean available, String note) {
     }
 
@@ -57,7 +57,7 @@ public class DashboardService {
                         .param("t", tenantId).query(Long.class).single()
                 : null;
         return new Dashboard(workspaces, projects, automations, environments, members,
-                new Executions(false, "Workflow execution becomes available with the orchestration engine (Phase 3)."));
+                new Executions(true, "Execution figures are served by /executions/summary."));
     }
 
     private Long countInScope(String table, String workspaceColumn, WorkspaceScope scope, UUID tenantId, String extra) {

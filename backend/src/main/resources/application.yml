@@ -52,6 +52,16 @@ studio:
   bootstrap:
     # First platform administrator for an empty installation (see PlatformAdminBootstrap).
     platform-admin-email: ${STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL:}
+  # Orchestration engine (ADR-0006). Every process with enabled=true is an engine node.
+  engine:
+    enabled: ${STUDIO_ENGINE_ENABLED:true}
+    poll-interval: 250ms
+    batch-size: 20
+    lease-duration: 60s
+    heartbeat-interval: 10s
+    node-timeout: 45s
+    max-engine-attempts: 8
+    misfire-grace: 60s
 
 springdoc:
   api-docs:
