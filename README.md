@@ -2,7 +2,7 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phases 1 (Platform Foundation and Control Center) and 2 (Studio Workflow Designer) are approved; see the [Phase 1–2 build report](docs/reports/phase-1-2-build-report.md). Phase 3 (Orchestration Engine) is in progress.
+> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer) and 3 (Orchestration Engine and Execution Management) are approved; see the [build report](docs/reports/build-report.md). Phase 4 (Digital Workforce and Automation Runtime) is in progress.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
 ## Repository layout

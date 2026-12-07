@@ -2,11 +2,11 @@
 
 - **Date:** 2026-12-07
 - **Covers:** Phase 3, Orchestration Engine and Execution Management
-- **Status:** built and verified; **awaiting client approval**. Phase 4 has not started.
+- **Status:** built, verified and **approved by the client on 2026-12-07** (commit `e7e7967`)
 - **Design:** [ADR-0006](../adr/0006-orchestration-engine.md), a PostgreSQL engine (the client's decision), including implementation notes on where the build differs from the ADR
-- **Evidence log:** [implementation-status.md](../implementation-status.md#phase-3--orchestration-engine-and-execution-management-built-awaiting-approval)
+- **Evidence log:** [implementation-status.md](../implementation-status.md#phase-3--orchestration-engine-and-execution-management-approved)
 
-Evidence classes are as in the [Phase 1–2 report](phase-1-2-build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.
+Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.
 
 ---
 
@@ -34,7 +34,7 @@ Evidence classes are as in the [Phase 1–2 report](phase-1-2-build-report.md): 
 - **Human approvals:** an inbox filtered by approver role, decisions with comments, and notifications to role holders.
 - **Work queues:** concurrency, priority, retries with exponential backoff, dead letter, business exceptions with no retry, duplicate references refused, requeue and cancel, and per-item history.
 - **Triggers:** cron (time-zone aware) and one-time schedules, excluded dates, `SKIP` and `RUN_ONCE` misfire policies, enable and disable, cron preview, completion triggers with chaining up to depth 10, and the owner's authority re-checked at every fire.
-- **Data:** migration `V3__orchestration.sql` adds 13 tables, all tenant-owned ones under RLS. There are 30 new REST endpoints, 92 in total.
+- **Data:** migration `V3__orchestration.sql` adds 13 tables, all tenant-owned ones under RLS. There are 30 new REST endpoints.
 
 ### Frontend
 
@@ -94,5 +94,6 @@ On the live stack (Windows 11, Docker Desktop, backend via `bootRun`):
 
 ## 7. Status of the work
 
-- **Not committed yet:** all Phase 3 changes are uncommitted on `main`.
-- **Next:** Phase 4, Digital Workforce and Automation Runtime. It starts only after the client approves Phase 3.
+- **Committed:** `e7e7967` on `main`.
+- **Approved:** 2026-12-07 ("Approve Phase 3, start Phase 4").
+- **Next:** Phase 4, Digital Workforce and Automation Runtime.

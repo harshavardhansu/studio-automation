@@ -44,7 +44,7 @@ Automated tests: backend 32 (0 failures, 0 skipped, against real PostgreSQL 18.7
 
 ## Phase 2 — Studio Workflow Designer: approved
 
-Approved by the client on 2026-12-04 ("Approve, start Phase 3"). Summary of Phases 1 and 2: [build report](reports/phase-1-2-build-report.md).
+Approved by the client on 2026-12-04 ("Approve, start Phase 3"). Summary of Phases 1 and 2: [build report](reports/build-report.md).
 
 Exit criterion: *a user can visually create a workflow, configure activities, validate it, save it, reload it and publish a version that the backend can interpret. The workflow uses a consistent, versioned definition shared between the Studio and the execution engine.* Design decisions are in [ADR-0005](adr/0005-workflow-definition-and-expressions.md).
 
@@ -87,7 +87,9 @@ Automated tests: backend 60 (against real PostgreSQL 18.7); frontend 19.
 - **No automated end-to-end UI tests.** The browser walkthrough was manual; Playwright is planned.
 - **Credentials** are declared by name. Values, the vault and their use are Phase 3/5.
 
-## Phase 3 — Orchestration Engine and Execution Management: built, awaiting approval
+## Phase 3 — Orchestration Engine and Execution Management: approved
+
+Approved by the client on 2026-12-07 ("Approve Phase 3, start Phase 4"). Commit `e7e7967`. Summary of Phases 1–3: [build report](reports/build-report.md).
 
 Started 2026-12-04. Built and verified on 2026-12-07. Design: [ADR-0006](adr/0006-orchestration-engine.md) (PostgreSQL engine, the client's decision). Report: [phase-3-report.md](reports/phase-3-report.md).
 
@@ -128,6 +130,10 @@ Live stack for this phase: Windows 11, Docker Desktop (PostgreSQL 18.7, Keycloak
 - **Replay cost not measured;** there is no performance report for this phase.
 - **No automated end-to-end UI tests** (Playwright is still planned).
 
-## Phases 4–9
+## Phase 4 — Digital Workforce and Automation Runtime: in progress
+
+Started 2026-12-07.
+
+## Phases 5–9
 
 Not started.

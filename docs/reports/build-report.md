@@ -1,9 +1,15 @@
-# STUDIO AUTOMATION: build report for Phases 1 and 2
+# STUDIO AUTOMATION: build report for Phases 1 to 3
 
-- **Date:** 2026-12-04
-- **Covers:** Phase 1 (Platform Foundation and Control Center) and Phase 2 (Studio Workflow Designer)
-- **Status:** both phases built, verified and approved by the client on 2026-12-04
-- **Repository:** `studio-automation` (branch `main`); CI is green on every commit listed below
+- **Date:** 2026-12-07 (first edition 2026-12-04, covering Phases 1 and 2)
+- **Covers:**
+  - Phase 1: Platform Foundation and Control Center
+  - Phase 2: Studio Workflow Designer
+  - Phase 3: Orchestration Engine and Execution Management
+- **Status:** all three phases built, verified and approved by the client. Phases 1 and 2 were approved on 2026-12-04, Phase 3 on 2026-12-07.
+- **Repository:** `studio-automation` (branch `main`)
+  - CI was green on the Phase 1 and 2 commits.
+  - The Phase 3 commit (`e7e7967`) has not been pushed, so CI has not run on it yet. The same backend and frontend checks pass locally.
+- **Phase reports:** [Phase 3 report](phase-3-report.md), which has the full detail of the crash-recovery test
 
 This report summarises everything built so far, how it was verified, and what is deliberately not built yet. The item-by-item evidence log is in [implementation-status.md](../implementation-status.md). Design decisions are in the [ADRs](../adr/).
 
@@ -13,6 +19,7 @@ Evidence classes follow the [engineering conventions](../engineering/conventions
 |---|---|
 | **VERIFIED** | Proven by an automated test against real infrastructure, or exercised end to end on the live stack and checked. |
 | **OBSERVED** | Seen working, but not through the normal user path or not checked in full. |
+| **INFERRED** | Follows from the code, but no test or live check proves it. |
 | **SIMULATED** | Behaviour imitated rather than real; always stated as such. |
 | **UNVERIFIED / UNKNOWN** | Not yet proven, or not decided. |
 
@@ -20,18 +27,18 @@ Evidence classes follow the [engineering conventions](../engineering/conventions
 
 ## 1. Summary
 
-| | Phase 1 | Phase 2 |
-|---|---|---|
-| **Goal** | Platform foundation, identity and access, Control Center | Visual workflow designer and a canonical workflow definition |
-| **Exit criterion** | An authorized user can log in, access permitted workspaces, create and manage automation records, manage environments and view persisted information through the real backend and database. | A user can visually create a workflow, configure activities, validate it, save it, reload it and publish a version that the backend can interpret, using one versioned definition shared by the Studio and the execution engine. |
-| **Result** | Met: all criteria VERIFIED | Met: all criteria VERIFIED |
-| **Approval** | 2026-12-04 | 2026-12-04 |
-| **Commits** | `0d2cc36` → `153314d` | `b0f0a6a`, `0b395a2`, `a473ee3`, `babb1eb` |
+| | Phase 1 | Phase 2 | Phase 3 |
+|---|---|---|---|
+| **Goal** | Platform foundation, identity and access, Control Center | Visual workflow designer and a canonical workflow definition | Durable executions, approvals, work queues and triggers |
+| **Exit criterion** | An authorized user can log in, access permitted workspaces, create and manage automation records, manage environments and view persisted information through the real backend and database. | A user can visually create a workflow, configure activities, validate it, save it, reload it and publish a version that the backend can interpret, using one versioned definition shared by the Studio and the execution engine. | A published workflow can be scheduled, persisted, dispatched and tracked through a durable lifecycle. Restarting the orchestration service must not silently lose execution state. |
+| **Result** | Met: all criteria VERIFIED | Met: all criteria VERIFIED | Met: all criteria VERIFIED, including a real process kill and restart |
+| **Approval** | 2026-12-04 | 2026-12-04 | 2026-12-07 |
+| **Commits** | `0d2cc36` → `153314d` | `b0f0a6a`, `0b395a2`, `a473ee3`, `babb1eb` | `e7e7967` |
 
-**Scale at the end of Phase 2:**
+**Scale at the end of Phase 3:**
 
-- **Backend:** 8 modules, 19 database tables, 2 migrations, 64 REST endpoints.
-- **Tests:** 60 backend tests against real PostgreSQL 18.7, 19 frontend tests and a 20-check API smoke test.
+- **Backend:** 9 modules (`orchestration` is new), 32 database tables, 3 migrations. Phase 2 ended with 64 REST endpoints; Phase 3 added 30.
+- **Tests:** 79 backend tests against real PostgreSQL 18.7 and 19 frontend tests. The 20-check API smoke test from Phase 1 was not re-run in Phase 3.
 
 ---
 
@@ -44,10 +51,12 @@ Browser (React SPA: Control Center + Studio)
         ▼
 Spring Boot 4 modular monolith (Java 25)
   identity · tenancy/access · controlcenter · configuration
-  notification · audit · workflow · shared
+  notification · audit · workflow · orchestration · shared
+  └─ engine nodes: virtual-thread loop, leased engine tasks, heartbeats
         │  JdbcClient, explicit SQL, restricted DB role
         ▼
-PostgreSQL 18 (Flyway migrations, row-level security, append-only hash-chained audit)
+PostgreSQL 18 (Flyway migrations, row-level security, append-only hash-chained audit,
+               execution state, waits, queues, triggers, engine tasks)
 ```
 
 | Concern | Choice | Record |
@@ -59,6 +68,7 @@ PostgreSQL 18 (Flyway migrations, row-level security, append-only hash-chained a
 | Identity | Keycloak (OIDC); authorization enforced inside the platform | [ADR-0002](../adr/0002-technology-stack.md) |
 | Frontend | React 19, TypeScript, Vite, Mantine 9, TanStack Query, React Router; React Flow for the Studio canvas | [ADR-0002](../adr/0002-technology-stack.md) |
 | Workflows | Canonical JSON definition (schema `1.0`), CEL expressions, immutable published versions | [ADR-0005](../adr/0005-workflow-definition-and-expressions.md) |
+| Orchestration | PostgreSQL engine: deterministic replay, durable waits, `SKIP LOCKED` leases (no Temporal) | [ADR-0006](../adr/0006-orchestration-engine.md) |
 | API | REST `/api/v1`, OpenAPI at `/api/docs`, RFC 9457 Problem Details | [conventions](../engineering/conventions.md) |
 | CI | GitHub Actions: backend build with Testcontainers; frontend typecheck, lint, tests, build | `.github/workflows/ci.yml` |
 
@@ -68,7 +78,8 @@ PostgreSQL 18 (Flyway migrations, row-level security, append-only hash-chained a
 |---|---|
 | `identity` | Users, organizations, tenants, membership, groups, roles, permissions, role assignments, platform administration |
 | `controlcenter` | Workspaces, projects, environments, automations, version registry, dashboard, and the Studio API (drafts, validation, debug runs, publishing) |
-| `workflow` | The canonical workflow definition shared by the Studio and the future engine: model, activity catalog, validator, CEL expression engine, interpreter, diff. It has no database and no web layer. |
+| `workflow` | The canonical workflow definition shared by the Studio and the engine: model, activity catalog, validator, CEL expression engine, interpreter (debug runs and, through `ExecutionHost`, durable executions), diff. It has no database and no web layer. |
+| `orchestration` | Executions, durable waits, Human approvals, work queues, triggers, idempotency keys, and the engine itself |
 | `configuration` | Configuration entries with per-environment overrides |
 | `notification` | In-app notifications |
 | `audit` | Append-only, hash-chained audit events and chain verification |
@@ -289,7 +300,119 @@ All under `/api/v1/tenants/{tenantId}`:
 
 ---
 
-## 5. Security posture so far
+## 5. Phase 3: Orchestration Engine and Execution Management
+
+Full detail, including the crash-recovery timeline, is in the [Phase 3 report](phase-3-report.md). The design is [ADR-0006](../adr/0006-orchestration-engine.md), whose implementation notes list where the build differs from the design.
+
+### 5.1 Engine
+
+- **Choice:** a PostgreSQL engine rather than Temporal. This was the client's decision, made because it adds no infrastructure and execution state stays under the same RLS, audit chain and backup.
+- **Durable replay:**
+  - Each advance replays the published definition through the same `WorkflowInterpreter` that Studio debug runs use, so the two cannot drift. A differential test checks this.
+  - Timers (Delay, retry backoff), Human approvals and deadlines are persisted **waits** with structural keys.
+  - One transaction holds the execution row lock and writes the steps, logs, waits, transition and audit record together.
+- **Soundness rules:**
+  - The definition hash is checked before each replay.
+  - Configuration and sub-workflow versions are memoized in the execution's snapshot.
+  - Waits the replay no longer asks for are cancelled.
+  - If a replay asks for a wait that was already cancelled (non-determinism), the execution goes to `NEEDS_REVIEW`.
+- **Limits per replay:** 50,000 steps, 30 seconds of CPU and 5 sub-workflow levels.
+- **Engine nodes:**
+  - Each node registers itself and sends heartbeats.
+  - A virtual-thread loop claims due `engine_task` rows with `FOR UPDATE SKIP LOCKED` and time-limited leases. Task kinds: advance, timeout, dispatch queue, fire trigger.
+  - Leases of dead nodes are released.
+  - Failed advances are retried with backoff (capped at 5 minutes). After 8 failures the execution goes to `NEEDS_REVIEW`.
+  - All engine time comes from an injected `Clock`.
+
+### 5.2 Execution lifecycle and management
+
+- **States:** `CREATED → VALIDATING → QUEUED → DISPATCHED → RUNNING`, then `WAITING_FOR_APPROVAL` / `RETRYING` while suspended, then a terminal state: `SUCCEEDED`, `FAILED`, `CANCELLED`, `TIMED_OUT` or `NEEDS_REVIEW`.
+  - Every transition is checked against the transition table, stored in `execution_transition` and audited.
+  - `COMPENSATING` and `UNKNOWN` are defined but not entered yet (see section 8).
+- **Validation before queueing:** inputs, version and environment status, `execution:run`, runner roles, and activities that are design-only. A failure ends the execution as `FAILED` with `ValidationFailed`.
+- **Actions:**
+  - Start with an `Idempotency-Key`: the same key and body return the same execution; a different body gets 422.
+  - Re-run, cancel, pause and resume.
+  - Workflow time limit (`timeoutSeconds`), which ends the execution as `TIMED_OUT`.
+- **Human approvals:** an inbox filtered by approver role, decisions with comments, audit `APPROVAL_DECIDED`, and notifications to role holders.
+- **Notifications:** sent to the run-as member for `FAILED` and `TIMED_OUT` (warning) and for `NEEDS_REVIEW` and `UNKNOWN` (critical).
+
+### 5.3 Work queues
+
+- **Queues:** each belongs to a workspace, is bound to an automation version, and is ACTIVE, PAUSED or ARCHIVED.
+- **Work items:** a JSON payload, a priority and an optional business reference. A reference is accepted once per queue; a duplicate gets 409.
+- **Dispatch:** highest priority first, within the queue's concurrency limit.
+- **Outcomes:**
+  - Success stores the outputs on the item.
+  - Failures retry with exponential backoff, then go to `DEAD_LETTER`.
+  - `Business*` and `ValidationFailed` errors go straight to `FAILED`, with no retry.
+  - `NEEDS_REVIEW` goes to `DEAD_LETTER` and is never retried automatically.
+- **Management:** requeue and cancel. Every change is recorded in `work_item_event`.
+
+### 5.4 Triggers
+
+- **Schedules:**
+  - Recurring cron (5 or 6 fields) in an IANA time zone, or one-time.
+  - Optional start and end dates, and excluded calendar dates.
+  - Misfire policy `SKIP` or `RUN_ONCE`, with a 60-second grace period.
+  - Enable and disable, and a cron preview of upcoming fire times.
+- **Completion triggers:** start an automation when another one ends in chosen statuses, optionally passing the upstream execution into an argument. Chains stop at depth 10.
+- **Safety:**
+  - Every fire has a unique trigger key, so it creates at most one execution.
+  - Versions are pinned.
+  - The owner's `execution:run` is re-checked at every fire.
+  - Every fire is recorded as a `trigger_event`.
+
+### 5.5 Data (V3)
+
+13 tables:
+
+- `engine_node`, `engine_task`
+- `execution`, `execution_transition`, `execution_step`, `execution_log`, `execution_wait`
+- `work_queue`, `work_item`, `work_item_event`
+- `automation_trigger`, `trigger_event`, `idempotency_key`
+
+All tenant-owned tables are under RLS and composite tenant foreign keys. `engine_node` and `engine_task` are platform tables with no business data, and the engine processes each task inside that task's tenant context.
+
+### 5.6 User interface
+
+- **Executions:** a list with status filters, and a detail page with steps, logs, lifecycle, waits and actions.
+- **Run dialog:** version, environment, priority, and inputs prefilled from the IN arguments. It sends an idempotency key.
+- **Approvals inbox:** with a count badge in the navigation.
+- **Work queues:** a list and a detail page.
+- **Triggers panel and Run button:** on the automation page.
+- **Dashboard:** execution figures, which replace the Phase 1 placeholder.
+
+### 5.7 Phase 3 verification
+
+- **VERIFIED by tests:**
+  - `DurableReplayTests` (10), covering replay semantics, parallel waits, loop keys, approvals, sub-workflow retries, deadlines, and a differential test against debug runs.
+  - `OrchestrationIT` (10), covering:
+    - the lifecycle with idempotency, re-runs and audit;
+    - validation and viewer 403;
+    - durable timers and approvals;
+    - pause, resume and cancel;
+    - time limits;
+    - dead-node lease takeover;
+    - work queues;
+    - schedules;
+    - completion chains;
+    - tenant isolation with RLS.
+  - Backend total: 79/79. Frontend: `tsc`, oxlint and vitest 19/19.
+- **VERIFIED on the live stack:**
+  - A "Vendor invoice matching" run completed with `total 200`.
+  - **Crash recovery:** "Payment release" was RUNNING with a 20-second timer when the backend was killed with `taskkill /F`. After the restart, the new engine node resolved the overdue timer and moved the execution to `WAITING_FOR_APPROVAL`. The approval was made in the browser, and the execution SUCCEEDED with `released: true`. All 5 steps, 2 waits and 8 transitions were intact, with none lost or duplicated.
+- **OBSERVED:** the queue and trigger screens render and work against the API. They were not clicked through in full.
+- **INFERRED, built but not tested:**
+  - the `RUN_ONCE` misfire policy;
+  - an owner losing `execution:run` before a fire;
+  - DST transitions;
+  - the engine giving up after 8 failures;
+  - the definition-hash check at replay.
+
+---
+
+## 6. Security posture so far
 
 | Control | Status |
 |---|---|
@@ -301,26 +424,34 @@ All under `/api/v1/tenants/{tenantId}`:
 | No secrets in the repository, in configuration entries (secret-like keys rejected) or in workflow definitions (credentials by name only) | VERIFIED |
 | Sandboxed, bounded expressions (CEL); size limits on definitions | VERIFIED |
 | Production identity provider, MFA, SSO federation, TLS, secret store | UNVERIFIED / UNKNOWN: depend on the deployment target |
-| Idempotency keys on create requests | Not built: Phase 3 |
+| Idempotency keys when starting executions; deduplication of work items by business reference | VERIFIED (Phase 3) |
+| Execution permissions (`execution:*`, `queue:*`, `trigger:manage`), approver roles, runner roles, trigger owner re-check | VERIFIED, except the trigger owner re-check (INFERRED) |
+| Execution state under RLS; the engine works inside each task's tenant context | VERIFIED |
+| Every execution transition and approval decision audited | VERIFIED |
 
 ---
 
-## 6. Performance notes
+## 7. Performance notes
 
 - Debug runs of small workflows take about 5–11 ms on the server.
 - Debug runs are limited to 2,000 steps, 10 seconds and 5 nested sub-workflow levels.
 - Frontend: the main bundle is 845 kB minified (250 kB gzip). The Studio loads as a separate 346 kB chunk (116 kB gzip) only when it is opened.
+- Executions: each advance replays the workflow from the start, which is O(steps). Replay cost has not been measured yet; the limits are 50,000 steps and 30 seconds per advance.
+- The engine polls every 250 ms and claims up to 20 tasks per batch, processing them in parallel on virtual threads.
 - No load testing has been done yet (Phase 9).
 
 ---
 
-## 7. What is simulated or not built yet
+## 8. What is simulated or not built yet
 
 | Item | Status | Planned |
 |---|---|---|
-| Workflow execution | Debug runs only: in memory, not stored, no runners. Breakpoint Continue replays the run. | Phase 3 (durable orchestration) |
-| Human approval | Design only | Phase 3 |
-| Runner roles, credential values | Validated, not enforced or resolved | Phases 3–5 |
+| Workflow execution | Built in Phase 3: durable, stored, crash-safe. It runs inside the control plane; there are no remote workers yet. | Workers: Phase 4 |
+| Human approval | Built in Phase 3 | Done |
+| Runner roles | Enforced when an execution starts (Phase 3) | Done |
+| Credential values | Declared by name only; no vault | Phases 4–5 |
+| Compensation, `UNKNOWN` outcomes, external reconciliation | States and transitions exist; nothing enters them, because there are no external side effects yet | Phases 4–5 |
+| Engine limitations (see ADR-0006 notes) | Pause defers due timers until resume; engine retries don't show `RETRYING`; no separate 1,000-wait limit | Not scheduled |
 | API request activity | Design only | Phase 5 |
 | Browser and desktop automation | Not in the palette | Phase 4 |
 | Document processing, AI | Not in the palette | Phase 6 |
@@ -330,28 +461,37 @@ All under `/api/v1/tenants/{tenantId}`:
 
 ---
 
-## 8. How to run it locally
+## 9. How to run it locally
 
 See [local-development.md](../local-development.md). In short:
 
 ```bash
-docker-compose up -d                    # PostgreSQL 18 + Keycloak (Colima must be running)
+docker-compose up -d                    # PostgreSQL 18 + Keycloak (Colima on macOS, Docker Desktop on Windows)
 cd backend && ./gradlew bootRun         # API on http://localhost:8080
 cd frontend && npm ci && npm run dev    # UI on http://localhost:5173
 ```
 
 Development users are defined in `infra/keycloak/realm-studio-automation.json`.
 
+On Windows, also:
+
+- set `JAVA_HOME` to JDK 25;
+- set `JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Kolkata` for `bootRun` and Gradle tests. Without it, PostgreSQL rejects the JVM's legacy zone name `Asia/Calcutta`.
+
+The orchestration engine starts with the backend. Set `STUDIO_ENGINE_ENABLED=false` to turn it off.
+
 ---
 
-## 9. Next: Phase 3, Orchestration Engine and Execution Management
+## 10. Next: Phase 4, Digital Workforce and Automation Runtime
 
-Phase 3 turns published workflow versions into durable executions:
+Phase 4 adds real execution workers:
 
-- execution creation with version pinning;
-- the explicit execution lifecycle (CREATED … NEEDS_REVIEW), with every important transition persisted;
-- work queues with priorities, locking, retries, dead-lettering and duplicate detection;
-- idempotency keys, leases, heartbeats, cancellation, pause/resume, timeouts and crash recovery;
-- one-time and recurring, time-zone-aware schedules with missed-run handling.
+- **Worker management:** registration, authentication, identity, capabilities, health, heartbeats, assignment, versions, maintenance, quarantine and logs.
+- **Automation types:**
+  - Windows desktop automation, evaluating Windows UI Automation;
+  - browser automation with Playwright;
+  - the API request runtime.
+- **Runtime engineering:** secure task delivery, isolation, resource limits, graceful shutdown, crash recovery, packages, logs, result reporting and evidence persistence.
+- **Session models:** attended and unattended, implemented only as far as the real Windows session requirements are tested.
 
-Exit criterion: *a published workflow can be scheduled, persisted, dispatched and tracked through a durable lifecycle, and restarting the orchestration service must not silently lose execution state.*
+Exit criterion: *the platform can dispatch an authorized workflow to a real registered worker, perform a controlled desktop, browser or API operation, verify its outcome and persist execution evidence.*
