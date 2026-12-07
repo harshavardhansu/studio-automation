@@ -2,7 +2,7 @@
 
 ## Evidence classification
 
-Every status report and claim about functionality uses one of: **VERIFIED**, **OBSERVED**, **INFERRED**, **SIMULATED**, **UNVERIFIED**, **UNKNOWN** (definitions in the product specification). Nothing is reported as working without a test or observed result.
+Every status report and claim about functionality uses one of: **VERIFIED**, **OBSERVED**, **INFERRED**, **SIMULATED**, **UNVERIFIED**, **UNKNOWN** (definitions in the [product specification](../product/master-specification.md#32-no-unsupported-success-claims)). Nothing is reported as working without a test or observed result.
 
 ## API
 
