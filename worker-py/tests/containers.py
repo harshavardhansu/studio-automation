@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import docker
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -18,6 +19,16 @@ from cryptography.x509.oid import NameOID
 from testcontainers.core.container import DockerContainer
 
 ALL = os.environ.get("STUDIO_CONNECTOR_TESTS") == "all"
+
+
+def need_docker() -> None:
+    """Call this before creating a container: without Docker, creating one already fails."""
+    try:
+        docker.from_env().ping()
+    except Exception as e:
+        if ALL:
+            raise
+        pytest.skip(f"no Docker: {type(e).__name__}")
 
 
 @contextmanager

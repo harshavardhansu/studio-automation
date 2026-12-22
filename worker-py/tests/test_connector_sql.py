@@ -17,7 +17,7 @@ from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.connectors.sdk import ConnectorError, Session
 from studio_worker.connectors.sql import SqlConnector, _MySql, _PostgreSql, _prepare
 from studio_worker.results import Context, Credential, Result
-from tests.containers import ALL, certificate, server
+from tests.containers import ALL, certificate, need_docker, server
 
 PASSWORD = "p@ss 'word\" %s"
 SETUP = ("create table supplier (id int primary key, name varchar(50) not null unique, credit decimal(20,4), "
@@ -56,6 +56,7 @@ class Db:
 
 @pytest.fixture(scope="module")
 def postgresql() -> Iterator[Db]:
+    need_docker()
     public, private = certificate()
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w") as tar:
@@ -85,6 +86,7 @@ def postgresql() -> Iterator[Db]:
 def mysql() -> Iterator[Db]:
     if not ALL:
         pytest.skip("the MySQL image is downloaded only with STUDIO_CONNECTOR_TESTS=all")
+    need_docker()
     container = (DockerContainer("mysql:8.4").with_env("MYSQL_USER", "robot").with_env("MYSQL_DATABASE", "erp")
                  .with_env("MYSQL_PASSWORD", "first-password").with_env("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
                  .with_exposed_ports(3306))

@@ -13,7 +13,7 @@ from studio_worker.connectors import CONNECTORS
 from studio_worker.connectors.mail import _folder, _html_to_text, _read
 from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.results import Context, Credential, Result
-from tests.containers import server
+from tests.containers import need_docker, server
 
 PASSWORD = "mail-pass-1"
 
@@ -48,6 +48,7 @@ class Mailbox:
 
 @pytest.fixture(scope="module")
 def mail() -> Iterator[Mailbox]:
+    need_docker()
     container = DockerContainer("greenmail/standalone:2.1.3").with_env(
         "GREENMAIL_OPTS", "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users.login=email "
         f"-Dgreenmail.users=robot:{PASSWORD}@example.com").with_exposed_ports(3025, 3143, 3465, 3993)
