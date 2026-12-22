@@ -147,6 +147,38 @@ def test_invalid_credentials_are_refused(studio: Studio, store: VaultSecretStore
     assert studio.get("/credentials") == []
 
 
+OAUTH2 = {"type": "OAUTH2_SECRET", "tokenUrl": "https://login.example.com/t/token", "scope": "api/.default",
+          "allowedHosts": ["login.example.com", "api.example.com"],
+          "values": {"clientId": "app", "clientSecret": VALUE}}
+PEM = {"clientId": "app", "certificate": "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n",
+       "privateKey": "-----BEGIN PRIVATE KEY-----\nAA==\n-----END PRIVATE KEY-----\n"}
+
+
+def test_oauth2_credentials(studio: Studio, store: VaultSecretStore) -> None:
+    created = studio.post("/credentials", body(**OAUTH2))
+    assert (created["tokenUrl"], created["scope"]) == (OAUTH2["tokenUrl"], OAUTH2["scope"])
+    assert "app" not in str(created["description"]) and VALUE not in json.dumps(created)
+    with TenantContext.run_as(uuid.UUID(studio.id)):
+        given = studio.platform.credentials.reveal(uuid.UUID(created["id"]), "worker:test", {}).for_worker()
+    assert given == {"type": "OAUTH2_SECRET", "headerName": None, "allowedHosts": OAUTH2["allowedHosts"],
+                     "tokenUrl": OAUTH2["tokenUrl"], "scope": OAUTH2["scope"], "values": OAUTH2["values"]}
+    # The secret is sent to the token address, so its host has to stay allowed.
+    studio.patch(f"/credentials/{created['id']}", {"allowedHosts": ["api.example.com"], "version": 0}, 400)
+    certificate = studio.post("/credentials", body(**{**OAUTH2, "name": "c", "type": "OAUTH2_CERTIFICATE",
+                                                      "values": PEM}))
+    assert reveal(studio, certificate["id"]) == PEM
+
+
+@pytest.mark.parametrize("changes", [
+    {"tokenUrl": None}, {"tokenUrl": "http://login.example.com/token"}, {"tokenUrl": "https://a:b@login.example.com/"},
+    {"allowedHosts": ["api.example.com"]}, {"scope": "a\nb"}, {"values": {"clientId": "app"}},
+    {"type": "OAUTH2_CERTIFICATE"}, {"type": "OAUTH2_CERTIFICATE", "values": {**PEM, "privateKey": "secret"}},
+    {"type": "BEARER_TOKEN", "values": {"token": "x"}}])
+def test_invalid_oauth2_credentials_are_refused(studio: Studio, store: VaultSecretStore, changes: dict[str, Any]
+                                                ) -> None:
+    studio.post("/credentials", body(**{**OAUTH2, **changes}), 400)
+
+
 def test_permissions_and_tenant_isolation(studio: Studio, store: VaultSecretStore) -> None:
     created = studio.post("/credentials", body(type="API_KEY", values={"key": "k"}))
     assert created["headerName"] == "X-Api-Key"

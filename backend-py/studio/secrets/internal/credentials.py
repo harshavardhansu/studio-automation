@@ -18,9 +18,13 @@ from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, not_found, stale_version
+from studio.shared.hosts import host_allowed, request_host
 from studio.shared.models import ApiModel, Timestamp
 
-FIELDS = {"BEARER_TOKEN": ("token",), "API_KEY": ("key",), "BASIC": ("username", "password")}
+FIELDS = {"BEARER_TOKEN": ("token",), "API_KEY": ("key",), "BASIC": ("username", "password"),
+          "OAUTH2_SECRET": ("clientId", "clientSecret"),
+          "OAUTH2_CERTIFICATE": ("clientId", "privateKey", "certificate")}
+_PEM = {"privateKey": "PRIVATE KEY", "certificate": "CERTIFICATE"}
 MAX_VALUE_LENGTH = 8192
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 _HEADER = re.compile(r"[A-Za-z0-9-]{1,100}")
@@ -37,6 +41,8 @@ class CredentialInput(ApiModel):
     description: str | None = None
     type: str
     header_name: str | None = None
+    token_url: str | None = None
+    scope: str | None = None
     environment_id: UUID | None = None
     allowed_hosts: list[str]
     values: dict[str, str] = Field(repr=False)
@@ -59,6 +65,8 @@ class CredentialView(ApiModel):
     description: str
     type: str
     header_name: str | None
+    token_url: str | None
+    scope: str | None
     environment_id: UUID | None
     environment_name: str | None
     allowed_hosts: list[str]
@@ -76,7 +84,7 @@ class StoreStatus(ApiModel):
 
 
 _SELECT = """
-    select id, name, description, type, header_name, environment_id, allowed_hosts, secret_path,
+    select id, name, description, type, header_name, token_url, scope, environment_id, allowed_hosts, secret_path,
            secret_version as value_version, created_at, updated_at, rotated_at, last_used_at, version
       from credential where tenant_id = :t"""
 
@@ -124,7 +132,10 @@ class CredentialService:
                     raise bad_request(f"'{header}' cannot carry an API key. Use a header such as X-Api-Key.")
             if r.environment_id and self._directory.environment_status(r.environment_id) is None:
                 raise bad_request("The environment does not exist.")
-            hosts, description, values = _hosts(r.allowed_hosts), _description(r.description), _values(kind, r.values)
+            hosts, description = _hosts(r.allowed_hosts), _description(r.description)
+            values = _values(kind, r.values)
+            token_url, scope = _token_settings(kind, r)
+            _check_token_host(token_url, hosts)
             if self._db.scalar("""
                     select exists (select 1 from credential where tenant_id = :t and name = :n
                                       and environment_id is not distinct from cast(:e as uuid))""",
@@ -136,11 +147,14 @@ class CredentialService:
             # If anything below fails, the value must not stay behind in the store.
             self._db.after_rollback(lambda: self._store.delete(path))
             self._db.execute("""
-                insert into credential (id, tenant_id, name, description, type, header_name, environment_id,
+                insert into credential (id, tenant_id, name, description, type, header_name, token_url, scope,
+                                        environment_id,
                                         allowed_hosts, secret_path, secret_version, created_by, created_at,
                                         updated_at, rotated_at)
-                values (:id, :t, :n, :d, :type, :h, :e, cast(:hosts as text[]), :p, :sv, :u, :now, :now, :now)""",
+                values (:id, :t, :n, :d, :type, :h, :token_url, :scope, :e, cast(:hosts as text[]), :p, :sv, :u,
+                        :now, :now, :now)""",
                              id=credential_id, t=tenant_id, n=name, d=description, type=kind, h=header,
+                             token_url=token_url, scope=scope,
                              e=r.environment_id, hosts=hosts, p=path, sv=self._store.write(path, values), u=user.id,
                              now=now)
             self._audit.record(user.actor, "CREDENTIAL_CREATED", "credential", credential_id, {
@@ -152,6 +166,7 @@ class CredentialService:
         with self._db.tx():
             user, before = self._manager(), self._row(credential_id)
             hosts = _hosts(r.allowed_hosts)
+            _check_token_host(before["token_url"], hosts)
             if not self._db.execute("""
                     update credential set description = :d, allowed_hosts = cast(:hosts as text[]), updated_at = :now,
                            version = version + 1
@@ -231,7 +246,28 @@ class CredentialService:
 
 
 def _binding(row: Row) -> dict[str, Any]:
-    return {k: row[k] for k in ("id", "name", "type", "header_name", "allowed_hosts", "environment_id")}
+    return {k: row[k] for k in ("id", "name", "type", "header_name", "allowed_hosts", "environment_id",
+                                "token_url", "scope")}
+
+
+def _token_settings(kind: str, r: CredentialInput) -> tuple[str | None, str | None]:
+    url, scope = (r.token_url or "").strip(), (r.scope or "").strip()
+    if not kind.startswith("OAUTH2"):
+        if url or scope:
+            raise bad_request("Only OAuth2 credentials have a token address and scope.")
+        return None, None
+    try:
+        request_host(url)
+    except ValueError as e:
+        raise bad_request(f"Token address: {e}.") from None
+    if len(url) > 1000 or len(scope) > 1000 or not scope.isprintable():
+        raise bad_request("The token address and scope may be at most 1000 characters, on one line.")
+    return url, scope
+
+
+def _check_token_host(token_url: str | None, hosts: list[str]) -> None:
+    if token_url and not host_allowed(hosts, host := request_host(token_url)):
+        raise bad_request(f"The allowed hosts must include {host}, where the credential is exchanged for a token.")
 
 
 def _hosts(raw: list[str]) -> list[str]:
@@ -263,7 +299,10 @@ def _values(kind: str, given: dict[str, str]) -> dict[str, str]:
         value = given.get(name, "")
         if not value.strip():
             raise bad_request(f"A {kind} credential needs a value for '{name}'.")
-        if len(value) > MAX_VALUE_LENGTH or any(c in value for c in "\r\n\0"):
+        if marker := _PEM.get(name):
+            if len(value) > 2 * MAX_VALUE_LENGTH or f"-----BEGIN {marker}-----" not in value or "\0" in value:
+                raise bad_request(f"'{name}' must be PEM text with -----BEGIN {marker}-----, without a password.")
+        elif len(value) > MAX_VALUE_LENGTH or any(c in value for c in "\r\n\0"):
             raise bad_request(f"'{name}' must be a single line of at most {MAX_VALUE_LENGTH} characters.")
     if ":" in given.get("username", ""):
         raise bad_request("A Basic authentication user name cannot contain ':'.")

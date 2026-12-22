@@ -16,6 +16,9 @@ class CredentialBinding:
     header_name: str | None
     allowed_hosts: list[str]
     environment_id: UUID | None
+    # OAuth2 only: where the worker exchanges the credential for an access token.
+    token_url: str | None
+    scope: str | None
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,11 @@ class CredentialMaterial(CredentialBinding):
     """A credential with its value, for one use by a worker. Never stored, logged or cached."""
 
     values: dict[str, str] = field(repr=False)
+
+    def for_worker(self) -> dict[str, Any]:
+        """The JSON a worker receives for one task or connection test."""
+        return {"type": self.type, "headerName": self.header_name, "allowedHosts": self.allowed_hosts,
+                "tokenUrl": self.token_url, "scope": self.scope, "values": self.values}
 
 
 class CredentialDirectory(Protocol):

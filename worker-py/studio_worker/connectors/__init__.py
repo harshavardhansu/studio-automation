@@ -1,7 +1,8 @@
 """The connectors of this worker (ADR-0011)."""
 
 from studio_worker.connectors.mail import EmailConnector
+from studio_worker.connectors.microsoft365 import Microsoft365Connector
 from studio_worker.connectors.sdk import Connector
 from studio_worker.connectors.sql import SqlConnector
 
-CONNECTORS: dict[str, Connector] = {c.key: c for c in (SqlConnector(), EmailConnector())}
+CONNECTORS: dict[str, Connector] = {c.key: c for c in (SqlConnector(), EmailConnector(), Microsoft365Connector())}

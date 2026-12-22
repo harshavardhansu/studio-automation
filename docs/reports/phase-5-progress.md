@@ -1,7 +1,7 @@
 # STUDIO AUTOMATION: Phase 5 progress
 
 - **Date:** 2026-12-22
-- **Status:** in progress. The connector framework and the first two connectors are built.
+- **Status:** in progress. The connector framework, the SQL and email connectors and OAuth2 are built. The Microsoft 365 connector is built but not yet tested with Microsoft.
 - **Design:** [ADR-0011](../adr/0011-connector-framework.md). **How to add a connector:** [connectors.md](../engineering/connectors.md)
 
 Evidence classes are as in the [build report](build-report.md).
@@ -23,19 +23,21 @@ The database and mail server were set up for this check. No system of the client
 | SQL, MariaDB | nothing | UNVERIFIED |
 | Email | GreenMail 2.1.3 (SMTP and IMAP test server) without encryption; refused recipients and lost confirmations against a scripted server | VERIFIED |
 | Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED |
+| Microsoft 365 | a stand-in written from Microsoft's documentation, in tests and in one live workflow (find, save, reply, file) | **SIMULATED.** To finish: the checklist in the [setup guide](../operations/microsoft-365.md) with a real tenant |
+| OAuth2 with secret and certificate | the same stand-in, which checks signatures and claims | SIMULATED for Microsoft |
 
 ## Specification coverage
 
 | Section | State |
 |---|---|
 | A. Framework | Manifests, SDK, contract test, sign-in, settings, inputs and outputs, validation, error codes, retries, rate limits across workers, evidence, versions, health checks: built |
-| B. Integrations | REST (API request, Phase 4), SQL databases (PostgreSQL, MySQL) and email: built. The others: not started |
-| C. Security | Credential references, rotation, allowed hosts, permissions, connection tests, audit: built. OAuth2, client credentials and certificate sign-in: not built |
+| B. Integrations | REST (API request, Phase 4), SQL databases (PostgreSQL, MySQL) and email: built. Microsoft 365, Outlook and SharePoint: built, SIMULATED. The others: not started |
+| C. Security | Credential references, rotation, allowed hosts, permissions, connection tests, audit, OAuth2 client credentials with secret or certificate: built. Signing in on behalf of a person: not built |
 | D. Lifecycle | Configuration, versions, compatibility checks, diagnostics, monitoring: built. Connectors are installed with the product; there is no separate installation or update |
 
 ## Known limits
 
-- Microsoft 365 and Gmail generally require OAuth2 for mail, so the email connector does not support them.
+- The email connector does not support OAuth2. For Microsoft 365, use its own connector. Gmail is not supported.
 - SQL Server and Oracle are not supported.
 - Any workflow author can use any connection of the tenant.
 - Connection tests travel with the worker's heartbeat and start within about 10 seconds.

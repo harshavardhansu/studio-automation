@@ -52,7 +52,7 @@ class EmailConnector(Connector):
         recipients = list(dict.fromkeys([*visible["To"], *visible["Cc"], *_addresses("Bcc", bcc or [])]))
         if not recipients or len(recipients) > MAX_RECIPIENTS:
             raise ConnectorError("InvalidInput", f"A message needs 1 to {MAX_RECIPIENTS} recipients.")
-        self._check_domains(session, recipients)
+        check_domains(session, recipients)
         sender = parseaddr(session.config["fromAddress"])[1]
         message = _compose(session.config["fromAddress"], visible, subject, text, html, attachments or [])
         content = message.as_bytes(policy=policy.SMTP)
@@ -84,14 +84,6 @@ class EmailConnector(Connector):
                 raise ConnectorError("MailError", f"The server refused the message: {_text(answer)}")
             session.note(f"Accepted by the server: {_text(answer)}")
         return {"messageId": str(message["Message-ID"]), "recipients": len(recipients)}
-
-    @staticmethod
-    def _check_domains(session: Session, recipients: list[str]) -> None:
-        allowed = {d.lower() for d in re.split(r"[,;\s]+", session.config.get("recipientDomains") or "") if d}
-        for recipient in recipients:
-            if allowed and recipient.rpartition("@")[2].lower() not in allowed:
-                raise ConnectorError("RecipientRefused", f"This connection may not send mail to {recipient}. Nothing "
-                                     "was sent.")
 
     @contextmanager
     def _smtp(self, session: Session) -> Iterator[smtplib.SMTP]:
@@ -201,6 +193,14 @@ class EmailConnector(Connector):
         finally:
             with suppress(Exception):
                 imap.logout()
+
+
+def check_domains(session: Session, recipients: list[str]) -> None:
+    allowed = {d.lower() for d in re.split(r"[,;\s]+", session.config.get("recipientDomains") or "") if d}
+    for recipient in recipients:
+        if allowed and recipient.rpartition("@")[2].lower() not in allowed:
+            raise ConnectorError("RecipientRefused", f"This connection may not send mail to {recipient}. Nothing was "
+                                 "sent.")
 
 
 # Composing

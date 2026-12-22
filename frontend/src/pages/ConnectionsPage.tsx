@@ -21,9 +21,17 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { cleanConfig, missingSettings } from '../api/connectors'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
-import type { Connection, ConnectionCheck, Connector, ConnectorParameter, Credential, Environment } from '../api/types'
+import type { Connection, ConnectionCheck, Connector, ConnectorParameter, Credential, CredentialType, Environment } from '../api/types'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+
+const CREDENTIAL_TYPES: Record<CredentialType, string> = {
+  BEARER_TOKEN: 'bearer token',
+  API_KEY: 'API key',
+  BASIC: 'user name and password',
+  OAUTH2_SECRET: 'OAuth2 app with a client secret',
+  OAUTH2_CERTIFICATE: 'OAuth2 app with a certificate',
+}
 
 type Form = {
   existing: Connection | null
@@ -360,7 +368,7 @@ export function ConnectionsPage() {
                 />
               )}
               {usable.length === 0 && !!connector?.credentialTypes.length && (
-                <Alert color="yellow">This connector needs a user name and password. Create that on the Credentials page first.</Alert>
+                <Alert color="yellow">Create a suitable credential on the Credentials page first. This connector accepts: {connector.credentialTypes.map((t) => CREDENTIAL_TYPES[t]).join(', ')}.</Alert>
               )}
               <TextInput
                 label="Worker pool"

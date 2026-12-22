@@ -56,8 +56,7 @@ def worker_routes(router: APIRouter, connections: ConnectionService, workers: Wo
     @router.post("/connection-checks/{check_id}/credential")
     def check_credential(check_id: UUID, response: Response) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
-        c = connections.check_credential(workers.current(), check_id)
-        return {"type": c.type, "headerName": c.header_name, "allowedHosts": c.allowed_hosts, "values": c.values}
+        return connections.check_credential(workers.current(), check_id).for_worker()
 
     @router.post("/connection-checks/{check_id}/result", status_code=204)
     def check_result(check_id: UUID, request: CheckResult) -> None:

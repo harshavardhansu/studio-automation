@@ -44,7 +44,7 @@ def workflow(**config: Any) -> Wf:
 # Manifests
 
 def test_manifests_are_complete() -> None:
-    assert set(CONNECTORS) == {"sql", "email"}
+    assert set(CONNECTORS) == {"sql", "email", "microsoft365"}
     for manifest in MANIFESTS:
         connector = CONNECTORS[manifest["key"]]
         assert manifest["errors"] and connector.capability == f"connector:{connector.key}:1"
@@ -101,7 +101,8 @@ def test_a_statement_is_never_computed_from_data() -> None:
 # Connections
 
 def test_management(studio: Studio, credential: str) -> None:
-    assert [m["key"] for m in studio.get("/connectors", user=studio.with_role(VIEWER))] == ["email", "sql"]
+    offered = [m["key"] for m in studio.get("/connectors", user=studio.with_role(VIEWER))]
+    assert offered == ["email", "microsoft365", "sql"]
     created = studio.post("/connections", body(credential, description=" ERP "))
     path = f"/connections/{created['id']}"
     assert (created["config"]["tls"], created["health"], created["description"]) == ("verify", "UNKNOWN", "ERP")

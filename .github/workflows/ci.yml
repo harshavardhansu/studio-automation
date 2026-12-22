@@ -69,7 +69,7 @@ jobs:
           cache: pip
           cache-dependency-path: worker-py/pyproject.toml
       - run: pip install -e ".[dev]"
-      - run: pytest -rs tests/test_connector_contract.py tests/test_connector_sql.py tests/test_connector_mail.py
+      - run: pytest -rs tests/test_connector_*.py tests/test_oauth2.py
 
   frontend:
     name: Frontend

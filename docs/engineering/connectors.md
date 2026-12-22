@@ -21,6 +21,7 @@ Subclass `Connector` from `sdk.py`, write one method per operation and a `test` 
 | The operation failed and nothing changed | `raise ConnectorError(code, message)` |
 | A change may have happened, but no confirmation arrived | `raise ConnectorError(code, message, unknown=True)` |
 | Signing in | `session.secret("username")`; never log or return it |
+| OAuth2 | `TokenSource().token(session.credential)`; see `microsoft365.py` |
 | TLS | `session.tls(setting, host_setting)` |
 | Evidence | `session.note(text)`: what was done, not the data |
 | Long work | stop when `session.cancelled()` is true; respect `session.timeout` |

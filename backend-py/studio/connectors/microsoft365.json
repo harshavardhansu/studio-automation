@@ -1,0 +1,362 @@
+{
+  "key": "microsoft365",
+  "name": "Microsoft 365 (Outlook and SharePoint)",
+  "version": "1.0",
+  "description": "Works with one Outlook mailbox and one SharePoint site through Microsoft Graph. Not yet tested against the real service.",
+  "credentialTypes": [
+    "OAUTH2_SECRET",
+    "OAUTH2_CERTIFICATE"
+  ],
+  "localOnly": {},
+  "config": [
+    {
+      "name": "graphHost",
+      "label": "Microsoft Graph server",
+      "type": "HOST",
+      "required": true,
+      "default": "graph.microsoft.com",
+      "help": "Change it only for a national cloud."
+    },
+    {
+      "name": "mailbox",
+      "label": "Mailbox",
+      "type": "STRING",
+      "required": false,
+      "help": "The address of the only mailbox this connection uses."
+    },
+    {
+      "name": "recipientDomains",
+      "label": "Allowed recipient domains",
+      "type": "STRING",
+      "required": false,
+      "help": "For example example.com, partner.org. Empty: any."
+    },
+    {
+      "name": "site",
+      "label": "SharePoint site",
+      "type": "STRING",
+      "required": false,
+      "help": "The address of the only site this connection uses, for example https://contoso.sharepoint.com/sites/Finance."
+    },
+    {
+      "name": "library",
+      "label": "Document library",
+      "type": "STRING",
+      "required": false,
+      "help": "Empty: the site's default library."
+    }
+  ],
+  "operations": [
+    {
+      "name": "sendMail",
+      "label": "Send mail",
+      "description": "Sends one message from the mailbox and keeps it in Sent Items.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "to",
+          "label": "To",
+          "type": "LIST",
+          "required": true,
+          "help": "A list of addresses, for example ['a@example.com']."
+        },
+        {
+          "name": "subject",
+          "label": "Subject",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "text",
+          "label": "Text",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "html",
+          "label": "HTML version",
+          "type": "STRING",
+          "required": false,
+          "help": "Sent instead of the text, if given."
+        },
+        {
+          "name": "cc",
+          "label": "Cc",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "bcc",
+          "label": "Bcc",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "attachments",
+          "label": "Attachments",
+          "type": "LIST",
+          "required": false,
+          "help": "A list of {name, content} or, for binary files, {name, contentBase64}; together at most 2 MB."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "recipients",
+          "label": "Number of recipients",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "searchMail",
+      "label": "Find mail",
+      "description": "Returns matching messages, newest first. Does not mark them as read.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "Folder",
+          "type": "STRING",
+          "required": false,
+          "help": "A folder name such as Inbox, or a path such as Inbox/Done. Default Inbox."
+        },
+        {
+          "name": "unreadOnly",
+          "label": "Only unread",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "sender",
+          "label": "From contains",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "subject",
+          "label": "Subject contains",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "since",
+          "label": "Received since",
+          "type": "STRING",
+          "required": false,
+          "help": "A date such as 2026-12-31."
+        },
+        {
+          "name": "limit",
+          "label": "Most messages",
+          "type": "INTEGER",
+          "required": false,
+          "min": 1,
+          "max": 100,
+          "help": "Default 20."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "messages",
+          "label": "Messages",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "more",
+          "label": "There may be more",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "markRead",
+      "label": "Mark as read",
+      "description": "Marks messages as read.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "ids",
+          "label": "Message ids",
+          "type": "LIST",
+          "required": true,
+          "help": "The id values that Find mail returned; at most 100."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "changed",
+          "label": "Changed messages",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "moveMail",
+      "label": "Move mail",
+      "description": "Moves messages to another folder.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "ids",
+          "label": "Message ids",
+          "type": "LIST",
+          "required": true,
+          "help": "At most 100."
+        },
+        {
+          "name": "target",
+          "label": "To folder",
+          "type": "STRING",
+          "required": true,
+          "help": "A folder name or path."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "moved",
+          "label": "Moved messages",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "listFiles",
+      "label": "List files",
+      "description": "Lists the files and folders in a folder of the document library.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "Folder",
+          "type": "STRING",
+          "required": false,
+          "help": "A path such as Invoices/2026. Empty: the top folder."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "items",
+          "label": "Files and folders",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "more",
+          "label": "There are more",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "readFile",
+      "label": "Read a file",
+      "description": "Reads a file of at most 1 MB.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "A path such as Invoices/2026/a.csv."
+        },
+        {
+          "name": "asText",
+          "label": "As text",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Default true (UTF-8). Otherwise the content is Base64."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "content",
+          "label": "Content",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "writeFile",
+      "label": "Write a file",
+      "description": "Creates a file. Fails if it exists, unless it may be replaced.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "content",
+          "label": "Content",
+          "type": "STRING",
+          "required": true,
+          "help": "Text, or Base64 if the next field is true."
+        },
+        {
+          "name": "isBase64",
+          "label": "Content is Base64",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "overwrite",
+          "label": "Replace an existing file",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        },
+        {
+          "name": "url",
+          "label": "Address",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "SignInFailed": "Microsoft refused the credential.",
+    "AccessDenied": "The app may not use this mailbox or site.",
+    "NotFound": "The mailbox, folder, site or file does not exist.",
+    "AlreadyExists": "The file exists already. Nothing was changed.",
+    "RecipientRefused": "A recipient's domain is not allowed. Nothing was sent.",
+    "RateLimited": "Microsoft asked to slow down for longer than a minute.",
+    "GraphError": "Microsoft Graph refused the request.",
+    "ConnectionFailed": "Microsoft Graph could not be reached."
+  }
+}

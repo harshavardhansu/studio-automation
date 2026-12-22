@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Code, Group, Modal, PasswordInput, Select, Stack, Table, TagsInput, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, Code, Group, Modal, PasswordInput, Select, Stack, Table, TagsInput, Text, Textarea, TextInput, Tooltip } from '@mantine/core'
 import { IconPencil, IconRefresh, IconTrash } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -8,7 +8,7 @@ import type { Credential, CredentialStore, CredentialType, Environment } from '.
 import { EmptyState, PageHeader, QueryState } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
-const TYPES: Record<CredentialType, { label: string; fields: { name: string; label: string; secret: boolean }[] }> = {
+const TYPES: Record<CredentialType, { label: string; fields: { name: string; label: string; secret: boolean; multiline?: boolean }[] }> = {
   BEARER_TOKEN: { label: 'Bearer token', fields: [{ name: 'token', label: 'Token', secret: true }] },
   API_KEY: { label: 'API key', fields: [{ name: 'key', label: 'Key', secret: true }] },
   BASIC: {
@@ -16,6 +16,21 @@ const TYPES: Record<CredentialType, { label: string; fields: { name: string; lab
     fields: [
       { name: 'username', label: 'User name', secret: false },
       { name: 'password', label: 'Password', secret: true },
+    ],
+  },
+  OAUTH2_SECRET: {
+    label: 'OAuth2 app with a client secret',
+    fields: [
+      { name: 'clientId', label: 'Client id', secret: false },
+      { name: 'clientSecret', label: 'Client secret', secret: true },
+    ],
+  },
+  OAUTH2_CERTIFICATE: {
+    label: 'OAuth2 app with a certificate',
+    fields: [
+      { name: 'clientId', label: 'Client id', secret: false },
+      { name: 'certificate', label: 'Certificate (PEM)', secret: false, multiline: true },
+      { name: 'privateKey', label: 'Private key (PEM, without a password)', secret: true, multiline: true },
     ],
   },
 }
@@ -26,6 +41,8 @@ type Form = {
   name: string
   type: CredentialType
   headerName: string
+  tokenUrl: string
+  scope: string
   environmentId: string | null
   allowedHosts: string[]
   description: string
@@ -38,11 +55,15 @@ const EMPTY: Form = {
   name: '',
   type: 'BEARER_TOKEN',
   headerName: 'X-Api-Key',
+  tokenUrl: '',
+  scope: '',
   environmentId: null,
   allowedHosts: [],
   description: '',
   values: {},
 }
+
+const isOAuth2 = (type: CredentialType) => type.startsWith('OAUTH2')
 
 const TITLES = { create: 'New credential', edit: 'Edit credential', rotate: 'Replace value' }
 
@@ -82,6 +103,8 @@ export function CredentialsPage() {
         name: f.name.trim(),
         type: f.type,
         headerName: f.type === 'API_KEY' ? f.headerName : null,
+        tokenUrl: isOAuth2(f.type) ? f.tokenUrl.trim() : null,
+        scope: isOAuth2(f.type) ? f.scope.trim() : null,
         environmentId: f.environmentId,
         allowedHosts: f.allowedHosts,
         description: f.description,
@@ -103,6 +126,7 @@ export function CredentialsPage() {
   const complete =
     form !== null &&
     (form.mode === 'edit' || TYPES[form.type].fields.every((f) => form.values[f.name]?.trim())) &&
+    (form.mode !== 'create' || !isOAuth2(form.type) || form.tokenUrl.trim() !== '') &&
     (form.mode === 'rotate' || (form.allowedHosts.length > 0 && form.name.trim() !== ''))
 
   return (
@@ -148,6 +172,11 @@ export function CredentialsPage() {
                       </Table.Td>
                       <Table.Td>
                         <Text size="sm">{TYPES[c.type].label}</Text>
+                        {c.tokenUrl && (
+                          <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
+                            {c.tokenUrl}
+                          </Text>
+                        )}
                         {c.headerName && (
                           <Text size="xs" c="dimmed">
                             Header {c.headerName}
@@ -238,6 +267,23 @@ export function CredentialsPage() {
                       onChange={(e) => setForm({ ...form, headerName: e.currentTarget.value })}
                     />
                   )}
+                  {isOAuth2(form.type) && (
+                    <>
+                      <TextInput
+                        label="Token address"
+                        description="For Microsoft 365: https://login.microsoftonline.com/<directory id>/oauth2/v2.0/token. Its host must be an allowed host, too."
+                        required
+                        value={form.tokenUrl}
+                        onChange={(e) => setForm({ ...form, tokenUrl: e.currentTarget.value })}
+                      />
+                      <TextInput
+                        label="Scope"
+                        description="For Microsoft 365: https://graph.microsoft.com/.default"
+                        value={form.scope}
+                        onChange={(e) => setForm({ ...form, scope: e.currentTarget.value })}
+                      />
+                    </>
+                  )}
                   <Select
                     label="Used in"
                     description="A credential for one environment is used there instead of one for all environments with the same name."
@@ -262,6 +308,24 @@ export function CredentialsPage() {
               )}
               {form.mode !== 'edit' &&
                 TYPES[form.type].fields.map((f) => {
+                  if (f.multiline) {
+                    return (
+                      <Textarea
+                        key={f.name}
+                        label={f.label}
+                        required
+                        autosize
+                        minRows={3}
+                        maxRows={6}
+                        autoComplete="off"
+                        spellCheck={false}
+                        // Browsers have no hidden multi-line field.
+                        styles={f.secret ? { input: { WebkitTextSecurity: 'disc' } as React.CSSProperties } : undefined}
+                        value={form.values[f.name] ?? ''}
+                        onChange={(e) => setForm({ ...form, values: { ...form.values, [f.name]: e.currentTarget.value } })}
+                      />
+                    )
+                  }
                   const Input = f.secret ? PasswordInput : TextInput
                   return (
                     <Input

@@ -47,6 +47,8 @@ class Credential:
     header_name: str | None
     allowed_hosts: list[str]
     values: dict[str, str] = field(repr=False)
+    token_url: str | None = None  # OAuth2 only
+    scope: str | None = None
 
 
 class CredentialUnavailable(Exception):

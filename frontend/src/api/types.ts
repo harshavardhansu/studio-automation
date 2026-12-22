@@ -449,7 +449,7 @@ export type Evidence = {
   createdAt: string
 }
 
-export type CredentialType = 'BEARER_TOKEN' | 'API_KEY' | 'BASIC'
+export type CredentialType = 'BEARER_TOKEN' | 'API_KEY' | 'BASIC' | 'OAUTH2_SECRET' | 'OAUTH2_CERTIFICATE'
 
 /** Metadata only: the server never returns a value. */
 export type Credential = {
@@ -458,6 +458,8 @@ export type Credential = {
   description: string
   type: CredentialType
   headerName: string | null
+  tokenUrl: string | null
+  scope: string | null
   environmentId: string | null
   environmentName: string | null
   allowedHosts: string[]

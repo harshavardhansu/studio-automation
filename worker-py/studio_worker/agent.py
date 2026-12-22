@@ -176,4 +176,4 @@ def _credential(fetch: Callable[[str], dict[str, Any]], item_id: str) -> Credent
         c = fetch(item_id)
     except (ApiError, httpx.HTTPError) as e:
         raise CredentialUnavailable(f"The control plane did not provide the credential: {str(e)[:300]}") from None
-    return Credential(c["type"], c["headerName"], c["allowedHosts"], c["values"])
+    return Credential(c["type"], c["headerName"], c["allowedHosts"], c["values"], c.get("tokenUrl"), c.get("scope"))

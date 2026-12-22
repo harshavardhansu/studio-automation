@@ -10,13 +10,14 @@ import json
 import ssl
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
 
-from studio_worker import __version__
+from studio_worker import __version__, oauth2
 from studio_worker.hosts import checked_url, host_allowed
 from studio_worker.results import Context, Credential, CredentialUnavailable, Evidence, Result
 
@@ -42,6 +43,7 @@ class ApiRequestRunner:
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self._transport = transport
         self._sleep = sleep
+        self._tokens = oauth2.TokenSource(transport)
         # The certificate authorities this machine trusts, including those of the company.
         self._tls = ssl.create_default_context()
 
@@ -71,6 +73,12 @@ class ApiRequestRunner:
                 raise _Failed("CredentialUnavailable", str(e)) from None
             if not host_allowed(credential.allowed_hosts, url.host):
                 raise _Failed("HostNotAllowed", f"The credential may not be sent to {url.host}.")
+            if credential.token_url:
+                try:
+                    token = self._tokens.token(credential)
+                except oauth2.SignInError as e:
+                    raise _Failed("SignInFailed", f"{e} The request was not sent.") from None
+                credential = replace(credential, type="BEARER_TOKEN", values={"token": token})
             name, value, secrets = _authentication(credential)
             headers = {k: v for k, v in headers.items() if k.lower() != name.lower()} | {name: value}
         content = None

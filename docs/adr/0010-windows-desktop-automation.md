@@ -27,6 +27,7 @@ pywinauto (BSD licence) is a thin layer over Microsoft's UI Automation, the inte
 
 - The application is started inside a Windows job object, which also holds every program it starts. Only windows of processes in that job belong to the task. Programs the user opens meanwhile are not touched, even with the same title. If the worker dies, Windows ends the application.
 - Before every input the window must be in front, and before every click the point must belong to the application. Otherwise the step fails and **nothing is sent**.
+- If Windows refuses to bring the window to the front, for example while a notification holds the focus, the worker clicks its title bar, provided nothing lies on top of it.
 - Screenshots show the application's window only.
 - At the end the application is closed, and ended by force if it does not close by itself. The user's own windows are never closed.
 

@@ -3,7 +3,7 @@ credentials; ``tenant_routes`` is for members."""
 
 import asyncio
 import time
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import UUID
 
@@ -13,7 +13,6 @@ from starlette.concurrency import run_in_threadpool
 from studio.orchestration.internal.worker_tasks import (
     MAX_EVIDENCE_BYTES,
     Assignment,
-    CredentialResponse,
     EvidenceResponse,
     EvidenceView,
     HeartbeatResponse,
@@ -76,9 +75,9 @@ def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry
         return tasks.add_evidence(workers.current(), task_id, kind, name, content_type, content)
 
     @router.post("/tasks/{task_id}/credential")
-    def task_credential(task_id: UUID, response: Response) -> CredentialResponse:
+    def task_credential(task_id: UUID, response: Response) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
-        return tasks.credential(workers.current(), task_id)
+        return tasks.credential(workers.current(), task_id).for_worker()
 
     @router.post("/tasks/{task_id}/result")
     def report_result(task_id: UUID, request: ResultRequest) -> ResultResponse:

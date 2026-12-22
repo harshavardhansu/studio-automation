@@ -402,6 +402,23 @@ def _bring_to_front(window: int) -> None:
             win32gui.SetForegroundWindow(window)
         finally:
             win32process.AttachThreadInput(own, other, False)
+    if win32gui.GetForegroundWindow() != window:
+        _click_title_bar(window)
+
+
+def _click_title_bar(window: int) -> None:
+    """What a person would do. Needed when a system window, such as a notification, keeps the focus."""
+    with suppress(pywintypes.error, StepFailed):
+        left, top, right, _ = _visible_frame(window)
+        point = (left + (right - left) // 2, top + 8)
+        if win32gui.GetAncestor(win32gui.WindowFromPoint(point), win32con.GA_ROOT) != window:
+            return  # something lies on top; it must not receive the click
+        before = win32api.GetCursorPos()
+        win32api.SetCursorPos(point)
+        win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0)
+        win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0)
+        time.sleep(0.1)
+        win32api.SetCursorPos(before)
 
 
 def _visible_frame(window: int) -> tuple[int, int, int, int]:

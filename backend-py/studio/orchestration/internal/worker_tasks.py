@@ -15,14 +15,12 @@ from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import Field
-
 from studio.connections import CheckAssignment, ConnectionDirectory
 from studio.identity import AccessControl, Permission
 from studio.orchestration.internal.factory import plain_json
 from studio.orchestration.internal.lifecycle import ENGINE, Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
-from studio.secrets import CredentialDirectory
+from studio.secrets import CredentialDirectory, CredentialMaterial
 from studio.shared.audit import Actor
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
@@ -68,15 +66,6 @@ class ResultResponse(ApiModel):
     accepted: bool
     task_status: str
     message: str
-
-
-class CredentialResponse(ApiModel):
-    """A credential's value, for the task that is running. Workers keep it in memory only."""
-
-    type: str
-    header_name: str | None
-    allowed_hosts: list[str]
-    values: dict[str, str] = Field(repr=False)
 
 
 class EvidenceResponse(ApiModel):
@@ -253,7 +242,7 @@ class WorkerTasks:
                                           now=self._lifecycle.now())
             return EvidenceResponse(id=evidence_id, sha256=digest, size_bytes=len(content))
 
-    def credential(self, worker: WorkerPrincipal, task_id: UUID) -> CredentialResponse:
+    def credential(self, worker: WorkerPrincipal, task_id: UUID) -> CredentialMaterial:
         """The value of the credential the task refers to, only while this worker is running the task."""
         with self._db.tx():
             e, task = self._own(worker, task_id)
@@ -266,10 +255,8 @@ class WorkerTasks:
         if connection and not self._connections.enabled(UUID(connection["id"])):
             raise conflict("The connection was disabled or deleted.")
         # Outside the transaction: the secret store may be slow, and the execution must not stay locked.
-        found = self._credentials.reveal(UUID(reference["id"]), worker.label, {
+        return self._credentials.reveal(UUID(reference["id"]), worker.label, {
             "taskId": str(task_id), "executionId": str(e.id)})
-        return CredentialResponse(type=found.type, header_name=found.header_name, allowed_hosts=found.allowed_hosts,
-                                  values=found.values)
 
     def result(self, worker: WorkerPrincipal, task_id: UUID, r: ResultRequest) -> ResultResponse:
         outputs = plain_json(r.outputs or {}, "The outputs")
