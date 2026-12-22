@@ -144,7 +144,7 @@ Approved by the client on 2026-12-22 ("Approve Phase 4"), on the Python version.
 | Attended Windows desktop automation | VERIFIED: `test_desktop.py` on a real Windows Forms application, and live. Unattended: not offered, not tested |
 | Exit criterion | VERIFIED live on 2026-12-22 with one workflow using all three. See the [Phase 4 report](reports/phase-4-report.md) |
 
-Automated tests: backend 820, worker 50, frontend 22.
+Automated tests: backend 820, worker 51, frontend 22.
 
 ## Migration to Python: parity reached
 
@@ -159,7 +159,7 @@ Client decision of 2026-12-22 ([ADR-0009](adr/0009-migration-to-python.md)). Che
 | Browser task on a real worker | VERIFIED: the worker registered under Java ran "Supplier registration (browser)" in Chrome, `VEN-6187`, with screenshot and log as evidence |
 | Backend killed while a timer was pending | VERIFIED: "Payment release" continued after the restart, was approved and SUCCEEDED; 2 waits, 8 transitions |
 | Worker killed during a task | VERIFIED: the execution ended as UNKNOWN 59 s later, with the reason |
-| Continuous integration for the Python code | UNVERIFIED: jobs are written but have not run |
+| Continuous integration for the Python code | VERIFIED: [run 51117090457](https://github.com/harshavardhansu/studio-automation/actions/runs/51117090457) on 2026-12-22, backend 820 and worker 50 passed, none skipped |
 | Performance compared with Java | UNKNOWN: not measured |
 
 ## Phases 5–9

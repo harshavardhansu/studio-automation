@@ -39,8 +39,9 @@ New in the web interface: the **Credentials** page and step editors for desktop,
 | Suite | Result |
 |---|---|
 | Backend (real PostgreSQL 18.7 and Vault 2.2.2) | 820 passed |
-| Worker (real Chrome, real Windows application) | 50 passed |
+| Worker (real Chrome, real Windows application) | 51 passed |
 | Frontend: type check, lint, tests, build | clean, 22 passed |
+| GitHub checks, including desktop tests on a Windows runner | [run 51117090457](https://github.com/harshavardhansu/studio-automation/actions/runs/51117090457): all jobs passed |
 | Static checks for Python: ruff, mypy strict, module boundaries | clean |
 | Backend killed during a timer; worker killed during a task | VERIFIED live: continued after the restart; ended as UNKNOWN after 59 s |
 
@@ -50,12 +51,14 @@ New in the web interface: the **Credentials** page and step editors for desktop,
 - **A really locked screen** was not tried. The rule that a locked session takes no desktop tasks is tested with a simulated lock: SIMULATED.
 - **Desktop:** tested with one Windows Forms application only. Programs running as administrator, some Store apps and programs that reuse an open window are not supported. Stored credentials cannot be typed into desktop programs.
 - **Any workflow author can use any credential of the tenant**, limited to its allowed hosts. Permissions per credential do not exist.
-- **Continuous integration** for the Python code has not run: UNVERIFIED. Desktop tests are skipped there.
 - **HTTPS** requests to a real external service, company proxies and private certificate authorities: UNVERIFIED.
 - **Performance** has not been measured: UNKNOWN.
 - **Vault** runs in a development setup that is not suitable for production.
 
 ## 5. Before Phase 5
 
-1. Commit, and see the CI jobs pass.
-2. Move the SQL migrations out of `backend/`, then delete the Java `backend/` and `worker/`.
+Done on 2026-12-22: the SQL migrations moved to `backend-py/studio/migrations/`, and the Java `backend/` and `worker/` were deleted.
+
+## 6. Corrected after approval
+
+**Desktop tasks could close the user's own programs** (found and fixed on 2026-12-22). A program that the user opened while a desktop task ran was taken for part of the task, and could be closed at the end. Tasks now touch only the started program and what it starts itself. VERIFIED by a test that fails on the earlier code.

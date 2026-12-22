@@ -42,7 +42,7 @@ strict = true
 packages = ["studio_worker"]
 
 [[tool.mypy.overrides]]
-module = ["comtypes", "comtypes.*", "pywinauto.*", "pywintypes", "win32api", "win32con", "win32event", "win32gui", "win32process",
+module = ["comtypes", "comtypes.*", "pywinauto.*", "pywintypes", "win32api", "win32con", "win32gui", "win32job", "win32process",
           "win32service", "win32ts"]
 ignore_missing_imports = true
 follow_imports = "skip"

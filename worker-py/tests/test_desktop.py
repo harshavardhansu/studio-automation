@@ -13,6 +13,7 @@ if sys.platform != "win32":
     pytest.skip("Windows only", allow_module_level=True)
 
 import win32gui
+from pywinauto import Desktop
 
 from studio_worker import applications, desktop, main
 from studio_worker.applications import Application
@@ -39,6 +40,20 @@ def run(*steps: dict[str, Any], app: str = "form", window: str = "studio test: s
         {"type": "desktop", "application": app, "window": window, "steps": list(steps)}, context)
 
 
+def open_form() -> tuple["subprocess.Popen[bytes]", int]:
+    """The same form, opened by the user."""
+    before = set(_visible_windows())
+    process = subprocess.Popen([POWERSHELL, *ARGUMENTS], stdin=subprocess.DEVNULL)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        for w in set(_visible_windows()) - before:
+            if desktop._process_of(w) == process.pid:
+                return process, w
+        time.sleep(0.05)
+    process.kill()
+    raise AssertionError("the form did not open")
+
+
 @needs_desktop
 def test_fills_a_form_across_windows_and_verifies_the_outcome() -> None:
     before = set(_visible_windows())
@@ -61,11 +76,8 @@ def test_fills_a_form_across_windows_and_verifies_the_outcome() -> None:
 
 @needs_desktop
 def test_comes_to_the_front_when_another_program_is_in_use() -> None:
-    other = subprocess.Popen([POWERSHELL, *ARGUMENTS], stdin=subprocess.DEVNULL)
+    other, window = open_form()
     try:
-        deadline = time.monotonic() + 15
-        while not (window := win32gui.FindWindow(None, "Studio test: suppliers")) and time.monotonic() < deadline:
-            time.sleep(0.1)
         desktop._bring_to_front(window)
         result = run(step("click", "id=btnSave"), step("window", value="warning"), step("press", value="Enter"))
         assert result.succeeded, (result.error_message, result.log)
@@ -75,6 +87,30 @@ def test_comes_to_the_front_when_another_program_is_in_use() -> None:
         assert win32gui.IsWindow(window), "a window that was there before must stay open"
     finally:
         other.kill()
+
+
+@needs_desktop
+def test_programs_the_user_opens_during_a_task_are_left_alone() -> None:
+    opened: list[Any] = []
+
+    def meanwhile() -> bool:  # asked before the first step, when the task's own form is open
+        if not opened:
+            opened.append(open_form())
+        return False
+
+    try:
+        result = run(step("fill", "id=txtName", "task"), step("window", value="suppliers"),
+                     step("extractText", "id=txtName", name="name"),
+                     context=Context(meanwhile, lambda: pytest.fail("no credential")))
+        assert result.succeeded, (result.error_message, result.log)
+        assert result.outputs["extracted"] == {"name": "task"}
+        [(process, window)] = opened
+        assert win32gui.IsWindow(window) and process.poll() is None, "the user's program must stay open"
+        name = Desktop(backend="uia").window(handle=window).child_window(auto_id="txtName").wrapper_object()
+        assert name.get_value() == ""
+    finally:
+        for process, _ in opened:
+            process.kill()
 
 
 @needs_desktop

@@ -1,9 +1,9 @@
 """Runs one desktop task (ADR-0010): starts an application the worker's owner allowed, runs the
 declared steps in its windows with real keyboard and mouse input, and takes screenshots.
 
-Only windows that opened after the start, in processes that began after it, are touched. The user's
-own windows are never clicked, typed into or closed. Works only in an attended session: signed in
-and unlocked.
+Only windows of the started application, and of programs it starts itself, are touched. The user's
+own windows are never clicked, typed into or closed, even if they open while the task runs. Works
+only in an attended session: signed in and unlocked.
 """
 
 import subprocess
@@ -30,8 +30,8 @@ if sys.platform == "win32":
     import pywintypes
     import win32api
     import win32con
-    import win32event
     import win32gui
+    import win32job
     import win32process
     import win32service
     import win32ts
@@ -127,6 +127,36 @@ class DesktopRunner:
                 comtypes.CoUninitialize()
 
 
+class _Program:
+    """A started application together with every process it starts, held in a Windows job object. This
+    is what tells the task's windows from those of programs the user opens meanwhile."""
+
+    def __init__(self, application: Application) -> None:
+        self._job = win32job.CreateJobObject(None, "")
+        limits = win32job.QueryInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation)
+        # If the worker itself dies, Windows ends the application, too.
+        limits["BasicLimitInformation"]["LimitFlags"] = win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation, limits)
+        # Suspended until it is in the job, so it cannot start anything outside.
+        process, thread, _, _ = win32process.CreateProcess(
+            application.path, subprocess.list2cmdline([application.path, *application.arguments]), None, None, False,
+            win32con.CREATE_SUSPENDED, None, str(Path(application.path).parent), win32process.STARTUPINFO())
+        try:
+            win32job.AssignProcessToJobObject(self._job, process)
+        except pywintypes.error:
+            win32api.TerminateProcess(process, 1)
+            raise
+        win32process.ResumeThread(thread)
+
+    def processes(self) -> set[int]:
+        return set(win32job.QueryInformationJobObject(self._job, win32job.JobObjectBasicProcessIdList))
+
+    def end(self) -> None:
+        with suppress(pywintypes.error):
+            win32job.TerminateJobObject(self._job, 1)
+        self._job.Close()
+
+
 class _Task:
     def __init__(self, application: Application, timeout: float, context: Context) -> None:
         self._application = application
@@ -134,24 +164,18 @@ class _Task:
         self._context = context
         self._window: int = 0
         self._shown = 0.0
-        self._processes: set[int] = set()
         self._extracted: dict[str, str] = {}
         self._evidence: list[Evidence] = []
         self._log: list[str] = []
 
     def run(self, title: str, steps: list[dict[str, Any]]) -> Result:
         current = f"start {self._application.name}"
-        self._before = set(_visible_windows())
-        self._started = datetime.now(UTC).timestamp() - 1
         self._note(current)
         try:
-            process = subprocess.Popen(  # noqa: S603 - only applications the worker's owner allowed
-                [self._application.path, *self._application.arguments], cwd=Path(self._application.path).parent,
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError as e:
+            self._program = _Program(self._application)
+        except pywintypes.error as e:
             return Result(error_code="WorkerInfrastructureFailure", infrastructure_failure=True, log=self._log,
-                          error_message=f"{self._application.name} could not start: {e.strerror or e}")
-        self._processes.add(process.pid)
+                          error_message=f"{self._application.name} could not start: {e.strerror}")
         try:
             self._switch(title)
             for index, step in enumerate(steps, 1):
@@ -179,18 +203,14 @@ class _Task:
             return self._failure("DesktopActionFailed", f"{current} failed: {type(e).__name__}: {str(e)[:300]}",
                                  screenshot=True)
         finally:
-            self._close(process)
+            self._close()
 
     # Windows
 
     def _own_windows(self) -> list[int]:
-        """Windows the application opened: new since the start, in a process that began since then."""
-        return [w for w in _visible_windows() if w not in self._before and self._is_own(_process_of(w))]
-
-    def _is_own(self, pid: int) -> bool:
-        if pid not in self._processes and _start_time(pid) >= self._started:
-            self._processes.add(pid)
-        return pid in self._processes
+        """Windows of the program and of the programs it started. Everything else is the user's."""
+        own = self._program.processes()
+        return [w for w in _visible_windows() if _process_of(w) in own]
 
     def _switch(self, title: str) -> None:
         deadline = time.monotonic() + self._timeout
@@ -270,7 +290,7 @@ class _Task:
         self._activate()
         point = element.rectangle().mid_point()
         # Something else may lie on top; it must not receive the click.
-        if not self._is_own(_process_of(win32gui.WindowFromPoint((point.x, point.y)))):
+        if _process_of(win32gui.WindowFromPoint((point.x, point.y))) not in self._program.processes():
             raise StepFailed("DesktopActionFailed", "another program covers the element, so it was not clicked.")
         element.click_input()
 
@@ -327,23 +347,19 @@ class _Task:
                 self._screenshot("failure")
         return Result(error_code=code, error_message=message, evidence=self._evidence, log=self._log)
 
-    def _close(self, process: "subprocess.Popen[bytes]") -> None:
-        """Closes the application, by force if it does not close itself (for example to ask about saving)."""
-        with suppress(Exception):
+    def _close(self) -> None:
+        """Closes the program, by force if it does not close itself (for example to ask about saving)."""
+        try:
             deadline = time.monotonic() + 3
-            while (windows := self._own_windows()) and time.monotonic() < deadline:
-                for window in windows:
+            while self._program.processes() and time.monotonic() < deadline:
+                for window in self._own_windows():
                     with suppress(pywintypes.error):
                         win32gui.PostMessage(window, win32con.WM_CLOSE, 0, 0)
                 time.sleep(0.3)
-            if windows:
+            if self._program.processes():
                 self._note("the application did not close itself and was ended")
-            for pid in self._processes - {process.pid} if windows else ():
-                _end(pid)
-        with suppress(subprocess.TimeoutExpired):
-            process.wait(1)
-        if process.poll() is None:
-            process.kill()
+        finally:
+            self._program.end()
 
     def _note(self, message: str) -> None:
         self._log.append(f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%S.%fZ} {message}")
@@ -402,19 +418,3 @@ def _visible_frame(window: int) -> tuple[int, int, int, int]:
 
 def _process_of(window: int) -> int:
     return int(win32process.GetWindowThreadProcessId(window)[1])
-
-
-def _start_time(pid: int) -> float:
-    """When a process began; 0 when unknown, so that it does not count as the application's."""
-    try:
-        handle = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-        return float(win32process.GetProcessTimes(handle)["CreationTime"].timestamp())
-    except pywintypes.error:
-        return 0
-
-
-def _end(pid: int) -> None:
-    with suppress(pywintypes.error):
-        handle = win32api.OpenProcess(win32con.PROCESS_TERMINATE | win32con.SYNCHRONIZE, False, pid)
-        win32api.TerminateProcess(handle, 1)
-        win32event.WaitForSingleObject(handle, 2000)

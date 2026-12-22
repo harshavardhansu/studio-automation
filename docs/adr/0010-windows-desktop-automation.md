@@ -25,7 +25,7 @@ pywinauto (BSD licence) is a thin layer over Microsoft's UI Automation, the inte
 
 ### 3. Only the application's own windows are touched
 
-- A window belongs to the task only if it opened after the start, in a process that began after the start.
+- The application is started inside a Windows job object, which also holds every program it starts. Only windows of processes in that job belong to the task. Programs the user opens meanwhile are not touched, even with the same title. If the worker dies, Windows ends the application.
 - Before every input the window must be in front, and before every click the point must belong to the application. Otherwise the step fails and **nothing is sent**.
 - Screenshots show the application's window only.
 - At the end the application is closed, and ended by force if it does not close by itself. The user's own windows are never closed.
@@ -45,6 +45,6 @@ Failures are `DesktopActionFailed`, `ExpectationFailed` and `ApplicationNotAllow
 ## Consequences
 
 - **The person at the computer is interrupted** while a desktop task runs: the application comes to the front and the mouse moves.
-- **Not supported:** programs running as administrator (Windows blocks input from normal programs), Store apps whose window belongs to a Windows system process (for example Calculator), programs that open their window in an already running copy, and applications that draw their own controls without supporting UI Automation.
+- **Not supported:** programs that hand over to a process outside the job, for example Store apps started by a Windows service; programs running as administrator (Windows blocks input from normal programs), Store apps whose window belongs to a Windows system process (for example Calculator), programs that open their window in an already running copy, and applications that draw their own controls without supporting UI Automation.
 - **Credentials cannot be typed into desktop applications yet.** Their protection is a list of allowed hosts, which does not fit a desktop program.
-- CI on Linux skips the desktop tests; they need an unlocked Windows session.
+- The desktop tests need an unlocked Windows session. GitHub's Windows runners have one, so CI runs them there.
