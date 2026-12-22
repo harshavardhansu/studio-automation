@@ -57,7 +57,7 @@ jobs:
 
   worker-py:
     name: Worker (Python 3.12)
-    runs-on: ubuntu-latest
+    runs-on: windows-latest  # the worker is a Windows program
     defaults:
       run:
         working-directory: worker-py
@@ -71,8 +71,9 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: mypy
-      # Uses the Chrome installed on GitHub's runners. The DPAPI test runs only on Windows.
-      - run: pytest
+      # Uses the Chrome installed on GitHub's runners. Desktop tests are skipped if the runner has no
+      # usable desktop session; -rs lists what was skipped.
+      - run: pytest -rs
 
   frontend:
     name: Frontend
