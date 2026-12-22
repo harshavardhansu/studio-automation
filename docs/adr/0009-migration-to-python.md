@@ -90,7 +90,7 @@ Defects of the Java version that were corrected, not copied:
 
 ### 5. Result (2026-12-22)
 
-Every Java backend and worker test has a Python counterpart, and all of them pass. The live checks are listed in the [implementation status](../implementation-status.md#migration-to-python-parity-reached). Still to do before `backend/` and `worker/` are deleted: move the SQL migrations out of `backend/`, and see the Python jobs pass in CI.
+Every Java backend and worker test has a Python counterpart, and all of them pass. The live checks are listed in the [implementation status](../implementation-status.md#migration-to-python-parity-reached). The Python jobs pass in CI. The Java `backend/` and `worker/` were then deleted; commit `86c87dc` is the last one that contains them. The SQL migrations moved unchanged to `backend-py/studio/migrations/`.
 
 ## Consequences
 

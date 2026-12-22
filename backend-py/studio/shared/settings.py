@@ -6,8 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _REPOSITORY = Path(__file__).resolve().parents[3]
-# The migrations are shared with the Java backend until it is removed (ADR-0009).
-MIGRATIONS = _REPOSITORY / "backend" / "src" / "main" / "resources" / "db" / "migration"
+MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
 
 @dataclass(frozen=True)

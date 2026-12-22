@@ -39,7 +39,7 @@ This discards everything written after the backup was taken.
    docker-compose exec -T postgres pg_restore -U studio -d studio_automation --exit-on-error < backups/<file>.dump
    ```
    (Use `docker compose` instead of `docker-compose` if that is how Compose is installed.)
-3. Start the backend. Flyway validates that the restored schema history matches the code. The startup guard checks that the application role still cannot bypass row-level security.
+3. Start the backend. It checks that the restored schema history matches the code. The startup guard checks that the application role still cannot bypass row-level security.
 4. Check integrity: sign in as a platform administrator and choose **Verify integrity** under Platform administration → Platform audit. Then do the same as an auditor or administrator of each tenant, under Audit history. Each audit chain must report "Chain intact".
 
 ## Recovery objectives

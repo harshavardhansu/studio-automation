@@ -3,7 +3,7 @@
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
 > **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phase 5 has not started.
-> The backend and worker are moving from Java to Python ([ADR-0009](docs/adr/0009-migration-to-python.md)). The Python versions have reached parity; the Java versions stay only until they are removed.
+> The backend and worker were migrated from Java to Python ([ADR-0009](docs/adr/0009-migration-to-python.md)); commit `86c87dc` is the last one with the Java code.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
 ## Repository layout
@@ -12,7 +12,6 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 |---|---|
 | `backend-py/` | Platform backend: Python 3.12, FastAPI, psycopg, modular monolith (import-linter) |
 | `worker-py/` | Worker program: Python 3.12, Playwright, pywinauto |
-| `backend/`, `worker/` | The earlier Java versions, to be removed. `backend/` still holds the SQL migrations that the Python backend applies. |
 | `frontend/` | Studio and Control Center web UI: React, TypeScript, Vite, Mantine |
 | `infra/` | Local PostgreSQL init script and Keycloak development realm |
 | `scripts/` | API smoke test, database backup and restore check |

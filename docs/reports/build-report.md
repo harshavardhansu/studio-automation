@@ -1,5 +1,7 @@
 # STUDIO AUTOMATION: build report for Phases 1 to 3
 
+> This report describes the Java version. Backend and worker were migrated to Python on 2026-12-22 ([ADR-0009](../adr/0009-migration-to-python.md)), so file paths and commands below apply up to commit `86c87dc`. To run the platform today, see the [README](../../README.md).
+
 - **Date:** 2026-12-07 (first edition 2026-12-04, covering Phases 1 and 2)
 - **Covers:**
   - Phase 1: Platform Foundation and Control Center

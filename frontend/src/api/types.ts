@@ -1,4 +1,4 @@
-// Response and request shapes of the platform API (backend/src/main/java/.../web).
+// Response and request shapes of the platform API (the web.py files in backend-py/studio).
 
 export type Page<T> = { items: T[]; page: number; size: number; totalItems: number }
 

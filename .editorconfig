@@ -8,8 +8,5 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[*.{java,kts}]
-indent_size = 4
-
-[backend/**.java]
+[*.py]
 indent_size = 4
