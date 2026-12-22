@@ -19,7 +19,7 @@ The database and mail server were set up for this check. No system of the client
 | Connector | Tested against | Result |
 |---|---|---|
 | SQL, PostgreSQL | PostgreSQL 18.7 with TLS | VERIFIED |
-| SQL, MySQL | MySQL 8.4, in the CI job "Connectors" only (disk space on the development machine) | UNVERIFIED until that job has run |
+| SQL, MySQL | MySQL 8.4, in the CI job "Connectors" only (disk space on the development machine) | VERIFIED: [run 51125723052](https://github.com/harshavardhansu/studio-automation/actions/runs/51125723052). A connection cut during a statement was tested on PostgreSQL only |
 | SQL, MariaDB | nothing | UNVERIFIED |
 | Email | GreenMail 2.1.3 (SMTP and IMAP test server) without encryption; refused recipients and lost confirmations against a scripted server | VERIFIED |
 | Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED |

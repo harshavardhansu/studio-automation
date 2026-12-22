@@ -169,7 +169,7 @@ Started 2026-12-22. Design: [ADR-0011](adr/0011-connector-framework.md). Evidenc
 | Item | State |
 |---|---|
 | Connector framework, connections, tests and monitoring, Connections page | VERIFIED: `test_connections.py`, `test_connector_contract.py` and live |
-| SQL connector | VERIFIED for PostgreSQL. MySQL: tested in CI only; MariaDB: UNVERIFIED |
+| SQL connector | VERIFIED for PostgreSQL and MySQL 8.4 (MySQL in CI only). MariaDB: UNVERIFIED |
 | Email connector (SMTP, IMAP) | VERIFIED against a test server without encryption |
 | OAuth2, certificates, further connectors | Not built |
 
