@@ -276,6 +276,10 @@ export function nodeSummary(node: WorkflowNode): string {
       const steps = Array.isArray(c.steps) ? c.steps.length : 0
       return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.startUrl ?? '')}`)
     }
+    case 'desktopActions': {
+      const steps = Array.isArray(c.steps) ? c.steps.length : 0
+      return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.application ?? '')}`)
+    }
     case 'end': {
       const outputs = c.outputs && typeof c.outputs === 'object' ? Object.keys(c.outputs) : []
       return outputs.length ? `Sets ${outputs.join(', ')}` : ''
@@ -304,4 +308,31 @@ export function parseInput(text: string, arg: Pick<Argument, 'type'>): { value?:
         return arg.type === 'ANY' ? { value: text } : { error: 'Enter JSON, for example [1, 2] or {"a": 1}.' }
       }
   }
+}
+
+type StepNeeds = { selector?: boolean; value?: boolean; name?: 'result' | 'file' | 'secret' }
+
+const SHARED_STEPS: Record<string, StepNeeds> = {
+  click: { selector: true },
+  fill: { selector: true, value: true },
+  select: { selector: true, value: true },
+  check: { selector: true },
+  waitFor: { selector: true },
+  expectText: { selector: true, value: true },
+  extractText: { selector: true, name: 'result' },
+  screenshot: { name: 'result' },
+}
+
+/** What each browser and desktop step needs. Matches BROWSER_STEPS and DESKTOP_STEPS in the backend's catalog.py. */
+export const STEP_ACTIONS: Record<'BROWSER_STEPS' | 'DESKTOP_STEPS', Record<string, StepNeeds>> = {
+  BROWSER_STEPS: {
+    ...SHARED_STEPS,
+    goto: { value: true },
+    press: { selector: true, value: true },
+    expectVisible: { selector: true },
+    fillSecret: { selector: true, name: 'secret' },
+    upload: { selector: true, value: true, name: 'file' },
+    download: { selector: true, name: 'result' },
+  },
+  DESKTOP_STEPS: { ...SHARED_STEPS, press: { value: true }, window: { value: true } },
 }

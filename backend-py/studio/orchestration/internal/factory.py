@@ -1,0 +1,182 @@
+"""Creates executions for every trigger type."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Literal
+from uuid import UUID
+
+from studio.configuration import ConfigurationLookup
+from studio.controlcenter import AutomationDirectory, AutomationRef, WorkflowVersion
+from studio.identity import MemberDirectory, Permission, RoleDirectory
+from studio.orchestration.api import ExecutionStatus
+from studio.orchestration.internal.environment import EngineEnvironment
+from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycle, error_info, jsonb
+from studio.orchestration.internal.tasks import EngineTasks
+from studio.secrets import CredentialDirectory
+from studio.shared.audit import Actor, AuditPublisher
+from studio.shared.context import TenantContext
+from studio.shared.db import Database
+from studio.shared.errors import bad_request
+from studio.workflow import (
+    ACTIVITIES,
+    WorkflowDefinition,
+    check_inputs,
+    content_hash,
+    normalize,
+    read_definition,
+    validate,
+)
+
+TriggerType = Literal["MANUAL", "RERUN", "SCHEDULE", "QUEUE", "AUTOMATION_COMPLETED"]
+
+
+@dataclass(frozen=True)
+class Request:
+    """``run_as_user_id`` is the member whose authority the execution runs with. ``trigger_key`` is
+    unique per tenant: a second request with the same key returns the first execution."""
+
+    automation_id: UUID
+    version_number: int
+    trigger_type: TriggerType
+    run_as_user_id: UUID
+    actor: Actor
+    environment_id: UUID | None = None
+    inputs: Mapping[str, Any] = field(default_factory=dict)
+    priority: int = 50
+    created_by: UUID | None = None
+    trigger_id: UUID | None = None
+    trigger_key: str | None = None
+    work_item_id: UUID | None = None
+    rerun_of: UUID | None = None
+    chain_depth: int = 0
+
+
+def plain_json(value: Any, what: str) -> Any:
+    """A JSON value from a request, as the platform stores it."""
+    try:
+        return normalize(value)
+    except ValueError as e:
+        raise bad_request(f"{what} cannot be stored: {e}.") from None
+
+
+class ExecutionFactory:
+    """Takes new executions through CREATED and VALIDATING to QUEUED, or to FAILED with the reasons.
+
+    Callers authorize the request first. This class checks that the execution may run: the published
+    definition is intact, valid and executable, the inputs are acceptable, and the member it runs as
+    may run it.
+    """
+
+    def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, directory: AutomationDirectory,
+                 configuration: ConfigurationLookup, roles: RoleDirectory, members: MemberDirectory,
+                 credentials: CredentialDirectory, audit: AuditPublisher) -> None:
+        self._db = db
+        self._lifecycle = lifecycle
+        self._tasks = tasks
+        self._directory = directory
+        self._configuration = configuration
+        self._roles = roles
+        self._members = members
+        self._credentials = credentials
+        self._audit = audit
+
+    def environment(self, snapshot: dict[str, Any]) -> EngineEnvironment:
+        return EngineEnvironment(snapshot, self._directory, self._configuration, self._roles,
+                                 self._credentials)
+
+    def create(self, r: Request) -> tuple[Execution, bool]:
+        """The execution, and whether it is new (False: its trigger key was used before)."""
+        assert self._db.in_transaction()
+        automation = self._directory.automation(r.automation_id)
+        version = self._directory.version(r.automation_id, r.version_number)
+        if automation is None or version is None:
+            raise LookupError(f"Automation {r.automation_id} has no version {r.version_number} with a workflow")
+        tenant_id = TenantContext.require()
+        execution_id = self._db.scalar("""
+            insert into execution (tenant_id, workspace_id, automation_id, automation_version_id, version_number,
+                                   definition_hash, environment_id, status, trigger_type, trigger_id, trigger_key,
+                                   work_item_id, rerun_of, chain_depth, priority, inputs, run_as_user_id, created_by,
+                                   created_at, updated_at)
+            values (:t, :ws, :a, :v, :n, :h, :env, 'CREATED', :tt, :tid, :tkey, :wi, :rerun, :depth, :p,
+                    cast(:in as jsonb), :run_as, :by, :now, :now)
+            on conflict (tenant_id, trigger_key) do nothing
+            returning id""", t=tenant_id, ws=automation.workspace_id, a=automation.id, v=version.id,
+                                       n=version.version_number, h=version.definition_hash, env=r.environment_id,
+                                       tt=r.trigger_type, tid=r.trigger_id, tkey=r.trigger_key, wi=r.work_item_id,
+                                       rerun=r.rerun_of, depth=r.chain_depth, p=min(max(r.priority, 0), 100),
+                                       run_as=r.run_as_user_id, by=r.created_by, now=self._lifecycle.now(),
+                                       **{"in": jsonb(plain_json(r.inputs, "The inputs"))})
+        if execution_id is None:
+            existing = self._db.scalar("select id from execution where tenant_id = :t and trigger_key = :k",
+                                       t=tenant_id, k=r.trigger_key)
+            return self._lifecycle.get(existing), False
+        e = self._lifecycle.get(execution_id)
+        self._lifecycle.note(e, f"Created ({r.trigger_type.lower().replace('_', ' ')})", r.actor)
+        self._audit.record(r.actor, "EXECUTION_CREATED", "execution", e.id, {
+            "automationId": str(automation.id), "versionNumber": version.version_number, "triggerType": r.trigger_type,
+            **({"triggerId": str(r.trigger_id)} if r.trigger_id else {}),
+            **({"workItemId": str(r.work_item_id)} if r.work_item_id else {})})
+        e = self._lifecycle.transition(e, ExecutionStatus.VALIDATING, "Checking the version, inputs and permissions")
+        environment = self.environment({})
+        problems = self._problems(e, automation, version, environment)
+        self._db.execute("update execution set snapshot = cast(:s as jsonb) where id = :id",
+                         s=jsonb(environment.snapshot), id=e.id)
+        if problems:
+            return self._lifecycle.finish(
+                e, ExecutionStatus.FAILED, f"Validation failed: {problems[0]}",
+                error={**error_info("ValidationFailed", problems[0]), "problems": problems}), True
+        e = self._lifecycle.transition(e, ExecutionStatus.QUEUED, "Ready to run")
+        self._tasks.request_by("ADVANCE", e.tenant_id, e.id, self._lifecycle.now(), e.priority)
+        return e, True
+
+    def _problems(self, e: Execution, automation: AutomationRef, version: WorkflowVersion,
+                  environment: EngineEnvironment) -> list[str]:
+        problems = []
+        if automation.status != "ACTIVE":
+            problems.append("The automation is archived.")
+        if version.status != "PUBLISHED":
+            problems.append(f"Version {version.version_number} is retired and cannot be run.")
+        if e.environment_id:
+            status = self._directory.environment_status(e.environment_id)
+            if status is None:
+                problems.append("The environment does not exist.")
+            elif status != "ACTIVE":
+                problems.append("The environment is archived.")
+        runner = e.run_as_user_id
+        if runner is None or not self._members.has(runner, Permission.EXECUTION_RUN, automation.workspace_id):
+            problems.append("The member this execution runs as is not allowed to run this automation (execution:run).")
+        definition = read_definition(version.definition)
+        if content_hash(definition) != version.definition_hash:
+            return [*problems, f"The stored definition of version {version.version_number} does not match its hash; it "
+                               "may have been altered."]
+        if errors := validate(definition, environment).errors:
+            return problems + [f"Validation: {issue.message}" for issue in errors[:5]]
+        problems += self._not_executable(definition, environment, e.environment_id)
+        roles = definition.permissions.runner_role_ids
+        if roles and runner and not any(self._members.holds_role(runner, r, automation.workspace_id) for r in roles):
+            problems.append("The workflow may only be run by members of its runner roles.")
+        if not problems and (failure := check_inputs(definition, e.inputs, environment, e.environment_id)):
+            problems.append(failure.message)
+        return problems
+
+    @staticmethod
+    def _not_executable(root: WorkflowDefinition, environment: EngineEnvironment,
+                        environment_id: UUID | None) -> list[str]:
+        """Activities without a runtime and credentials that do not exist, in the workflow and every
+        sub-workflow it calls."""
+        problems, pending, seen = [], [root], set()
+        while pending:
+            for node in pending.pop().nodes:
+                activity = ACTIVITIES[node.type or ""]
+                if not activity.executable:
+                    problems.append(f"'{node.display_name}' ({activity.label}) cannot run yet: {activity.runtime_note}")
+                name = node.text("credential").strip()
+                if name and environment.credential(name, environment_id) is None:
+                    problems.append(f"'{node.display_name}': there is no credential '{name}' for this environment.")
+                if node.type == "invokeWorkflow":
+                    call = (UUID(node.text("automationId")), node.integer("version") or 0)
+                    if call not in seen:
+                        seen.add(call)
+                        if sub := environment.sub_workflow(*call):
+                            pending.append(sub.definition)
+        return problems

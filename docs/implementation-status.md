@@ -80,7 +80,7 @@ Automated tests: backend 60 (against real PostgreSQL 18.7); frontend 19.
 
 ### Not covered, or known limitations
 
-- **Design-only activities:** API request (Phase 5) and Human approval (Phase 3) can be designed and validated. Debug runs stop when they reach one. Browser automation (Phase 4) and document processing (Phase 6) are not in the palette yet.
+- **Design-only activities:** API request (Phase 4) and Human approval (Phase 3) can be designed and validated. Debug runs stop when they reach one. Browser automation (Phase 4) and document processing (Phase 6) are not in the palette yet.
 - **Debug runs are not executions.** They run in memory, are limited to 2,000 steps, 10 s and 5 sub-workflow levels, and are not stored. Breakpoint Continue replays the run from the start. Durable execution, retries over time and runners are Phase 3. Error policies and timeouts are validated and interpreted only within a debug run.
 - **Breakpoints** are editor state and are not saved with the draft.
 - **One draft per automation.** Two editors saving the same draft get a 409 conflict, but there is no merging or live collaboration.
@@ -130,9 +130,37 @@ Live stack for this phase: Windows 11, Docker Desktop (PostgreSQL 18.7, Keycloak
 - **Replay cost not measured;** there is no performance report for this phase.
 - **No automated end-to-end UI tests** (Playwright is still planned).
 
-## Phase 4 — Digital Workforce and Automation Runtime: in progress
+## Phase 4 — Digital Workforce and Automation Runtime: approved
 
-Started 2026-12-07.
+Approved by the client on 2026-12-22 ("Approve Phase 4"), on the Python version. Started 2026-12-07. Design: [ADR-0007](adr/0007-workers-and-browser-runtime.md), [ADR-0008](adr/0008-credentials-and-api-runtime.md), [ADR-0010](adr/0010-windows-desktop-automation.md).
+
+| Item | State |
+|---|---|
+| Workers, registration, health, pools, quarantine, leases, evidence, browser automation | Built in Python; evidence below |
+| Credentials: API and page, values in Vault | VERIFIED: `test_credentials.py` against a real Vault; a credential was created through the page on the live stack |
+| Credentials used by a worker | VERIFIED: only for a running task of that worker that refers to it; every use is audited |
+| API requests | VERIFIED: `test_api_request.py`, `test_credentials.py` and live |
+| Browser sign-in, uploads, downloads | VERIFIED: `test_browser.py`; sign-in also live. Downloads record name, size and SHA-256 only |
+| Attended Windows desktop automation | VERIFIED: `test_desktop.py` on a real Windows Forms application, and live. Unattended: not offered, not tested |
+| Exit criterion | VERIFIED live on 2026-12-22 with one workflow using all three. See the [Phase 4 report](reports/phase-4-report.md) |
+
+Automated tests: backend 820, worker 50, frontend 22.
+
+## Migration to Python: parity reached
+
+Client decision of 2026-12-22 ([ADR-0009](adr/0009-migration-to-python.md)). Checked on 2026-12-22 on Windows 11 with Docker Desktop, on the database the Java backend had filled. Phases 1-3 were approved on the Java version; Phase 4 was approved on the Python version.
+
+| Item | Evidence |
+|---|---|
+| All Java backend and worker tests ported | VERIFIED: at that point backend 803 test cases (parametrized comparisons with recorded Java answers included), worker 13; real PostgreSQL 18.7, Vault 2.2.2 and Chrome |
+| Existing database taken over | VERIFIED: V5 applied on top of the V1-V4 Flyway had applied; 4 published versions and 4 drafts give the hashes Java stored; the audit chain begun by Java verifies with the entries added by Python |
+| API with Keycloak tokens | VERIFIED: `scripts/api-smoke-test.sh`, all checks. The script was outdated since Phase 2 (publishing needs a saved draft) and was corrected. |
+| Unchanged frontend | VERIFIED: vitest 19/19. OBSERVED in the browser: sign-in, dashboard, executions, approvals, queues, workers, environments, access, audit, configuration, automations and the Studio load, with no failed request. Editing was not clicked through. |
+| Browser task on a real worker | VERIFIED: the worker registered under Java ran "Supplier registration (browser)" in Chrome, `VEN-6187`, with screenshot and log as evidence |
+| Backend killed while a timer was pending | VERIFIED: "Payment release" continued after the restart, was approved and SUCCEEDED; 2 waits, 8 transitions |
+| Worker killed during a task | VERIFIED: the execution ended as UNKNOWN 59 s later, with the reason |
+| Continuous integration for the Python code | UNVERIFIED: jobs are written but have not run |
+| Performance compared with Java | UNKNOWN: not measured |
 
 ## Phases 5–9
 

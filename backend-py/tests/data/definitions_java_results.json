@@ -1,0 +1,3372 @@
+[ {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"end\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "568d60ff152abdf989355c73d3611e7104be90fa2a5235bba904babcd9c42a10",
+  "issues" : [ ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "description" : "Ünïcode 😀 \"q\" \\ / \u0001\u001F\t\n",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ],
+    "layout" : {
+      "start" : {
+        "x" : 80,
+        "y" : 200.5
+      },
+      "end" : {
+        "x" : 12345678,
+        "y" : -1.0E-4
+      }
+    }
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"Ünïcode 😀 \\\"q\\\" \\\\ / \\u0001\\u001F\\t\\n\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"end\"}],\"layout\":{\"end\":{\"x\":1.2345678E7,\"y\":-1.0E-4},\"start\":{\"x\":80.0,\"y\":200.5}}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"Ünïcode 😀 \\\"q\\\" \\\\ / \\u0001\\u001F\\t\\n\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  } ],\n  \"layout\" : {\n    \"end\" : {\n      \"x\" : 1.2345678E7,\n      \"y\" : -1.0E-4\n    },\n    \"start\" : {\n      \"x\" : 80.0,\n      \"y\" : 200.5\n    }\n  }\n}\n",
+  "hash" : "dc25c4ae1e9c349528720b91b891c9cbc45e56a42168b8044a186d2cc3fbc6a5",
+  "issues" : [ ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "arguments" : [ {
+      "name" : "x",
+      "type" : "NUMBER",
+      "defaultValue" : 5,
+      "required" : true
+    }, {
+      "name" : "y",
+      "direction" : "OUT",
+      "required" : false
+    }, {
+      "name" : "z",
+      "type" : "OBJECT",
+      "defaultValue" : {
+        "b" : [ 1, 2.5, null, true ],
+        "a" : 1.0E20
+      },
+      "required" : false
+    } ],
+    "variables" : [ {
+      "name" : "v"
+    }, {
+      "name" : "w",
+      "type" : "LIST",
+      "initialValue" : "[1]"
+    } ],
+    "parameters" : [ {
+      "name" : "p",
+      "configKey" : "a.b"
+    }, {
+      "name" : "q"
+    } ],
+    "credentials" : [ {
+      "name" : "cred"
+    } ],
+    "settings" : {
+      "timeoutSeconds" : 60
+    },
+    "permissions" : {
+      "runnerRoleIds" : [ "00000000-0000-7000-8000-000000000002" ]
+    },
+    "nodes" : [ {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    }, {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[{\"name\":\"x\",\"direction\":\"IN\",\"type\":\"NUMBER\",\"required\":true,\"defaultValue\":5,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"y\",\"direction\":\"OUT\",\"type\":\"ANY\",\"required\":false,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"z\",\"direction\":\"IN\",\"type\":\"OBJECT\",\"required\":false,\"defaultValue\":{\"a\":1.0E20,\"b\":[1,2.5,null,true]},\"constraint\":\"\",\"description\":\"\"}],\"variables\":[{\"name\":\"v\",\"type\":\"ANY\",\"initialValue\":\"\",\"description\":\"\"},{\"name\":\"w\",\"type\":\"LIST\",\"initialValue\":\"[1]\",\"description\":\"\"}],\"parameters\":[{\"name\":\"p\",\"type\":\"ANY\",\"configKey\":\"a.b\",\"description\":\"\"},{\"name\":\"q\",\"type\":\"ANY\",\"description\":\"\"}],\"credentials\":[{\"name\":\"cred\",\"description\":\"\"}],\"settings\":{\"timeoutSeconds\":60},\"permissions\":{\"runnerRoleIds\":[\"00000000-0000-7000-8000-000000000002\"]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"end\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ {\n    \"name\" : \"x\",\n    \"direction\" : \"IN\",\n    \"type\" : \"NUMBER\",\n    \"required\" : true,\n    \"defaultValue\" : 5,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"y\",\n    \"direction\" : \"OUT\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"z\",\n    \"direction\" : \"IN\",\n    \"type\" : \"OBJECT\",\n    \"required\" : false,\n    \"defaultValue\" : {\n      \"a\" : 1.0E20,\n      \"b\" : [ 1, 2.5, null, true ]\n    },\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  } ],\n  \"variables\" : [ {\n    \"name\" : \"v\",\n    \"type\" : \"ANY\",\n    \"initialValue\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"w\",\n    \"type\" : \"LIST\",\n    \"initialValue\" : \"[1]\",\n    \"description\" : \"\"\n  } ],\n  \"parameters\" : [ {\n    \"name\" : \"p\",\n    \"type\" : \"ANY\",\n    \"configKey\" : \"a.b\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"q\",\n    \"type\" : \"ANY\",\n    \"description\" : \"\"\n  } ],\n  \"credentials\" : [ {\n    \"name\" : \"cred\",\n    \"description\" : \"\"\n  } ],\n  \"settings\" : {\n    \"timeoutSeconds\" : 60\n  },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ \"00000000-0000-7000-8000-000000000002\" ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "a567ca09393e92743c9cb0290dd514ac33963875238cff7c9bd35008a039e8da",
+  "issues" : [ {
+    "severity" : "WARNING",
+    "code" : "unknown-config-key",
+    "message" : "Parameter 'p' refers to configuration key 'a.b', which is not defined in this tenant's configuration yet.",
+    "nodeId" : null,
+    "field" : "parameters",
+    "error" : false
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-config-key",
+    "message" : "Parameter 'q' needs a configuration key (lowercase letters, digits, '.', '_' or '-').",
+    "nodeId" : null,
+    "field" : "parameters",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-role",
+    "message" : "Permissions refer to a role that does not exist in this tenant (00000000-0000-7000-8000-000000000002).",
+    "nodeId" : null,
+    "field" : "permissions",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "log",
+      "type" : "log",
+      "label" : "log",
+      "config" : {
+        "message" : "'x'",
+        "colour" : "red"
+      },
+      "errorPolicy" : {
+        "retry" : {
+          "maxAttempts" : 3,
+          "initialIntervalSeconds" : 1,
+          "backoffCoefficient" : 2
+        }
+      }
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "log"
+    }, {
+      "source" : "log",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"log\",\"type\":\"log\",\"label\":\"log\",\"config\":{\"colour\":\"red\",\"message\":\"'x'\"},\"errorPolicy\":{\"retry\":{\"maxAttempts\":3,\"initialIntervalSeconds\":1,\"backoffCoefficient\":2.0}}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"log\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"log\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"log\",\n    \"type\" : \"log\",\n    \"label\" : \"log\",\n    \"config\" : {\n      \"colour\" : \"red\",\n      \"message\" : \"'x'\"\n    },\n    \"errorPolicy\" : {\n      \"retry\" : {\n        \"maxAttempts\" : 3,\n        \"initialIntervalSeconds\" : 1,\n        \"backoffCoefficient\" : 2.0\n      }\n    }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"log\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"log\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "743cb8a47ace4b066595b35d8241b06b0898fe3d411065a1aaa98d0d399c94e8",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "unknown-field",
+    "message" : "'log' has an unknown setting 'colour'.",
+    "nodeId" : "log",
+    "field" : "colour",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "retry-not-supported",
+    "message" : "Log does not support retries.",
+    "nodeId" : "log",
+    "field" : "errorPolicy",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "b",
+      "type" : "browserActions",
+      "label" : "b",
+      "config" : {
+        "startUrl" : "'https://a.test'",
+        "steps" : [ {
+          "action" : "fill",
+          "selector" : "#a"
+        }, {
+          "action" : "nope"
+        }, {
+          "action" : "extractText",
+          "selector" : "x",
+          "name" : "n"
+        }, {
+          "action" : "extractText",
+          "selector" : "x",
+          "name" : "n"
+        }, {
+          "action" : "click",
+          "selector" : " "
+        }, {
+          "action" : "screenshot",
+          "name" : "1 2"
+        }, {
+          "action" : "screenshot"
+        }, {
+          "action" : "press",
+          "selector" : "s",
+          "value" : "5"
+        } ],
+        "browser" : "opera",
+        "resultVariable" : "r"
+      },
+      "errorPolicy" : {
+        "timeoutSeconds" : 0,
+        "retry" : {
+          "maxAttempts" : 11,
+          "initialIntervalSeconds" : 1,
+          "backoffCoefficient" : 2
+        }
+      }
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "variables" : [ {
+      "name" : "r",
+      "type" : "STRING"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "b"
+    }, {
+      "source" : "b",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[{\"name\":\"r\",\"type\":\"STRING\",\"initialValue\":\"\",\"description\":\"\"}],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"b\",\"type\":\"browserActions\",\"label\":\"b\",\"config\":{\"browser\":\"opera\",\"resultVariable\":\"r\",\"startUrl\":\"'https://a.test'\",\"steps\":[{\"action\":\"fill\",\"selector\":\"#a\"},{\"action\":\"nope\"},{\"action\":\"extractText\",\"name\":\"n\",\"selector\":\"x\"},{\"action\":\"extractText\",\"name\":\"n\",\"selector\":\"x\"},{\"action\":\"click\",\"selector\":\" \"},{\"action\":\"screenshot\",\"name\":\"1 2\"},{\"action\":\"screenshot\"},{\"action\":\"press\",\"selector\":\"s\",\"value\":\"5\"}]},\"errorPolicy\":{\"timeoutSeconds\":0,\"retry\":{\"maxAttempts\":11,\"initialIntervalSeconds\":1,\"backoffCoefficient\":2.0}}},{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"b\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"b\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ {\n    \"name\" : \"r\",\n    \"type\" : \"STRING\",\n    \"initialValue\" : \"\",\n    \"description\" : \"\"\n  } ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"b\",\n    \"type\" : \"browserActions\",\n    \"label\" : \"b\",\n    \"config\" : {\n      \"browser\" : \"opera\",\n      \"resultVariable\" : \"r\",\n      \"startUrl\" : \"'https://a.test'\",\n      \"steps\" : [ {\n        \"action\" : \"fill\",\n        \"selector\" : \"#a\"\n      }, {\n        \"action\" : \"nope\"\n      }, {\n        \"action\" : \"extractText\",\n        \"name\" : \"n\",\n        \"selector\" : \"x\"\n      }, {\n        \"action\" : \"extractText\",\n        \"name\" : \"n\",\n        \"selector\" : \"x\"\n      }, {\n        \"action\" : \"click\",\n        \"selector\" : \" \"\n      }, {\n        \"action\" : \"screenshot\",\n        \"name\" : \"1 2\"\n      }, {\n        \"action\" : \"screenshot\"\n      }, {\n        \"action\" : \"press\",\n        \"selector\" : \"s\",\n        \"value\" : \"5\"\n      } ]\n    },\n    \"errorPolicy\" : {\n      \"timeoutSeconds\" : 0,\n      \"retry\" : {\n        \"maxAttempts\" : 11,\n        \"initialIntervalSeconds\" : 1,\n        \"backoffCoefficient\" : 2.0\n      }\n    }\n  }, {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"b\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"b\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "6a09f0b142f929bdb1f67e9344ecf4393c7e6fef3dab0fef7c5a053ae526e57b",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "invalid-timeout",
+    "message" : "Timeout must be between 1 second and 365 days.",
+    "nodeId" : "b",
+    "field" : "errorPolicy",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-retry",
+    "message" : "Retry needs 1–10 attempts, an interval of 0–3600 seconds and a backoff coefficient of 1–10.",
+    "nodeId" : "b",
+    "field" : "errorPolicy",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'b' step 1 (fill) needs a value.",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-step",
+    "message" : "'b' step 2: action must be one of [goto, click, fill, select, check, press, waitFor, expectText, expectVisible, extractText, screenshot].",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "duplicate-name",
+    "message" : "'b' step 4: 'n' is extracted twice.",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'b' step 5 (click) needs a selector.",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-name",
+    "message" : "'b' step 6: the name must be a valid name (letters, digits, '_').",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'b' step 8 value must produce a string but produces int.",
+    "nodeId" : "b",
+    "field" : "steps",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-option",
+    "message" : "'b' Browser must be one of [chrome, msedge].",
+    "nodeId" : "b",
+    "field" : "browser",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "variable-type",
+    "message" : "'b' Store result in: variable 'r' must be OBJECT or ANY.",
+    "nodeId" : "b",
+    "field" : "resultVariable",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "h",
+      "type" : "httpRequest",
+      "label" : "h",
+      "config" : {
+        "url" : "5",
+        "headers" : [ {
+          "name" : "Authorization",
+          "value" : "'x'"
+        }, {
+          "name" : "a b",
+          "value" : "'x'"
+        }, {
+          "name" : "X-A",
+          "value" : "1"
+        }, {
+          "name" : "X-B"
+        } ],
+        "credential" : "c",
+        "body" : "{'a':1}",
+        "method" : "GET"
+      }
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "h"
+    }, {
+      "source" : "h",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"h\",\"type\":\"httpRequest\",\"label\":\"h\",\"config\":{\"body\":\"{'a':1}\",\"credential\":\"c\",\"headers\":[{\"name\":\"Authorization\",\"value\":\"'x'\"},{\"name\":\"a b\",\"value\":\"'x'\"},{\"name\":\"X-A\",\"value\":\"1\"},{\"name\":\"X-B\"}],\"method\":\"GET\",\"url\":\"5\"}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"h\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"h\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"h\",\n    \"type\" : \"httpRequest\",\n    \"label\" : \"h\",\n    \"config\" : {\n      \"body\" : \"{'a':1}\",\n      \"credential\" : \"c\",\n      \"headers\" : [ {\n        \"name\" : \"Authorization\",\n        \"value\" : \"'x'\"\n      }, {\n        \"name\" : \"a b\",\n        \"value\" : \"'x'\"\n      }, {\n        \"name\" : \"X-A\",\n        \"value\" : \"1\"\n      }, {\n        \"name\" : \"X-B\"\n      } ],\n      \"method\" : \"GET\",\n      \"url\" : \"5\"\n    }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"h\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"h\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "ca62a35f9d1848812ce2cbc60a46efa0720c4ea5cb9739f8134030e20284418b",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'h' URL must produce a string but produces int.",
+    "nodeId" : "h",
+    "field" : "url",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "header-secret",
+    "message" : "'h': set authentication with a credential, not an Authorization header.",
+    "nodeId" : "h",
+    "field" : "headers",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-header",
+    "message" : "'h': header names may contain letters, digits and '-'.",
+    "nodeId" : "h",
+    "field" : "headers",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "Header 'X-A' must produce a string but produces int.",
+    "nodeId" : "h",
+    "field" : "headers",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'h': header 'X-B' needs a value.",
+    "nodeId" : "h",
+    "field" : "headers",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-credential",
+    "message" : "'h' Credential: 'c' is not a credential declared on this workflow.",
+    "nodeId" : "h",
+    "field" : "credential",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "w",
+      "type" : "while",
+      "label" : "w",
+      "config" : {
+        "condition" : "1",
+        "maxIterations" : 0
+      }
+    }, {
+      "id" : "p",
+      "type" : "parallel",
+      "label" : "p",
+      "config" : {
+        "branches" : 11
+      }
+    }, {
+      "id" : "d",
+      "type" : "delay",
+      "label" : "d",
+      "config" : {
+        "seconds" : "'x'"
+      }
+    }, {
+      "id" : "t",
+      "type" : "throw",
+      "label" : "t",
+      "config" : {
+        "code" : "X",
+        "message" : "1"
+      }
+    }, {
+      "id" : "a",
+      "type" : "humanApproval",
+      "label" : "a",
+      "config" : {
+        "title" : "'t'",
+        "assigneeRoleId" : "nope",
+        "commentVariable" : "zz"
+      }
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "w"
+    }, {
+      "source" : "w",
+      "sourcePort" : "done",
+      "target" : "p"
+    }, {
+      "source" : "p",
+      "sourcePort" : "next",
+      "target" : "d"
+    }, {
+      "source" : "d",
+      "sourcePort" : "next",
+      "target" : "a"
+    }, {
+      "source" : "a",
+      "sourcePort" : "approved",
+      "target" : "t"
+    }, {
+      "source" : "p",
+      "sourcePort" : "branch-10",
+      "target" : "x"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"a\",\"type\":\"humanApproval\",\"label\":\"a\",\"config\":{\"assigneeRoleId\":\"nope\",\"commentVariable\":\"zz\",\"title\":\"'t'\"}},{\"id\":\"d\",\"type\":\"delay\",\"label\":\"d\",\"config\":{\"seconds\":\"'x'\"}},{\"id\":\"p\",\"type\":\"parallel\",\"label\":\"p\",\"config\":{\"branches\":11}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}},{\"id\":\"t\",\"type\":\"throw\",\"label\":\"t\",\"config\":{\"code\":\"X\",\"message\":\"1\"}},{\"id\":\"w\",\"type\":\"while\",\"label\":\"w\",\"config\":{\"condition\":\"1\",\"maxIterations\":0}}],\"connections\":[{\"source\":\"a\",\"sourcePort\":\"approved\",\"target\":\"t\"},{\"source\":\"d\",\"sourcePort\":\"next\",\"target\":\"a\"},{\"source\":\"p\",\"sourcePort\":\"branch-10\",\"target\":\"x\"},{\"source\":\"p\",\"sourcePort\":\"next\",\"target\":\"d\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"w\"},{\"source\":\"w\",\"sourcePort\":\"done\",\"target\":\"p\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"a\",\n    \"type\" : \"humanApproval\",\n    \"label\" : \"a\",\n    \"config\" : {\n      \"assigneeRoleId\" : \"nope\",\n      \"commentVariable\" : \"zz\",\n      \"title\" : \"'t'\"\n    }\n  }, {\n    \"id\" : \"d\",\n    \"type\" : \"delay\",\n    \"label\" : \"d\",\n    \"config\" : {\n      \"seconds\" : \"'x'\"\n    }\n  }, {\n    \"id\" : \"p\",\n    \"type\" : \"parallel\",\n    \"label\" : \"p\",\n    \"config\" : {\n      \"branches\" : 11\n    }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"t\",\n    \"type\" : \"throw\",\n    \"label\" : \"t\",\n    \"config\" : {\n      \"code\" : \"X\",\n      \"message\" : \"1\"\n    }\n  }, {\n    \"id\" : \"w\",\n    \"type\" : \"while\",\n    \"label\" : \"w\",\n    \"config\" : {\n      \"condition\" : \"1\",\n      \"maxIterations\" : 0\n    }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"a\",\n    \"sourcePort\" : \"approved\",\n    \"target\" : \"t\"\n  }, {\n    \"source\" : \"d\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"a\"\n  }, {\n    \"source\" : \"p\",\n    \"sourcePort\" : \"branch-10\",\n    \"target\" : \"x\"\n  }, {\n    \"source\" : \"p\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"d\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"w\"\n  }, {\n    \"source\" : \"w\",\n    \"sourcePort\" : \"done\",\n    \"target\" : \"p\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "862023b64e26673afff52dd5273978f0a57dcbe1a4810affbc6a5de5bf4aa0ad",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "dangling-connection",
+    "message" : "A connection refers to an activity that does not exist (x).",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Body' of 'w' has no activities.",
+    "nodeId" : "w",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 1' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 2' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 3' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 4' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 5' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 6' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 7' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 8' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 9' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Branch 10' of 'p' has no activities.",
+    "nodeId" : "p",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "ERROR",
+    "code" : "unconnected-output",
+    "message" : "Output 'Rejected' of 'a' is not connected. Every path of the main flow must end with End or Throw.",
+    "nodeId" : "a",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'w' Condition must produce a boolean but produces int.",
+    "nodeId" : "w",
+    "field" : "condition",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "out-of-range",
+    "message" : "'w' Maximum iterations must be a whole number from 1 to 100000.",
+    "nodeId" : "w",
+    "field" : "maxIterations",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "out-of-range",
+    "message" : "'p' Branches must be a whole number from 2 to 10.",
+    "nodeId" : "p",
+    "field" : "branches",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'d' Seconds must produce an integer but produces string.",
+    "nodeId" : "d",
+    "field" : "seconds",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'t' Message must produce a string but produces int.",
+    "nodeId" : "t",
+    "field" : "message",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-role",
+    "message" : "'a' Approver role must be a role of this tenant.",
+    "nodeId" : "a",
+    "field" : "assigneeRoleId",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-variable",
+    "message" : "'a' Store comment in: 'zz' is not a declared variable.",
+    "nodeId" : "a",
+    "field" : "commentVariable",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "s2",
+      "type" : "start",
+      "label" : "s2"
+    }, {
+      "id" : "1bad",
+      "type" : "log",
+      "label" : "1bad"
+    }, {
+      "id" : "q",
+      "type" : "what",
+      "label" : "q"
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "end"
+    }, {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "q"
+    }, {
+      "source" : "end",
+      "sourcePort" : "next",
+      "target" : "start"
+    }, {
+      "source" : "s2",
+      "sourcePort" : "next",
+      "target" : "start"
+    }, {
+      "source" : "start",
+      "sourcePort" : "zz",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"1bad\",\"type\":\"log\",\"label\":\"1bad\",\"config\":{}},{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"q\",\"type\":\"what\",\"label\":\"q\",\"config\":{}},{\"id\":\"s2\",\"type\":\"start\",\"label\":\"s2\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"end\",\"sourcePort\":\"next\",\"target\":\"start\"},{\"source\":\"s2\",\"sourcePort\":\"next\",\"target\":\"start\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"q\"},{\"source\":\"start\",\"sourcePort\":\"zz\",\"target\":\"end\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"1bad\",\n    \"type\" : \"log\",\n    \"label\" : \"1bad\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"q\",\n    \"type\" : \"what\",\n    \"label\" : \"q\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"s2\",\n    \"type\" : \"start\",\n    \"label\" : \"s2\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"end\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"start\"\n  }, {\n    \"source\" : \"s2\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"start\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"q\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"zz\",\n    \"target\" : \"end\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "4a689351443946fe92fb2916af7795f953c476b755bf91966032bc048b00c7b4",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "duplicate-node-id",
+    "message" : "Two activities share the id 'start'.",
+    "nodeId" : "start",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "multiple-starts",
+    "message" : "A workflow has exactly one Start.",
+    "nodeId" : "s2",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-node-id",
+    "message" : "Activity id '1bad' must start with a letter and contain only letters, digits, '-' or '_' (max 64).",
+    "nodeId" : "1bad",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-activity",
+    "message" : "Unknown activity type 'what'.",
+    "nodeId" : "q",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "port-connected-twice",
+    "message" : "Output 'next' of 'start' is connected more than once; each output leads to one activity.",
+    "nodeId" : "start",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-port",
+    "message" : "'end' has no output 'next'.",
+    "nodeId" : "end",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "connection-to-start",
+    "message" : "Nothing may connect into Start.",
+    "nodeId" : "s2",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-port",
+    "message" : "'start' has no output 'zz'.",
+    "nodeId" : "start",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unreachable",
+    "message" : "'s2' is not connected to the flow from Start.",
+    "nodeId" : "s2",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unreachable",
+    "message" : "'q' is not connected to the flow from Start.",
+    "nodeId" : "q",
+    "field" : null,
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "arguments" : [ {
+      "name" : "a b",
+      "required" : false
+    }, {
+      "name" : "in",
+      "required" : false
+    }, {
+      "name" : "k",
+      "required" : false
+    }, {
+      "name" : "k",
+      "required" : false
+    }, {
+      "name" : "o",
+      "direction" : "OUT",
+      "defaultValue" : 1,
+      "constraint" : "value > 1",
+      "required" : false
+    }, {
+      "name" : "n",
+      "type" : "INTEGER",
+      "defaultValue" : "x",
+      "constraint" : "value",
+      "required" : false
+    } ],
+    "variables" : [ {
+      "name" : "vv",
+      "type" : "INTEGER",
+      "initialValue" : "'a'"
+    } ],
+    "settings" : {
+      "timeoutSeconds" : 0
+    },
+    "permissions" : {
+      "runnerRoleIds" : [ "00000000-0000-7000-8000-000000000009" ]
+    },
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "t",
+      "type" : "tryCatch",
+      "label" : "t",
+      "config" : {
+        "errorVariable" : "k"
+      }
+    }, {
+      "id" : "f",
+      "type" : "forEach",
+      "label" : "f",
+      "config" : {
+        "items" : "5",
+        "itemVariable" : "vv",
+        "itemType" : "FOO"
+      }
+    }, {
+      "id" : "e",
+      "type" : "end",
+      "label" : "e",
+      "config" : {
+        "outputs" : {
+          "zz" : "1",
+          "o" : ""
+        }
+      }
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "t"
+    }, {
+      "source" : "t",
+      "sourcePort" : "next",
+      "target" : "f"
+    }, {
+      "source" : "f",
+      "sourcePort" : "done",
+      "target" : "e"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[{\"name\":\"a b\",\"direction\":\"IN\",\"type\":\"ANY\",\"required\":false,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"in\",\"direction\":\"IN\",\"type\":\"ANY\",\"required\":false,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"k\",\"direction\":\"IN\",\"type\":\"ANY\",\"required\":false,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"k\",\"direction\":\"IN\",\"type\":\"ANY\",\"required\":false,\"constraint\":\"\",\"description\":\"\"},{\"name\":\"o\",\"direction\":\"OUT\",\"type\":\"ANY\",\"required\":false,\"defaultValue\":1,\"constraint\":\"value > 1\",\"description\":\"\"},{\"name\":\"n\",\"direction\":\"IN\",\"type\":\"INTEGER\",\"required\":false,\"defaultValue\":\"x\",\"constraint\":\"value\",\"description\":\"\"}],\"variables\":[{\"name\":\"vv\",\"type\":\"INTEGER\",\"initialValue\":\"'a'\",\"description\":\"\"}],\"parameters\":[],\"credentials\":[],\"settings\":{\"timeoutSeconds\":0},\"permissions\":{\"runnerRoleIds\":[\"00000000-0000-7000-8000-000000000009\"]},\"nodes\":[{\"id\":\"e\",\"type\":\"end\",\"label\":\"e\",\"config\":{\"outputs\":{\"o\":\"\",\"zz\":\"1\"}}},{\"id\":\"f\",\"type\":\"forEach\",\"label\":\"f\",\"config\":{\"itemType\":\"FOO\",\"itemVariable\":\"vv\",\"items\":\"5\"}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}},{\"id\":\"t\",\"type\":\"tryCatch\",\"label\":\"t\",\"config\":{\"errorVariable\":\"k\"}}],\"connections\":[{\"source\":\"f\",\"sourcePort\":\"done\",\"target\":\"e\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"t\"},{\"source\":\"t\",\"sourcePort\":\"next\",\"target\":\"f\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ {\n    \"name\" : \"a b\",\n    \"direction\" : \"IN\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"in\",\n    \"direction\" : \"IN\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"k\",\n    \"direction\" : \"IN\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"k\",\n    \"direction\" : \"IN\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"constraint\" : \"\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"o\",\n    \"direction\" : \"OUT\",\n    \"type\" : \"ANY\",\n    \"required\" : false,\n    \"defaultValue\" : 1,\n    \"constraint\" : \"value > 1\",\n    \"description\" : \"\"\n  }, {\n    \"name\" : \"n\",\n    \"direction\" : \"IN\",\n    \"type\" : \"INTEGER\",\n    \"required\" : false,\n    \"defaultValue\" : \"x\",\n    \"constraint\" : \"value\",\n    \"description\" : \"\"\n  } ],\n  \"variables\" : [ {\n    \"name\" : \"vv\",\n    \"type\" : \"INTEGER\",\n    \"initialValue\" : \"'a'\",\n    \"description\" : \"\"\n  } ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : {\n    \"timeoutSeconds\" : 0\n  },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ \"00000000-0000-7000-8000-000000000009\" ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"e\",\n    \"type\" : \"end\",\n    \"label\" : \"e\",\n    \"config\" : {\n      \"outputs\" : {\n        \"o\" : \"\",\n        \"zz\" : \"1\"\n      }\n    }\n  }, {\n    \"id\" : \"f\",\n    \"type\" : \"forEach\",\n    \"label\" : \"f\",\n    \"config\" : {\n      \"itemType\" : \"FOO\",\n      \"itemVariable\" : \"vv\",\n      \"items\" : \"5\"\n    }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"t\",\n    \"type\" : \"tryCatch\",\n    \"label\" : \"t\",\n    \"config\" : {\n      \"errorVariable\" : \"k\"\n    }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"f\",\n    \"sourcePort\" : \"done\",\n    \"target\" : \"e\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"t\"\n  }, {\n    \"source\" : \"t\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"f\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "c9ce7039bab13827599eca0c7596553509c726a1d804c7f28e6690ac7f159a7c",
+  "issues" : [ {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Try' of 't' has no activities.",
+    "nodeId" : "t",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Catch' of 't' has no activities.",
+    "nodeId" : "t",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "WARNING",
+    "code" : "empty-body",
+    "message" : "'Body' of 'f' has no activities.",
+    "nodeId" : "f",
+    "field" : null,
+    "error" : false
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-name",
+    "message" : "The argument name 'a b' must start with a letter or '_' and contain only letters, digits or '_' (max 64).",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "reserved-name",
+    "message" : "'in' is a reserved word and cannot be used as a argument name.",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "duplicate-name",
+    "message" : "The name 'k' is declared more than once.",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "out-argument-input-settings",
+    "message" : "OUT argument 'o' cannot have a default value or constraint; the End activity sets it.",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-default",
+    "message" : "Default of argument 'n': expected an integer but got a string.",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "Constraint of argument 'n' must produce a boolean but produces int.",
+    "nodeId" : null,
+    "field" : "arguments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "Initial value of variable 'vv' must produce an integer but produces string.",
+    "nodeId" : null,
+    "field" : "variables",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-timeout",
+    "message" : "The workflow timeout must be between 1 second and 365 days.",
+    "nodeId" : null,
+    "field" : "settings",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-role",
+    "message" : "Permissions refer to a role that does not exist in this tenant (00000000-0000-7000-8000-000000000009).",
+    "nodeId" : null,
+    "field" : "permissions",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "shadowed-name",
+    "message" : "'t': the name 'k' is already used by an argument, variable or enclosing activity.",
+    "nodeId" : "t",
+    "field" : "errorVariable",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "type-mismatch",
+    "message" : "'f' Items must produce a list but produces int.",
+    "nodeId" : "f",
+    "field" : "items",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-type",
+    "message" : "'f' Item type must be one of [STRING, INTEGER, NUMBER, BOOLEAN, LIST, OBJECT, ANY].",
+    "nodeId" : "f",
+    "field" : "itemType",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "shadowed-name",
+    "message" : "'f': the name 'vv' is already used by an argument, variable or enclosing activity.",
+    "nodeId" : "f",
+    "field" : "itemVariable",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-output",
+    "message" : "'e' sets 'zz', which is not an OUT argument.",
+    "nodeId" : "e",
+    "field" : "outputs",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "sw",
+      "type" : "switch",
+      "label" : "sw",
+      "config" : {
+        "value" : "1",
+        "cases" : [ {
+          "port" : "a",
+          "match" : "1"
+        }, {
+          "port" : "a",
+          "match" : "2"
+        }, {
+          "port" : "default",
+          "match" : "2"
+        }, {
+          "port" : "b"
+        }, {
+          "port" : "c",
+          "match" : "'x'"
+        }, {
+          "port" : "9"
+        } ]
+      }
+    }, {
+      "id" : "i",
+      "type" : "invokeWorkflow",
+      "label" : "i",
+      "config" : {
+        "automationId" : "xx",
+        "version" : 0
+      }
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "sw"
+    }, {
+      "source" : "sw",
+      "sourcePort" : "a",
+      "target" : "i"
+    }, {
+      "source" : "sw",
+      "sourcePort" : "default",
+      "target" : "end"
+    }, {
+      "source" : "i",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"i\",\"type\":\"invokeWorkflow\",\"label\":\"i\",\"config\":{\"automationId\":\"xx\",\"version\":0}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}},{\"id\":\"sw\",\"type\":\"switch\",\"label\":\"sw\",\"config\":{\"cases\":[{\"match\":\"1\",\"port\":\"a\"},{\"match\":\"2\",\"port\":\"a\"},{\"match\":\"2\",\"port\":\"default\"},{\"port\":\"b\"},{\"match\":\"'x'\",\"port\":\"c\"},{\"port\":\"9\"}],\"value\":\"1\"}}],\"connections\":[{\"source\":\"i\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"sw\"},{\"source\":\"sw\",\"sourcePort\":\"a\",\"target\":\"i\"},{\"source\":\"sw\",\"sourcePort\":\"default\",\"target\":\"end\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"i\",\n    \"type\" : \"invokeWorkflow\",\n    \"label\" : \"i\",\n    \"config\" : {\n      \"automationId\" : \"xx\",\n      \"version\" : 0\n    }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"sw\",\n    \"type\" : \"switch\",\n    \"label\" : \"sw\",\n    \"config\" : {\n      \"cases\" : [ {\n        \"match\" : \"1\",\n        \"port\" : \"a\"\n      }, {\n        \"match\" : \"2\",\n        \"port\" : \"a\"\n      }, {\n        \"match\" : \"2\",\n        \"port\" : \"default\"\n      }, {\n        \"port\" : \"b\"\n      }, {\n        \"match\" : \"'x'\",\n        \"port\" : \"c\"\n      }, {\n        \"port\" : \"9\"\n      } ],\n      \"value\" : \"1\"\n    }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"i\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"sw\"\n  }, {\n    \"source\" : \"sw\",\n    \"sourcePort\" : \"a\",\n    \"target\" : \"i\"\n  }, {\n    \"source\" : \"sw\",\n    \"sourcePort\" : \"default\",\n    \"target\" : \"end\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "2eec4810704d1d98f20301d1f5f70e7fe1e9ab16650311e693f6ce5034498a33",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "unconnected-output",
+    "message" : "Output 'b' of 'sw' is not connected. Every path of the main flow must end with End or Throw.",
+    "nodeId" : "sw",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unconnected-output",
+    "message" : "Output 'c' of 'sw' is not connected. Every path of the main flow must end with End or Throw.",
+    "nodeId" : "sw",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unconnected-output",
+    "message" : "Output '9' of 'sw' is not connected. Every path of the main flow must end with End or Throw.",
+    "nodeId" : "sw",
+    "field" : null,
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "duplicate-case",
+    "message" : "'sw' has two cases named 'a'.",
+    "nodeId" : "sw",
+    "field" : "cases",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-case",
+    "message" : "'sw' case 3 needs an output name (letters, digits, '-' or '_'; not 'default').",
+    "nodeId" : "sw",
+    "field" : "cases",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'sw' case 'b' needs a match expression.",
+    "nodeId" : "sw",
+    "field" : "cases",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-expression",
+    "message" : "'sw' case 'c': found no matching overload for '_==_' applied to '(int, string)' (candidates: (%A0, %A0)) (at character 5)",
+    "nodeId" : "sw",
+    "field" : "cases",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-case",
+    "message" : "'sw' case 6 needs an output name (letters, digits, '-' or '_'; not 'default').",
+    "nodeId" : "sw",
+    "field" : "cases",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-reference",
+    "message" : "'i' Automation must reference an automation.",
+    "nodeId" : "i",
+    "field" : "automationId",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "out-of-range",
+    "message" : "'i' Version must be a whole number from 1 to 2147483647.",
+    "nodeId" : "i",
+    "field" : "version",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    }, {
+      "id" : "as",
+      "type" : "assign",
+      "label" : "as",
+      "config" : {
+        "assignments" : [ {
+          "variable" : "v",
+          "value" : ""
+        }, {
+          "variable" : "zz",
+          "value" : "1"
+        }, {
+          "variable" : "v",
+          "value" : "1 +"
+        } ]
+      }
+    }, {
+      "id" : "as2",
+      "type" : "assign",
+      "label" : "as2",
+      "config" : {
+        "assignments" : "x"
+      }
+    }, {
+      "id" : "l",
+      "type" : "log",
+      "label" : "l",
+      "config" : {
+        "message" : 5,
+        "level" : "LOUD"
+      }
+    }, {
+      "id" : "l2",
+      "type" : "log",
+      "label" : "l2"
+    }, {
+      "id" : "end",
+      "type" : "end",
+      "label" : "end"
+    } ],
+    "variables" : [ {
+      "name" : "v",
+      "type" : "INTEGER"
+    } ],
+    "connections" : [ {
+      "source" : "start",
+      "sourcePort" : "next",
+      "target" : "as"
+    }, {
+      "source" : "as",
+      "sourcePort" : "next",
+      "target" : "as2"
+    }, {
+      "source" : "as2",
+      "sourcePort" : "next",
+      "target" : "l"
+    }, {
+      "source" : "l",
+      "sourcePort" : "next",
+      "target" : "l2"
+    }, {
+      "source" : "l2",
+      "sourcePort" : "next",
+      "target" : "end"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[{\"name\":\"v\",\"type\":\"INTEGER\",\"initialValue\":\"\",\"description\":\"\"}],\"parameters\":[],\"credentials\":[],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"as\",\"type\":\"assign\",\"label\":\"as\",\"config\":{\"assignments\":[{\"value\":\"\",\"variable\":\"v\"},{\"value\":\"1\",\"variable\":\"zz\"},{\"value\":\"1 +\",\"variable\":\"v\"}]}},{\"id\":\"as2\",\"type\":\"assign\",\"label\":\"as2\",\"config\":{\"assignments\":\"x\"}},{\"id\":\"end\",\"type\":\"end\",\"label\":\"end\",\"config\":{}},{\"id\":\"l\",\"type\":\"log\",\"label\":\"l\",\"config\":{\"level\":\"LOUD\",\"message\":5}},{\"id\":\"l2\",\"type\":\"log\",\"label\":\"l2\",\"config\":{}},{\"id\":\"start\",\"type\":\"start\",\"label\":\"start\",\"config\":{}}],\"connections\":[{\"source\":\"as\",\"sourcePort\":\"next\",\"target\":\"as2\"},{\"source\":\"as2\",\"sourcePort\":\"next\",\"target\":\"l\"},{\"source\":\"l\",\"sourcePort\":\"next\",\"target\":\"l2\"},{\"source\":\"l2\",\"sourcePort\":\"next\",\"target\":\"end\"},{\"source\":\"start\",\"sourcePort\":\"next\",\"target\":\"as\"}],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ {\n    \"name\" : \"v\",\n    \"type\" : \"INTEGER\",\n    \"initialValue\" : \"\",\n    \"description\" : \"\"\n  } ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"as\",\n    \"type\" : \"assign\",\n    \"label\" : \"as\",\n    \"config\" : {\n      \"assignments\" : [ {\n        \"value\" : \"\",\n        \"variable\" : \"v\"\n      }, {\n        \"value\" : \"1\",\n        \"variable\" : \"zz\"\n      }, {\n        \"value\" : \"1 +\",\n        \"variable\" : \"v\"\n      } ]\n    }\n  }, {\n    \"id\" : \"as2\",\n    \"type\" : \"assign\",\n    \"label\" : \"as2\",\n    \"config\" : {\n      \"assignments\" : \"x\"\n    }\n  }, {\n    \"id\" : \"end\",\n    \"type\" : \"end\",\n    \"label\" : \"end\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"l\",\n    \"type\" : \"log\",\n    \"label\" : \"l\",\n    \"config\" : {\n      \"level\" : \"LOUD\",\n      \"message\" : 5\n    }\n  }, {\n    \"id\" : \"l2\",\n    \"type\" : \"log\",\n    \"label\" : \"l2\",\n    \"config\" : { }\n  }, {\n    \"id\" : \"start\",\n    \"type\" : \"start\",\n    \"label\" : \"start\",\n    \"config\" : { }\n  } ],\n  \"connections\" : [ {\n    \"source\" : \"as\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"as2\"\n  }, {\n    \"source\" : \"as2\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"l\"\n  }, {\n    \"source\" : \"l\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"l2\"\n  }, {\n    \"source\" : \"l2\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"end\"\n  }, {\n    \"source\" : \"start\",\n    \"sourcePort\" : \"next\",\n    \"target\" : \"as\"\n  } ],\n  \"layout\" : { }\n}\n",
+  "hash" : "f765942a488be75bad41cd9ca3ec4dd544a0ba00d368eb61f802e20c8cb928e6",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'as' assignment 1 needs a value expression.",
+    "nodeId" : "as",
+    "field" : "assignments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "unknown-variable",
+    "message" : "'as' assignment 2: 'zz' is not a declared variable.",
+    "nodeId" : "as",
+    "field" : "assignments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-expression",
+    "message" : "'as' assignment to 'v': mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 4)",
+    "nodeId" : "as",
+    "field" : "assignments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-setting",
+    "message" : "'as2' Assignments must be a list of assignments.",
+    "nodeId" : "as2",
+    "field" : "assignments",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-option",
+    "message" : "'l' Level must be one of [INFO, WARN, ERROR].",
+    "nodeId" : "l",
+    "field" : "level",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "invalid-setting",
+    "message" : "'l' Message must be an expression (text).",
+    "nodeId" : "l",
+    "field" : "message",
+    "error" : true
+  }, {
+    "severity" : "ERROR",
+    "code" : "required",
+    "message" : "'l2': Message is required.",
+    "nodeId" : "l2",
+    "field" : "message",
+    "error" : true
+  } ]
+}, {
+  "input" : {
+    "schemaVersion" : "2.0"
+  },
+  "error" : "Unsupported schemaVersion '2.0'; this platform reads 1.0."
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodez" : [ ]
+  },
+  "error" : "The workflow definition is not valid: Unrecognized property \"nodez\" (class com.studioautomation.platform.workflow.WorkflowDefinition), not marked as ignorable (at nodez)"
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "a"
+    } ]
+  },
+  "error" : "Every activity needs an id and a type."
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "start",
+      "type" : "start",
+      "label" : "start"
+    } ],
+    "connections" : [ {
+      "source" : "a"
+    } ]
+  },
+  "error" : "Every connection needs source, sourcePort and target."
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : 5
+  },
+  "error" : "The workflow definition is not valid: Cannot deserialize value of type `java.util.ArrayList<com.studioautomation.platform.workflow.WorkflowDefinition$Node>` from Integer value (token `JsonToken.VALUE_NUMBER_INT`) (at nodes)"
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "arguments" : [ {
+      "name" : "a",
+      "type" : "FOO",
+      "required" : false
+    } ]
+  },
+  "error" : "The workflow definition is not valid: Cannot deserialize value of type `com.studioautomation.platform.workflow.DataType` from String \"FOO\": not one of the values accepted for Enum class: [STRING, BOOLEAN, NUMBER, ANY, LIST, OBJECT, INTEGER] (at arguments[0].type)"
+}, {
+  "input" : { },
+  "error" : "Unsupported schemaVersion 'null'; this platform reads 1.0."
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "settings" : {
+      "timeoutSeconds" : "x"
+    }
+  },
+  "error" : "The workflow definition is not valid: Cannot deserialize value of type `java.lang.Integer` from String \"x\": not a valid `java.lang.Integer` value (at settings.timeoutSeconds)"
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "a",
+      "type" : "log",
+      "errorPolicy" : {
+        "retry" : {
+          "maxAttempts" : 1
+        }
+      }
+    } ]
+  },
+  "error" : "The workflow definition is not valid: Cannot map `null` into type `int` (set `DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES` to 'false' to allow) (at nodes[0].errorPolicy.retry.initialIntervalSeconds)"
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "permissions" : {
+      "runnerRoleIds" : [ "x" ]
+    }
+  },
+  "error" : "The workflow definition is not valid: Cannot deserialize value of type `java.util.UUID` from String \"x\": UUID has to be represented by standard 36-char representation (at permissions.runnerRoleIds[0])"
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "n0",
+      "type" : "log",
+      "label" : "n0"
+    }, {
+      "id" : "n1",
+      "type" : "log",
+      "label" : "n1"
+    }, {
+      "id" : "n2",
+      "type" : "log",
+      "label" : "n2"
+    }, {
+      "id" : "n3",
+      "type" : "log",
+      "label" : "n3"
+    }, {
+      "id" : "n4",
+      "type" : "log",
+      "label" : "n4"
+    }, {
+      "id" : "n5",
+      "type" : "log",
+      "label" : "n5"
+    }, {
+      "id" : "n6",
+      "type" : "log",
+      "label" : "n6"
+    }, {
+      "id" : "n7",
+      "type" : "log",
+      "label" : "n7"
+    }, {
+      "id" : "n8",
+      "type" : "log",
+      "label" : "n8"
+    }, {
+      "id" : "n9",
+      "type" : "log",
+      "label" : "n9"
+    }, {
+      "id" : "n10",
+      "type" : "log",
+      "label" : "n10"
+    }, {
+      "id" : "n11",
+      "type" : "log",
+      "label" : "n11"
+    }, {
+      "id" : "n12",
+      "type" : "log",
+      "label" : "n12"
+    }, {
+      "id" : "n13",
+      "type" : "log",
+      "label" : "n13"
+    }, {
+      "id" : "n14",
+      "type" : "log",
+      "label" : "n14"
+    }, {
+      "id" : "n15",
+      "type" : "log",
+      "label" : "n15"
+    }, {
+      "id" : "n16",
+      "type" : "log",
+      "label" : "n16"
+    }, {
+      "id" : "n17",
+      "type" : "log",
+      "label" : "n17"
+    }, {
+      "id" : "n18",
+      "type" : "log",
+      "label" : "n18"
+    }, {
+      "id" : "n19",
+      "type" : "log",
+      "label" : "n19"
+    }, {
+      "id" : "n20",
+      "type" : "log",
+      "label" : "n20"
+    }, {
+      "id" : "n21",
+      "type" : "log",
+      "label" : "n21"
+    }, {
+      "id" : "n22",
+      "type" : "log",
+      "label" : "n22"
+    }, {
+      "id" : "n23",
+      "type" : "log",
+      "label" : "n23"
+    }, {
+      "id" : "n24",
+      "type" : "log",
+      "label" : "n24"
+    }, {
+      "id" : "n25",
+      "type" : "log",
+      "label" : "n25"
+    }, {
+      "id" : "n26",
+      "type" : "log",
+      "label" : "n26"
+    }, {
+      "id" : "n27",
+      "type" : "log",
+      "label" : "n27"
+    }, {
+      "id" : "n28",
+      "type" : "log",
+      "label" : "n28"
+    }, {
+      "id" : "n29",
+      "type" : "log",
+      "label" : "n29"
+    }, {
+      "id" : "n30",
+      "type" : "log",
+      "label" : "n30"
+    }, {
+      "id" : "n31",
+      "type" : "log",
+      "label" : "n31"
+    }, {
+      "id" : "n32",
+      "type" : "log",
+      "label" : "n32"
+    }, {
+      "id" : "n33",
+      "type" : "log",
+      "label" : "n33"
+    }, {
+      "id" : "n34",
+      "type" : "log",
+      "label" : "n34"
+    }, {
+      "id" : "n35",
+      "type" : "log",
+      "label" : "n35"
+    }, {
+      "id" : "n36",
+      "type" : "log",
+      "label" : "n36"
+    }, {
+      "id" : "n37",
+      "type" : "log",
+      "label" : "n37"
+    }, {
+      "id" : "n38",
+      "type" : "log",
+      "label" : "n38"
+    }, {
+      "id" : "n39",
+      "type" : "log",
+      "label" : "n39"
+    }, {
+      "id" : "n40",
+      "type" : "log",
+      "label" : "n40"
+    }, {
+      "id" : "n41",
+      "type" : "log",
+      "label" : "n41"
+    }, {
+      "id" : "n42",
+      "type" : "log",
+      "label" : "n42"
+    }, {
+      "id" : "n43",
+      "type" : "log",
+      "label" : "n43"
+    }, {
+      "id" : "n44",
+      "type" : "log",
+      "label" : "n44"
+    }, {
+      "id" : "n45",
+      "type" : "log",
+      "label" : "n45"
+    }, {
+      "id" : "n46",
+      "type" : "log",
+      "label" : "n46"
+    }, {
+      "id" : "n47",
+      "type" : "log",
+      "label" : "n47"
+    }, {
+      "id" : "n48",
+      "type" : "log",
+      "label" : "n48"
+    }, {
+      "id" : "n49",
+      "type" : "log",
+      "label" : "n49"
+    }, {
+      "id" : "n50",
+      "type" : "log",
+      "label" : "n50"
+    }, {
+      "id" : "n51",
+      "type" : "log",
+      "label" : "n51"
+    }, {
+      "id" : "n52",
+      "type" : "log",
+      "label" : "n52"
+    }, {
+      "id" : "n53",
+      "type" : "log",
+      "label" : "n53"
+    }, {
+      "id" : "n54",
+      "type" : "log",
+      "label" : "n54"
+    }, {
+      "id" : "n55",
+      "type" : "log",
+      "label" : "n55"
+    }, {
+      "id" : "n56",
+      "type" : "log",
+      "label" : "n56"
+    }, {
+      "id" : "n57",
+      "type" : "log",
+      "label" : "n57"
+    }, {
+      "id" : "n58",
+      "type" : "log",
+      "label" : "n58"
+    }, {
+      "id" : "n59",
+      "type" : "log",
+      "label" : "n59"
+    }, {
+      "id" : "n60",
+      "type" : "log",
+      "label" : "n60"
+    }, {
+      "id" : "n61",
+      "type" : "log",
+      "label" : "n61"
+    }, {
+      "id" : "n62",
+      "type" : "log",
+      "label" : "n62"
+    }, {
+      "id" : "n63",
+      "type" : "log",
+      "label" : "n63"
+    }, {
+      "id" : "n64",
+      "type" : "log",
+      "label" : "n64"
+    }, {
+      "id" : "n65",
+      "type" : "log",
+      "label" : "n65"
+    }, {
+      "id" : "n66",
+      "type" : "log",
+      "label" : "n66"
+    }, {
+      "id" : "n67",
+      "type" : "log",
+      "label" : "n67"
+    }, {
+      "id" : "n68",
+      "type" : "log",
+      "label" : "n68"
+    }, {
+      "id" : "n69",
+      "type" : "log",
+      "label" : "n69"
+    }, {
+      "id" : "n70",
+      "type" : "log",
+      "label" : "n70"
+    }, {
+      "id" : "n71",
+      "type" : "log",
+      "label" : "n71"
+    }, {
+      "id" : "n72",
+      "type" : "log",
+      "label" : "n72"
+    }, {
+      "id" : "n73",
+      "type" : "log",
+      "label" : "n73"
+    }, {
+      "id" : "n74",
+      "type" : "log",
+      "label" : "n74"
+    }, {
+      "id" : "n75",
+      "type" : "log",
+      "label" : "n75"
+    }, {
+      "id" : "n76",
+      "type" : "log",
+      "label" : "n76"
+    }, {
+      "id" : "n77",
+      "type" : "log",
+      "label" : "n77"
+    }, {
+      "id" : "n78",
+      "type" : "log",
+      "label" : "n78"
+    }, {
+      "id" : "n79",
+      "type" : "log",
+      "label" : "n79"
+    }, {
+      "id" : "n80",
+      "type" : "log",
+      "label" : "n80"
+    }, {
+      "id" : "n81",
+      "type" : "log",
+      "label" : "n81"
+    }, {
+      "id" : "n82",
+      "type" : "log",
+      "label" : "n82"
+    }, {
+      "id" : "n83",
+      "type" : "log",
+      "label" : "n83"
+    }, {
+      "id" : "n84",
+      "type" : "log",
+      "label" : "n84"
+    }, {
+      "id" : "n85",
+      "type" : "log",
+      "label" : "n85"
+    }, {
+      "id" : "n86",
+      "type" : "log",
+      "label" : "n86"
+    }, {
+      "id" : "n87",
+      "type" : "log",
+      "label" : "n87"
+    }, {
+      "id" : "n88",
+      "type" : "log",
+      "label" : "n88"
+    }, {
+      "id" : "n89",
+      "type" : "log",
+      "label" : "n89"
+    }, {
+      "id" : "n90",
+      "type" : "log",
+      "label" : "n90"
+    }, {
+      "id" : "n91",
+      "type" : "log",
+      "label" : "n91"
+    }, {
+      "id" : "n92",
+      "type" : "log",
+      "label" : "n92"
+    }, {
+      "id" : "n93",
+      "type" : "log",
+      "label" : "n93"
+    }, {
+      "id" : "n94",
+      "type" : "log",
+      "label" : "n94"
+    }, {
+      "id" : "n95",
+      "type" : "log",
+      "label" : "n95"
+    }, {
+      "id" : "n96",
+      "type" : "log",
+      "label" : "n96"
+    }, {
+      "id" : "n97",
+      "type" : "log",
+      "label" : "n97"
+    }, {
+      "id" : "n98",
+      "type" : "log",
+      "label" : "n98"
+    }, {
+      "id" : "n99",
+      "type" : "log",
+      "label" : "n99"
+    }, {
+      "id" : "n100",
+      "type" : "log",
+      "label" : "n100"
+    }, {
+      "id" : "n101",
+      "type" : "log",
+      "label" : "n101"
+    }, {
+      "id" : "n102",
+      "type" : "log",
+      "label" : "n102"
+    }, {
+      "id" : "n103",
+      "type" : "log",
+      "label" : "n103"
+    }, {
+      "id" : "n104",
+      "type" : "log",
+      "label" : "n104"
+    }, {
+      "id" : "n105",
+      "type" : "log",
+      "label" : "n105"
+    }, {
+      "id" : "n106",
+      "type" : "log",
+      "label" : "n106"
+    }, {
+      "id" : "n107",
+      "type" : "log",
+      "label" : "n107"
+    }, {
+      "id" : "n108",
+      "type" : "log",
+      "label" : "n108"
+    }, {
+      "id" : "n109",
+      "type" : "log",
+      "label" : "n109"
+    }, {
+      "id" : "n110",
+      "type" : "log",
+      "label" : "n110"
+    }, {
+      "id" : "n111",
+      "type" : "log",
+      "label" : "n111"
+    }, {
+      "id" : "n112",
+      "type" : "log",
+      "label" : "n112"
+    }, {
+      "id" : "n113",
+      "type" : "log",
+      "label" : "n113"
+    }, {
+      "id" : "n114",
+      "type" : "log",
+      "label" : "n114"
+    }, {
+      "id" : "n115",
+      "type" : "log",
+      "label" : "n115"
+    }, {
+      "id" : "n116",
+      "type" : "log",
+      "label" : "n116"
+    }, {
+      "id" : "n117",
+      "type" : "log",
+      "label" : "n117"
+    }, {
+      "id" : "n118",
+      "type" : "log",
+      "label" : "n118"
+    }, {
+      "id" : "n119",
+      "type" : "log",
+      "label" : "n119"
+    }, {
+      "id" : "n120",
+      "type" : "log",
+      "label" : "n120"
+    }, {
+      "id" : "n121",
+      "type" : "log",
+      "label" : "n121"
+    }, {
+      "id" : "n122",
+      "type" : "log",
+      "label" : "n122"
+    }, {
+      "id" : "n123",
+      "type" : "log",
+      "label" : "n123"
+    }, {
+      "id" : "n124",
+      "type" : "log",
+      "label" : "n124"
+    }, {
+      "id" : "n125",
+      "type" : "log",
+      "label" : "n125"
+    }, {
+      "id" : "n126",
+      "type" : "log",
+      "label" : "n126"
+    }, {
+      "id" : "n127",
+      "type" : "log",
+      "label" : "n127"
+    }, {
+      "id" : "n128",
+      "type" : "log",
+      "label" : "n128"
+    }, {
+      "id" : "n129",
+      "type" : "log",
+      "label" : "n129"
+    }, {
+      "id" : "n130",
+      "type" : "log",
+      "label" : "n130"
+    }, {
+      "id" : "n131",
+      "type" : "log",
+      "label" : "n131"
+    }, {
+      "id" : "n132",
+      "type" : "log",
+      "label" : "n132"
+    }, {
+      "id" : "n133",
+      "type" : "log",
+      "label" : "n133"
+    }, {
+      "id" : "n134",
+      "type" : "log",
+      "label" : "n134"
+    }, {
+      "id" : "n135",
+      "type" : "log",
+      "label" : "n135"
+    }, {
+      "id" : "n136",
+      "type" : "log",
+      "label" : "n136"
+    }, {
+      "id" : "n137",
+      "type" : "log",
+      "label" : "n137"
+    }, {
+      "id" : "n138",
+      "type" : "log",
+      "label" : "n138"
+    }, {
+      "id" : "n139",
+      "type" : "log",
+      "label" : "n139"
+    }, {
+      "id" : "n140",
+      "type" : "log",
+      "label" : "n140"
+    }, {
+      "id" : "n141",
+      "type" : "log",
+      "label" : "n141"
+    }, {
+      "id" : "n142",
+      "type" : "log",
+      "label" : "n142"
+    }, {
+      "id" : "n143",
+      "type" : "log",
+      "label" : "n143"
+    }, {
+      "id" : "n144",
+      "type" : "log",
+      "label" : "n144"
+    }, {
+      "id" : "n145",
+      "type" : "log",
+      "label" : "n145"
+    }, {
+      "id" : "n146",
+      "type" : "log",
+      "label" : "n146"
+    }, {
+      "id" : "n147",
+      "type" : "log",
+      "label" : "n147"
+    }, {
+      "id" : "n148",
+      "type" : "log",
+      "label" : "n148"
+    }, {
+      "id" : "n149",
+      "type" : "log",
+      "label" : "n149"
+    }, {
+      "id" : "n150",
+      "type" : "log",
+      "label" : "n150"
+    }, {
+      "id" : "n151",
+      "type" : "log",
+      "label" : "n151"
+    }, {
+      "id" : "n152",
+      "type" : "log",
+      "label" : "n152"
+    }, {
+      "id" : "n153",
+      "type" : "log",
+      "label" : "n153"
+    }, {
+      "id" : "n154",
+      "type" : "log",
+      "label" : "n154"
+    }, {
+      "id" : "n155",
+      "type" : "log",
+      "label" : "n155"
+    }, {
+      "id" : "n156",
+      "type" : "log",
+      "label" : "n156"
+    }, {
+      "id" : "n157",
+      "type" : "log",
+      "label" : "n157"
+    }, {
+      "id" : "n158",
+      "type" : "log",
+      "label" : "n158"
+    }, {
+      "id" : "n159",
+      "type" : "log",
+      "label" : "n159"
+    }, {
+      "id" : "n160",
+      "type" : "log",
+      "label" : "n160"
+    }, {
+      "id" : "n161",
+      "type" : "log",
+      "label" : "n161"
+    }, {
+      "id" : "n162",
+      "type" : "log",
+      "label" : "n162"
+    }, {
+      "id" : "n163",
+      "type" : "log",
+      "label" : "n163"
+    }, {
+      "id" : "n164",
+      "type" : "log",
+      "label" : "n164"
+    }, {
+      "id" : "n165",
+      "type" : "log",
+      "label" : "n165"
+    }, {
+      "id" : "n166",
+      "type" : "log",
+      "label" : "n166"
+    }, {
+      "id" : "n167",
+      "type" : "log",
+      "label" : "n167"
+    }, {
+      "id" : "n168",
+      "type" : "log",
+      "label" : "n168"
+    }, {
+      "id" : "n169",
+      "type" : "log",
+      "label" : "n169"
+    }, {
+      "id" : "n170",
+      "type" : "log",
+      "label" : "n170"
+    }, {
+      "id" : "n171",
+      "type" : "log",
+      "label" : "n171"
+    }, {
+      "id" : "n172",
+      "type" : "log",
+      "label" : "n172"
+    }, {
+      "id" : "n173",
+      "type" : "log",
+      "label" : "n173"
+    }, {
+      "id" : "n174",
+      "type" : "log",
+      "label" : "n174"
+    }, {
+      "id" : "n175",
+      "type" : "log",
+      "label" : "n175"
+    }, {
+      "id" : "n176",
+      "type" : "log",
+      "label" : "n176"
+    }, {
+      "id" : "n177",
+      "type" : "log",
+      "label" : "n177"
+    }, {
+      "id" : "n178",
+      "type" : "log",
+      "label" : "n178"
+    }, {
+      "id" : "n179",
+      "type" : "log",
+      "label" : "n179"
+    }, {
+      "id" : "n180",
+      "type" : "log",
+      "label" : "n180"
+    }, {
+      "id" : "n181",
+      "type" : "log",
+      "label" : "n181"
+    }, {
+      "id" : "n182",
+      "type" : "log",
+      "label" : "n182"
+    }, {
+      "id" : "n183",
+      "type" : "log",
+      "label" : "n183"
+    }, {
+      "id" : "n184",
+      "type" : "log",
+      "label" : "n184"
+    }, {
+      "id" : "n185",
+      "type" : "log",
+      "label" : "n185"
+    }, {
+      "id" : "n186",
+      "type" : "log",
+      "label" : "n186"
+    }, {
+      "id" : "n187",
+      "type" : "log",
+      "label" : "n187"
+    }, {
+      "id" : "n188",
+      "type" : "log",
+      "label" : "n188"
+    }, {
+      "id" : "n189",
+      "type" : "log",
+      "label" : "n189"
+    }, {
+      "id" : "n190",
+      "type" : "log",
+      "label" : "n190"
+    }, {
+      "id" : "n191",
+      "type" : "log",
+      "label" : "n191"
+    }, {
+      "id" : "n192",
+      "type" : "log",
+      "label" : "n192"
+    }, {
+      "id" : "n193",
+      "type" : "log",
+      "label" : "n193"
+    }, {
+      "id" : "n194",
+      "type" : "log",
+      "label" : "n194"
+    }, {
+      "id" : "n195",
+      "type" : "log",
+      "label" : "n195"
+    }, {
+      "id" : "n196",
+      "type" : "log",
+      "label" : "n196"
+    }, {
+      "id" : "n197",
+      "type" : "log",
+      "label" : "n197"
+    }, {
+      "id" : "n198",
+      "type" : "log",
+      "label" : "n198"
+    }, {
+      "id" : "n199",
+      "type" : "log",
+      "label" : "n199"
+    }, {
+      "id" : "n200",
+      "type" : "log",
+      "label" : "n200"
+    }, {
+      "id" : "n201",
+      "type" : "log",
+      "label" : "n201"
+    }, {
+      "id" : "n202",
+      "type" : "log",
+      "label" : "n202"
+    }, {
+      "id" : "n203",
+      "type" : "log",
+      "label" : "n203"
+    }, {
+      "id" : "n204",
+      "type" : "log",
+      "label" : "n204"
+    }, {
+      "id" : "n205",
+      "type" : "log",
+      "label" : "n205"
+    }, {
+      "id" : "n206",
+      "type" : "log",
+      "label" : "n206"
+    }, {
+      "id" : "n207",
+      "type" : "log",
+      "label" : "n207"
+    }, {
+      "id" : "n208",
+      "type" : "log",
+      "label" : "n208"
+    }, {
+      "id" : "n209",
+      "type" : "log",
+      "label" : "n209"
+    }, {
+      "id" : "n210",
+      "type" : "log",
+      "label" : "n210"
+    }, {
+      "id" : "n211",
+      "type" : "log",
+      "label" : "n211"
+    }, {
+      "id" : "n212",
+      "type" : "log",
+      "label" : "n212"
+    }, {
+      "id" : "n213",
+      "type" : "log",
+      "label" : "n213"
+    }, {
+      "id" : "n214",
+      "type" : "log",
+      "label" : "n214"
+    }, {
+      "id" : "n215",
+      "type" : "log",
+      "label" : "n215"
+    }, {
+      "id" : "n216",
+      "type" : "log",
+      "label" : "n216"
+    }, {
+      "id" : "n217",
+      "type" : "log",
+      "label" : "n217"
+    }, {
+      "id" : "n218",
+      "type" : "log",
+      "label" : "n218"
+    }, {
+      "id" : "n219",
+      "type" : "log",
+      "label" : "n219"
+    }, {
+      "id" : "n220",
+      "type" : "log",
+      "label" : "n220"
+    }, {
+      "id" : "n221",
+      "type" : "log",
+      "label" : "n221"
+    }, {
+      "id" : "n222",
+      "type" : "log",
+      "label" : "n222"
+    }, {
+      "id" : "n223",
+      "type" : "log",
+      "label" : "n223"
+    }, {
+      "id" : "n224",
+      "type" : "log",
+      "label" : "n224"
+    }, {
+      "id" : "n225",
+      "type" : "log",
+      "label" : "n225"
+    }, {
+      "id" : "n226",
+      "type" : "log",
+      "label" : "n226"
+    }, {
+      "id" : "n227",
+      "type" : "log",
+      "label" : "n227"
+    }, {
+      "id" : "n228",
+      "type" : "log",
+      "label" : "n228"
+    }, {
+      "id" : "n229",
+      "type" : "log",
+      "label" : "n229"
+    }, {
+      "id" : "n230",
+      "type" : "log",
+      "label" : "n230"
+    }, {
+      "id" : "n231",
+      "type" : "log",
+      "label" : "n231"
+    }, {
+      "id" : "n232",
+      "type" : "log",
+      "label" : "n232"
+    }, {
+      "id" : "n233",
+      "type" : "log",
+      "label" : "n233"
+    }, {
+      "id" : "n234",
+      "type" : "log",
+      "label" : "n234"
+    }, {
+      "id" : "n235",
+      "type" : "log",
+      "label" : "n235"
+    }, {
+      "id" : "n236",
+      "type" : "log",
+      "label" : "n236"
+    }, {
+      "id" : "n237",
+      "type" : "log",
+      "label" : "n237"
+    }, {
+      "id" : "n238",
+      "type" : "log",
+      "label" : "n238"
+    }, {
+      "id" : "n239",
+      "type" : "log",
+      "label" : "n239"
+    }, {
+      "id" : "n240",
+      "type" : "log",
+      "label" : "n240"
+    }, {
+      "id" : "n241",
+      "type" : "log",
+      "label" : "n241"
+    }, {
+      "id" : "n242",
+      "type" : "log",
+      "label" : "n242"
+    }, {
+      "id" : "n243",
+      "type" : "log",
+      "label" : "n243"
+    }, {
+      "id" : "n244",
+      "type" : "log",
+      "label" : "n244"
+    }, {
+      "id" : "n245",
+      "type" : "log",
+      "label" : "n245"
+    }, {
+      "id" : "n246",
+      "type" : "log",
+      "label" : "n246"
+    }, {
+      "id" : "n247",
+      "type" : "log",
+      "label" : "n247"
+    }, {
+      "id" : "n248",
+      "type" : "log",
+      "label" : "n248"
+    }, {
+      "id" : "n249",
+      "type" : "log",
+      "label" : "n249"
+    }, {
+      "id" : "n250",
+      "type" : "log",
+      "label" : "n250"
+    }, {
+      "id" : "n251",
+      "type" : "log",
+      "label" : "n251"
+    }, {
+      "id" : "n252",
+      "type" : "log",
+      "label" : "n252"
+    }, {
+      "id" : "n253",
+      "type" : "log",
+      "label" : "n253"
+    }, {
+      "id" : "n254",
+      "type" : "log",
+      "label" : "n254"
+    }, {
+      "id" : "n255",
+      "type" : "log",
+      "label" : "n255"
+    }, {
+      "id" : "n256",
+      "type" : "log",
+      "label" : "n256"
+    }, {
+      "id" : "n257",
+      "type" : "log",
+      "label" : "n257"
+    }, {
+      "id" : "n258",
+      "type" : "log",
+      "label" : "n258"
+    }, {
+      "id" : "n259",
+      "type" : "log",
+      "label" : "n259"
+    }, {
+      "id" : "n260",
+      "type" : "log",
+      "label" : "n260"
+    }, {
+      "id" : "n261",
+      "type" : "log",
+      "label" : "n261"
+    }, {
+      "id" : "n262",
+      "type" : "log",
+      "label" : "n262"
+    }, {
+      "id" : "n263",
+      "type" : "log",
+      "label" : "n263"
+    }, {
+      "id" : "n264",
+      "type" : "log",
+      "label" : "n264"
+    }, {
+      "id" : "n265",
+      "type" : "log",
+      "label" : "n265"
+    }, {
+      "id" : "n266",
+      "type" : "log",
+      "label" : "n266"
+    }, {
+      "id" : "n267",
+      "type" : "log",
+      "label" : "n267"
+    }, {
+      "id" : "n268",
+      "type" : "log",
+      "label" : "n268"
+    }, {
+      "id" : "n269",
+      "type" : "log",
+      "label" : "n269"
+    }, {
+      "id" : "n270",
+      "type" : "log",
+      "label" : "n270"
+    }, {
+      "id" : "n271",
+      "type" : "log",
+      "label" : "n271"
+    }, {
+      "id" : "n272",
+      "type" : "log",
+      "label" : "n272"
+    }, {
+      "id" : "n273",
+      "type" : "log",
+      "label" : "n273"
+    }, {
+      "id" : "n274",
+      "type" : "log",
+      "label" : "n274"
+    }, {
+      "id" : "n275",
+      "type" : "log",
+      "label" : "n275"
+    }, {
+      "id" : "n276",
+      "type" : "log",
+      "label" : "n276"
+    }, {
+      "id" : "n277",
+      "type" : "log",
+      "label" : "n277"
+    }, {
+      "id" : "n278",
+      "type" : "log",
+      "label" : "n278"
+    }, {
+      "id" : "n279",
+      "type" : "log",
+      "label" : "n279"
+    }, {
+      "id" : "n280",
+      "type" : "log",
+      "label" : "n280"
+    }, {
+      "id" : "n281",
+      "type" : "log",
+      "label" : "n281"
+    }, {
+      "id" : "n282",
+      "type" : "log",
+      "label" : "n282"
+    }, {
+      "id" : "n283",
+      "type" : "log",
+      "label" : "n283"
+    }, {
+      "id" : "n284",
+      "type" : "log",
+      "label" : "n284"
+    }, {
+      "id" : "n285",
+      "type" : "log",
+      "label" : "n285"
+    }, {
+      "id" : "n286",
+      "type" : "log",
+      "label" : "n286"
+    }, {
+      "id" : "n287",
+      "type" : "log",
+      "label" : "n287"
+    }, {
+      "id" : "n288",
+      "type" : "log",
+      "label" : "n288"
+    }, {
+      "id" : "n289",
+      "type" : "log",
+      "label" : "n289"
+    }, {
+      "id" : "n290",
+      "type" : "log",
+      "label" : "n290"
+    }, {
+      "id" : "n291",
+      "type" : "log",
+      "label" : "n291"
+    }, {
+      "id" : "n292",
+      "type" : "log",
+      "label" : "n292"
+    }, {
+      "id" : "n293",
+      "type" : "log",
+      "label" : "n293"
+    }, {
+      "id" : "n294",
+      "type" : "log",
+      "label" : "n294"
+    }, {
+      "id" : "n295",
+      "type" : "log",
+      "label" : "n295"
+    }, {
+      "id" : "n296",
+      "type" : "log",
+      "label" : "n296"
+    }, {
+      "id" : "n297",
+      "type" : "log",
+      "label" : "n297"
+    }, {
+      "id" : "n298",
+      "type" : "log",
+      "label" : "n298"
+    }, {
+      "id" : "n299",
+      "type" : "log",
+      "label" : "n299"
+    }, {
+      "id" : "n300",
+      "type" : "log",
+      "label" : "n300"
+    }, {
+      "id" : "n301",
+      "type" : "log",
+      "label" : "n301"
+    }, {
+      "id" : "n302",
+      "type" : "log",
+      "label" : "n302"
+    }, {
+      "id" : "n303",
+      "type" : "log",
+      "label" : "n303"
+    }, {
+      "id" : "n304",
+      "type" : "log",
+      "label" : "n304"
+    }, {
+      "id" : "n305",
+      "type" : "log",
+      "label" : "n305"
+    }, {
+      "id" : "n306",
+      "type" : "log",
+      "label" : "n306"
+    }, {
+      "id" : "n307",
+      "type" : "log",
+      "label" : "n307"
+    }, {
+      "id" : "n308",
+      "type" : "log",
+      "label" : "n308"
+    }, {
+      "id" : "n309",
+      "type" : "log",
+      "label" : "n309"
+    }, {
+      "id" : "n310",
+      "type" : "log",
+      "label" : "n310"
+    }, {
+      "id" : "n311",
+      "type" : "log",
+      "label" : "n311"
+    }, {
+      "id" : "n312",
+      "type" : "log",
+      "label" : "n312"
+    }, {
+      "id" : "n313",
+      "type" : "log",
+      "label" : "n313"
+    }, {
+      "id" : "n314",
+      "type" : "log",
+      "label" : "n314"
+    }, {
+      "id" : "n315",
+      "type" : "log",
+      "label" : "n315"
+    }, {
+      "id" : "n316",
+      "type" : "log",
+      "label" : "n316"
+    }, {
+      "id" : "n317",
+      "type" : "log",
+      "label" : "n317"
+    }, {
+      "id" : "n318",
+      "type" : "log",
+      "label" : "n318"
+    }, {
+      "id" : "n319",
+      "type" : "log",
+      "label" : "n319"
+    }, {
+      "id" : "n320",
+      "type" : "log",
+      "label" : "n320"
+    }, {
+      "id" : "n321",
+      "type" : "log",
+      "label" : "n321"
+    }, {
+      "id" : "n322",
+      "type" : "log",
+      "label" : "n322"
+    }, {
+      "id" : "n323",
+      "type" : "log",
+      "label" : "n323"
+    }, {
+      "id" : "n324",
+      "type" : "log",
+      "label" : "n324"
+    }, {
+      "id" : "n325",
+      "type" : "log",
+      "label" : "n325"
+    }, {
+      "id" : "n326",
+      "type" : "log",
+      "label" : "n326"
+    }, {
+      "id" : "n327",
+      "type" : "log",
+      "label" : "n327"
+    }, {
+      "id" : "n328",
+      "type" : "log",
+      "label" : "n328"
+    }, {
+      "id" : "n329",
+      "type" : "log",
+      "label" : "n329"
+    }, {
+      "id" : "n330",
+      "type" : "log",
+      "label" : "n330"
+    }, {
+      "id" : "n331",
+      "type" : "log",
+      "label" : "n331"
+    }, {
+      "id" : "n332",
+      "type" : "log",
+      "label" : "n332"
+    }, {
+      "id" : "n333",
+      "type" : "log",
+      "label" : "n333"
+    }, {
+      "id" : "n334",
+      "type" : "log",
+      "label" : "n334"
+    }, {
+      "id" : "n335",
+      "type" : "log",
+      "label" : "n335"
+    }, {
+      "id" : "n336",
+      "type" : "log",
+      "label" : "n336"
+    }, {
+      "id" : "n337",
+      "type" : "log",
+      "label" : "n337"
+    }, {
+      "id" : "n338",
+      "type" : "log",
+      "label" : "n338"
+    }, {
+      "id" : "n339",
+      "type" : "log",
+      "label" : "n339"
+    }, {
+      "id" : "n340",
+      "type" : "log",
+      "label" : "n340"
+    }, {
+      "id" : "n341",
+      "type" : "log",
+      "label" : "n341"
+    }, {
+      "id" : "n342",
+      "type" : "log",
+      "label" : "n342"
+    }, {
+      "id" : "n343",
+      "type" : "log",
+      "label" : "n343"
+    }, {
+      "id" : "n344",
+      "type" : "log",
+      "label" : "n344"
+    }, {
+      "id" : "n345",
+      "type" : "log",
+      "label" : "n345"
+    }, {
+      "id" : "n346",
+      "type" : "log",
+      "label" : "n346"
+    }, {
+      "id" : "n347",
+      "type" : "log",
+      "label" : "n347"
+    }, {
+      "id" : "n348",
+      "type" : "log",
+      "label" : "n348"
+    }, {
+      "id" : "n349",
+      "type" : "log",
+      "label" : "n349"
+    }, {
+      "id" : "n350",
+      "type" : "log",
+      "label" : "n350"
+    }, {
+      "id" : "n351",
+      "type" : "log",
+      "label" : "n351"
+    }, {
+      "id" : "n352",
+      "type" : "log",
+      "label" : "n352"
+    }, {
+      "id" : "n353",
+      "type" : "log",
+      "label" : "n353"
+    }, {
+      "id" : "n354",
+      "type" : "log",
+      "label" : "n354"
+    }, {
+      "id" : "n355",
+      "type" : "log",
+      "label" : "n355"
+    }, {
+      "id" : "n356",
+      "type" : "log",
+      "label" : "n356"
+    }, {
+      "id" : "n357",
+      "type" : "log",
+      "label" : "n357"
+    }, {
+      "id" : "n358",
+      "type" : "log",
+      "label" : "n358"
+    }, {
+      "id" : "n359",
+      "type" : "log",
+      "label" : "n359"
+    }, {
+      "id" : "n360",
+      "type" : "log",
+      "label" : "n360"
+    }, {
+      "id" : "n361",
+      "type" : "log",
+      "label" : "n361"
+    }, {
+      "id" : "n362",
+      "type" : "log",
+      "label" : "n362"
+    }, {
+      "id" : "n363",
+      "type" : "log",
+      "label" : "n363"
+    }, {
+      "id" : "n364",
+      "type" : "log",
+      "label" : "n364"
+    }, {
+      "id" : "n365",
+      "type" : "log",
+      "label" : "n365"
+    }, {
+      "id" : "n366",
+      "type" : "log",
+      "label" : "n366"
+    }, {
+      "id" : "n367",
+      "type" : "log",
+      "label" : "n367"
+    }, {
+      "id" : "n368",
+      "type" : "log",
+      "label" : "n368"
+    }, {
+      "id" : "n369",
+      "type" : "log",
+      "label" : "n369"
+    }, {
+      "id" : "n370",
+      "type" : "log",
+      "label" : "n370"
+    }, {
+      "id" : "n371",
+      "type" : "log",
+      "label" : "n371"
+    }, {
+      "id" : "n372",
+      "type" : "log",
+      "label" : "n372"
+    }, {
+      "id" : "n373",
+      "type" : "log",
+      "label" : "n373"
+    }, {
+      "id" : "n374",
+      "type" : "log",
+      "label" : "n374"
+    }, {
+      "id" : "n375",
+      "type" : "log",
+      "label" : "n375"
+    }, {
+      "id" : "n376",
+      "type" : "log",
+      "label" : "n376"
+    }, {
+      "id" : "n377",
+      "type" : "log",
+      "label" : "n377"
+    }, {
+      "id" : "n378",
+      "type" : "log",
+      "label" : "n378"
+    }, {
+      "id" : "n379",
+      "type" : "log",
+      "label" : "n379"
+    }, {
+      "id" : "n380",
+      "type" : "log",
+      "label" : "n380"
+    }, {
+      "id" : "n381",
+      "type" : "log",
+      "label" : "n381"
+    }, {
+      "id" : "n382",
+      "type" : "log",
+      "label" : "n382"
+    }, {
+      "id" : "n383",
+      "type" : "log",
+      "label" : "n383"
+    }, {
+      "id" : "n384",
+      "type" : "log",
+      "label" : "n384"
+    }, {
+      "id" : "n385",
+      "type" : "log",
+      "label" : "n385"
+    }, {
+      "id" : "n386",
+      "type" : "log",
+      "label" : "n386"
+    }, {
+      "id" : "n387",
+      "type" : "log",
+      "label" : "n387"
+    }, {
+      "id" : "n388",
+      "type" : "log",
+      "label" : "n388"
+    }, {
+      "id" : "n389",
+      "type" : "log",
+      "label" : "n389"
+    }, {
+      "id" : "n390",
+      "type" : "log",
+      "label" : "n390"
+    }, {
+      "id" : "n391",
+      "type" : "log",
+      "label" : "n391"
+    }, {
+      "id" : "n392",
+      "type" : "log",
+      "label" : "n392"
+    }, {
+      "id" : "n393",
+      "type" : "log",
+      "label" : "n393"
+    }, {
+      "id" : "n394",
+      "type" : "log",
+      "label" : "n394"
+    }, {
+      "id" : "n395",
+      "type" : "log",
+      "label" : "n395"
+    }, {
+      "id" : "n396",
+      "type" : "log",
+      "label" : "n396"
+    }, {
+      "id" : "n397",
+      "type" : "log",
+      "label" : "n397"
+    }, {
+      "id" : "n398",
+      "type" : "log",
+      "label" : "n398"
+    }, {
+      "id" : "n399",
+      "type" : "log",
+      "label" : "n399"
+    }, {
+      "id" : "n400",
+      "type" : "log",
+      "label" : "n400"
+    }, {
+      "id" : "n401",
+      "type" : "log",
+      "label" : "n401"
+    }, {
+      "id" : "n402",
+      "type" : "log",
+      "label" : "n402"
+    }, {
+      "id" : "n403",
+      "type" : "log",
+      "label" : "n403"
+    }, {
+      "id" : "n404",
+      "type" : "log",
+      "label" : "n404"
+    }, {
+      "id" : "n405",
+      "type" : "log",
+      "label" : "n405"
+    }, {
+      "id" : "n406",
+      "type" : "log",
+      "label" : "n406"
+    }, {
+      "id" : "n407",
+      "type" : "log",
+      "label" : "n407"
+    }, {
+      "id" : "n408",
+      "type" : "log",
+      "label" : "n408"
+    }, {
+      "id" : "n409",
+      "type" : "log",
+      "label" : "n409"
+    }, {
+      "id" : "n410",
+      "type" : "log",
+      "label" : "n410"
+    }, {
+      "id" : "n411",
+      "type" : "log",
+      "label" : "n411"
+    }, {
+      "id" : "n412",
+      "type" : "log",
+      "label" : "n412"
+    }, {
+      "id" : "n413",
+      "type" : "log",
+      "label" : "n413"
+    }, {
+      "id" : "n414",
+      "type" : "log",
+      "label" : "n414"
+    }, {
+      "id" : "n415",
+      "type" : "log",
+      "label" : "n415"
+    }, {
+      "id" : "n416",
+      "type" : "log",
+      "label" : "n416"
+    }, {
+      "id" : "n417",
+      "type" : "log",
+      "label" : "n417"
+    }, {
+      "id" : "n418",
+      "type" : "log",
+      "label" : "n418"
+    }, {
+      "id" : "n419",
+      "type" : "log",
+      "label" : "n419"
+    }, {
+      "id" : "n420",
+      "type" : "log",
+      "label" : "n420"
+    }, {
+      "id" : "n421",
+      "type" : "log",
+      "label" : "n421"
+    }, {
+      "id" : "n422",
+      "type" : "log",
+      "label" : "n422"
+    }, {
+      "id" : "n423",
+      "type" : "log",
+      "label" : "n423"
+    }, {
+      "id" : "n424",
+      "type" : "log",
+      "label" : "n424"
+    }, {
+      "id" : "n425",
+      "type" : "log",
+      "label" : "n425"
+    }, {
+      "id" : "n426",
+      "type" : "log",
+      "label" : "n426"
+    }, {
+      "id" : "n427",
+      "type" : "log",
+      "label" : "n427"
+    }, {
+      "id" : "n428",
+      "type" : "log",
+      "label" : "n428"
+    }, {
+      "id" : "n429",
+      "type" : "log",
+      "label" : "n429"
+    }, {
+      "id" : "n430",
+      "type" : "log",
+      "label" : "n430"
+    }, {
+      "id" : "n431",
+      "type" : "log",
+      "label" : "n431"
+    }, {
+      "id" : "n432",
+      "type" : "log",
+      "label" : "n432"
+    }, {
+      "id" : "n433",
+      "type" : "log",
+      "label" : "n433"
+    }, {
+      "id" : "n434",
+      "type" : "log",
+      "label" : "n434"
+    }, {
+      "id" : "n435",
+      "type" : "log",
+      "label" : "n435"
+    }, {
+      "id" : "n436",
+      "type" : "log",
+      "label" : "n436"
+    }, {
+      "id" : "n437",
+      "type" : "log",
+      "label" : "n437"
+    }, {
+      "id" : "n438",
+      "type" : "log",
+      "label" : "n438"
+    }, {
+      "id" : "n439",
+      "type" : "log",
+      "label" : "n439"
+    }, {
+      "id" : "n440",
+      "type" : "log",
+      "label" : "n440"
+    }, {
+      "id" : "n441",
+      "type" : "log",
+      "label" : "n441"
+    }, {
+      "id" : "n442",
+      "type" : "log",
+      "label" : "n442"
+    }, {
+      "id" : "n443",
+      "type" : "log",
+      "label" : "n443"
+    }, {
+      "id" : "n444",
+      "type" : "log",
+      "label" : "n444"
+    }, {
+      "id" : "n445",
+      "type" : "log",
+      "label" : "n445"
+    }, {
+      "id" : "n446",
+      "type" : "log",
+      "label" : "n446"
+    }, {
+      "id" : "n447",
+      "type" : "log",
+      "label" : "n447"
+    }, {
+      "id" : "n448",
+      "type" : "log",
+      "label" : "n448"
+    }, {
+      "id" : "n449",
+      "type" : "log",
+      "label" : "n449"
+    }, {
+      "id" : "n450",
+      "type" : "log",
+      "label" : "n450"
+    }, {
+      "id" : "n451",
+      "type" : "log",
+      "label" : "n451"
+    }, {
+      "id" : "n452",
+      "type" : "log",
+      "label" : "n452"
+    }, {
+      "id" : "n453",
+      "type" : "log",
+      "label" : "n453"
+    }, {
+      "id" : "n454",
+      "type" : "log",
+      "label" : "n454"
+    }, {
+      "id" : "n455",
+      "type" : "log",
+      "label" : "n455"
+    }, {
+      "id" : "n456",
+      "type" : "log",
+      "label" : "n456"
+    }, {
+      "id" : "n457",
+      "type" : "log",
+      "label" : "n457"
+    }, {
+      "id" : "n458",
+      "type" : "log",
+      "label" : "n458"
+    }, {
+      "id" : "n459",
+      "type" : "log",
+      "label" : "n459"
+    }, {
+      "id" : "n460",
+      "type" : "log",
+      "label" : "n460"
+    }, {
+      "id" : "n461",
+      "type" : "log",
+      "label" : "n461"
+    }, {
+      "id" : "n462",
+      "type" : "log",
+      "label" : "n462"
+    }, {
+      "id" : "n463",
+      "type" : "log",
+      "label" : "n463"
+    }, {
+      "id" : "n464",
+      "type" : "log",
+      "label" : "n464"
+    }, {
+      "id" : "n465",
+      "type" : "log",
+      "label" : "n465"
+    }, {
+      "id" : "n466",
+      "type" : "log",
+      "label" : "n466"
+    }, {
+      "id" : "n467",
+      "type" : "log",
+      "label" : "n467"
+    }, {
+      "id" : "n468",
+      "type" : "log",
+      "label" : "n468"
+    }, {
+      "id" : "n469",
+      "type" : "log",
+      "label" : "n469"
+    }, {
+      "id" : "n470",
+      "type" : "log",
+      "label" : "n470"
+    }, {
+      "id" : "n471",
+      "type" : "log",
+      "label" : "n471"
+    }, {
+      "id" : "n472",
+      "type" : "log",
+      "label" : "n472"
+    }, {
+      "id" : "n473",
+      "type" : "log",
+      "label" : "n473"
+    }, {
+      "id" : "n474",
+      "type" : "log",
+      "label" : "n474"
+    }, {
+      "id" : "n475",
+      "type" : "log",
+      "label" : "n475"
+    }, {
+      "id" : "n476",
+      "type" : "log",
+      "label" : "n476"
+    }, {
+      "id" : "n477",
+      "type" : "log",
+      "label" : "n477"
+    }, {
+      "id" : "n478",
+      "type" : "log",
+      "label" : "n478"
+    }, {
+      "id" : "n479",
+      "type" : "log",
+      "label" : "n479"
+    }, {
+      "id" : "n480",
+      "type" : "log",
+      "label" : "n480"
+    }, {
+      "id" : "n481",
+      "type" : "log",
+      "label" : "n481"
+    }, {
+      "id" : "n482",
+      "type" : "log",
+      "label" : "n482"
+    }, {
+      "id" : "n483",
+      "type" : "log",
+      "label" : "n483"
+    }, {
+      "id" : "n484",
+      "type" : "log",
+      "label" : "n484"
+    }, {
+      "id" : "n485",
+      "type" : "log",
+      "label" : "n485"
+    }, {
+      "id" : "n486",
+      "type" : "log",
+      "label" : "n486"
+    }, {
+      "id" : "n487",
+      "type" : "log",
+      "label" : "n487"
+    }, {
+      "id" : "n488",
+      "type" : "log",
+      "label" : "n488"
+    }, {
+      "id" : "n489",
+      "type" : "log",
+      "label" : "n489"
+    }, {
+      "id" : "n490",
+      "type" : "log",
+      "label" : "n490"
+    }, {
+      "id" : "n491",
+      "type" : "log",
+      "label" : "n491"
+    }, {
+      "id" : "n492",
+      "type" : "log",
+      "label" : "n492"
+    }, {
+      "id" : "n493",
+      "type" : "log",
+      "label" : "n493"
+    }, {
+      "id" : "n494",
+      "type" : "log",
+      "label" : "n494"
+    }, {
+      "id" : "n495",
+      "type" : "log",
+      "label" : "n495"
+    }, {
+      "id" : "n496",
+      "type" : "log",
+      "label" : "n496"
+    }, {
+      "id" : "n497",
+      "type" : "log",
+      "label" : "n497"
+    }, {
+      "id" : "n498",
+      "type" : "log",
+      "label" : "n498"
+    }, {
+      "id" : "n499",
+      "type" : "log",
+      "label" : "n499"
+    }, {
+      "id" : "n500",
+      "type" : "log",
+      "label" : "n500"
+    } ]
+  },
+  "error" : "A workflow may have at most 500 activities."
+}, {
+  "input" : {
+    "schemaVersion" : "1.0",
+    "nodes" : [ {
+      "id" : "b",
+      "type" : "log",
+      "label" : null,
+      "config" : {
+        "z" : null,
+        "a" : {
+          "y" : [ {
+            "q" : null,
+            "b" : [ 1, [ 2.0, "x" ], { } ]
+          } ],
+          "c" : { }
+        },
+        "m" : 1.23456785E7,
+        "n" : 0.001,
+        "big" : 123456789012
+      }
+    }, {
+      "id" : "a",
+      "type" : "log",
+      "errorPolicy" : {
+        "timeoutSeconds" : 5
+      }
+    } ],
+    "connections" : [ ],
+    "credentials" : [ {
+      "name" : "k",
+      "description" : "d"
+    } ]
+  },
+  "canonical" : "{\"schemaVersion\":\"1.0\",\"description\":\"\",\"arguments\":[],\"variables\":[],\"parameters\":[],\"credentials\":[{\"name\":\"k\",\"description\":\"d\"}],\"settings\":{},\"permissions\":{\"runnerRoleIds\":[]},\"nodes\":[{\"id\":\"a\",\"type\":\"log\",\"label\":\"\",\"config\":{},\"errorPolicy\":{\"timeoutSeconds\":5}},{\"id\":\"b\",\"type\":\"log\",\"label\":\"\",\"config\":{\"a\":{\"c\":{},\"y\":[{\"b\":[1,[2.0,\"x\"],{}],\"q\":null}]},\"big\":123456789012,\"m\":1.23456785E7,\"n\":0.001,\"z\":null}}],\"connections\":[],\"layout\":{}}",
+  "pretty" : "{\n  \"schemaVersion\" : \"1.0\",\n  \"description\" : \"\",\n  \"arguments\" : [ ],\n  \"variables\" : [ ],\n  \"parameters\" : [ ],\n  \"credentials\" : [ {\n    \"name\" : \"k\",\n    \"description\" : \"d\"\n  } ],\n  \"settings\" : { },\n  \"permissions\" : {\n    \"runnerRoleIds\" : [ ]\n  },\n  \"nodes\" : [ {\n    \"id\" : \"a\",\n    \"type\" : \"log\",\n    \"label\" : \"\",\n    \"config\" : { },\n    \"errorPolicy\" : {\n      \"timeoutSeconds\" : 5\n    }\n  }, {\n    \"id\" : \"b\",\n    \"type\" : \"log\",\n    \"label\" : \"\",\n    \"config\" : {\n      \"a\" : {\n        \"c\" : { },\n        \"y\" : [ {\n          \"b\" : [ 1, [ 2.0, \"x\" ], { } ],\n          \"q\" : null\n        } ]\n      },\n      \"big\" : 123456789012,\n      \"m\" : 1.23456785E7,\n      \"n\" : 0.001,\n      \"z\" : null\n    }\n  } ],\n  \"connections\" : [ ],\n  \"layout\" : { }\n}\n",
+  "hash" : "55a61719bdd49c24b445b53c88825f061d42082e4de247c7bc73bef32e5b76da",
+  "issues" : [ {
+    "severity" : "ERROR",
+    "code" : "missing-start",
+    "message" : "The workflow has no Start activity.",
+    "nodeId" : null,
+    "field" : null,
+    "error" : true
+  } ]
+} ]

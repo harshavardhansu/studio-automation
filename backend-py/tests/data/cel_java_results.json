@@ -1,0 +1,2824 @@
+[ {
+  "expr" : "1+2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "1.5+2.5",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 4.0
+}, {
+  "expr" : "'a'+'b'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "ab"
+}, {
+  "expr" : "[1]+[2]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2 ]
+}, {
+  "expr" : "b'a'+b'b'",
+  "type" : "bytes",
+  "kind" : "BYTES",
+  "valueType" : "a string",
+  "value" : "ab"
+}, {
+  "expr" : "1-2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -1
+}, {
+  "expr" : "2*3",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 6
+}, {
+  "expr" : "7/2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "7%3",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "-7/2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -3
+}, {
+  "expr" : "-7%3",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -1
+}, {
+  "expr" : "1.0/0.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : "Infinity"
+}, {
+  "expr" : "-i",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -7
+}, {
+  "expr" : "-d",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : -2.5
+}, {
+  "expr" : "!b",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "i+d",
+  "compileError" : "found no matching overload for '_+_' applied to '(int, double)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 2)"
+}, {
+  "expr" : "i==7.0",
+  "compileError" : "found no matching overload for '_==_' applied to '(int, double)' (candidates: (%A0, %A0)) (at character 2)"
+}, {
+  "expr" : "d<3",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "i<7.5",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1u+2u",
+  "type" : "uint",
+  "kind" : "UINT",
+  "valueType" : "a number",
+  "value" : 3.0
+}, {
+  "expr" : "3u-1u",
+  "type" : "uint",
+  "kind" : "UINT",
+  "valueType" : "a number",
+  "value" : 2.0
+}, {
+  "expr" : "7u/2u",
+  "type" : "uint",
+  "kind" : "UINT",
+  "valueType" : "a number",
+  "value" : 3.0
+}, {
+  "expr" : "1u==1",
+  "compileError" : "found no matching overload for '_==_' applied to '(uint, int)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "1==1u",
+  "compileError" : "found no matching overload for '_==_' applied to '(int, uint)' (candidates: (%A0, %A0)) (at character 2)"
+}, {
+  "expr" : "1u<2",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "9223372036854775807+1",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '9223372036854775807+1' failed: long overflow"
+}, {
+  "expr" : "-9223372036854775808",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -9223372036854775808
+}, {
+  "expr" : "-(-9223372036854775807-1)",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '-(-9223372036854775807-1)' failed: long overflow"
+}, {
+  "expr" : "1/0",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '1/0' failed: / by zero"
+}, {
+  "expr" : "1%0",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '1%0' failed: / by zero"
+}, {
+  "expr" : "'a'<'b'",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "b'a'<b'b'",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "false<true",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[1,2]==[1,2]",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[1]==[1.0]",
+  "compileError" : "found no matching overload for '_==_' applied to '(list(int), list(double))' (candidates: (%A0, %A0)) (at character 4)"
+}, {
+  "expr" : "{'a':1}=={'a':1.0}",
+  "compileError" : "found no matching overload for '_==_' applied to '(map(string, int), map(string, double))' (candidates: (%A0, %A0)) (at character 8)"
+}, {
+  "expr" : "1=='a'",
+  "compileError" : "found no matching overload for '_==_' applied to '(int, string)' (candidates: (%A0, %A0)) (at character 2)"
+}, {
+  "expr" : "n==null",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1 in l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1.0 in l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "'a' in m",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "4 in l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "m.a",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "m['a']",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "m.zz",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'm.zz' failed: key 'zz' is not present in map."
+}, {
+  "expr" : "m['zz']",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'm['zz']' failed: zz"
+}, {
+  "expr" : "l[0]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "l[5]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'l[5]' failed: Index out of bounds: 5"
+}, {
+  "expr" : "l[-1]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'l[-1]' failed: Index out of bounds: -1"
+}, {
+  "expr" : "has(m.a)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "has(m.zz)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "size('héé')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "size(l)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "size(m)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "size(b'abc')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "s.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "l.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "m.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "s.contains('b')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.startsWith('a')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.endsWith('c')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.matches('^a.c$')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "matches(s,'b')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "int('5')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "int(' 5')",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'int(' 5')' failed: For input string: \" 5\""
+}, {
+  "expr" : "int('x')",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'int('x')' failed: For input string: \"x\""
+}, {
+  "expr" : "int(2.9)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "int(-2.9)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -2
+}, {
+  "expr" : "int(5u)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "int(1e30)",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'int(1e30)' failed: double is out of range for int"
+}, {
+  "expr" : "int(timestamp('2024-01-01T00:00:00Z'))",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1704067200
+}, {
+  "expr" : "uint(5)",
+  "type" : "uint",
+  "kind" : "UINT",
+  "valueType" : "a number",
+  "value" : 5.0
+}, {
+  "expr" : "uint(-1)",
+  "type" : "uint",
+  "kind" : "UINT",
+  "evalError" : "Expression 'uint(-1)' failed: int out of uint range"
+}, {
+  "expr" : "uint('5')",
+  "type" : "uint",
+  "kind" : "UINT",
+  "valueType" : "a number",
+  "value" : 5.0
+}, {
+  "expr" : "double('2.5')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 2.5
+}, {
+  "expr" : "double(5)",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 5.0
+}, {
+  "expr" : "double(5u)",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 5.0
+}, {
+  "expr" : "string(5)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "5"
+}, {
+  "expr" : "string(5u)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "5"
+}, {
+  "expr" : "string(2.5)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2.5"
+}, {
+  "expr" : "string(2.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2.0"
+}, {
+  "expr" : "string(1e30)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.0E30"
+}, {
+  "expr" : "string(true)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "true"
+}, {
+  "expr" : "string(b'abc')",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "abc"
+}, {
+  "expr" : "string(timestamp('2024-01-01T00:00:00Z'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2024-01-01T00:00:00Z"
+}, {
+  "expr" : "string(duration('90s'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "90s"
+}, {
+  "expr" : "bytes('abc')",
+  "type" : "bytes",
+  "kind" : "BYTES",
+  "valueType" : "a string",
+  "value" : "abc"
+}, {
+  "expr" : "bool('true')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "bool('x')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'bool('x')' failed: Type conversion error from 'string' to 'bool': [x]"
+}, {
+  "expr" : "dyn(5)",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "type(5)",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[SimpleType{kind=INT, name=int}]}"
+}, {
+  "expr" : "type(5)==int",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type('a')==string",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type(n)",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[SimpleType{kind=NULL_TYPE, name=null_type}]}"
+}, {
+  "expr" : "timestamp('2024-01-01T10:20:30.5Z')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-01T10:20:30.500Z"
+}, {
+  "expr" : "timestamp(0)",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "1970-01-01T00:00:00Z"
+}, {
+  "expr" : "duration('1h30m')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1H30M"
+}, {
+  "expr" : "duration('1.5s')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1.5S"
+}, {
+  "expr" : "timestamp('2024-01-02T00:00:00Z')-timestamp('2024-01-01T00:00:00Z')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT24H"
+}, {
+  "expr" : "timestamp('2024-01-01T00:00:00Z')+duration('1h')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-01T01:00:00Z"
+}, {
+  "expr" : "duration('1h')+timestamp('2024-01-01T00:00:00Z')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-01T01:00:00Z"
+}, {
+  "expr" : "timestamp('2024-01-01T00:00:00Z')-duration('1h')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2023-12-31T23:00:00Z"
+}, {
+  "expr" : "duration('1h')+duration('1m')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1H1M"
+}, {
+  "expr" : "duration('1h')-duration('1m')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT59M"
+}, {
+  "expr" : "duration('1h')>duration('1m')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "timestamp('2024-01-02T00:00:00Z')>timestamp('2024-01-01T00:00:00Z')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getFullYear()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2024
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getMonth()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getDate()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getDayOfMonth()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getDayOfWeek()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getDayOfYear()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 64
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getHours()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 10
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getMinutes()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 20
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getSeconds()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 30
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30.123Z').getMilliseconds()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 123
+}, {
+  "expr" : "timestamp('2024-03-05T10:20:30Z').getHours('Asia/Kolkata')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 15
+}, {
+  "expr" : "duration('90m').getHours()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "duration('90m').getMinutes()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 90
+}, {
+  "expr" : "duration('90s').getSeconds()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 90
+}, {
+  "expr" : "duration('1.5s').getMilliseconds()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 500
+}, {
+  "expr" : "l.all(x,x>0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.exists(x,x>2)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.exists_one(x,x>2)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.map(x,x*2)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 4, 6 ]
+}, {
+  "expr" : "l.map(x,x>1,x*2)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 4, 6 ]
+}, {
+  "expr" : "l.filter(x,x>1)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 3 ]
+}, {
+  "expr" : "m.map(k,k)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ "a", "n", "s", "nested" ]
+}, {
+  "expr" : "m.exists(k,k=='a')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "m.filter(k,k=='a')",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ "a" ]
+}, {
+  "expr" : "b?1:2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "b||1/0==1",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1/0==1||b",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "false&&1/0==1",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "1/0==1&&false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "params.limit",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 100.0
+}, {
+  "expr" : "params.limit+1",
+  "compileError" : "found no matching overload for '_+_' applied to '(double, int)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 13)"
+}, {
+  "expr" : "\"a\\n\\u00e9\"",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "a\né"
+}, {
+  "expr" : "r\"a\\n\"",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "a\\n"
+}, {
+  "expr" : "\"\"\"a\"b\"\"\"",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "a\"b"
+}, {
+  "expr" : "0x1F",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 31
+}, {
+  "expr" : "1e3",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1000.0
+}, {
+  "expr" : ".5",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 0.5
+}, {
+  "expr" : "5.",
+  "compileError" : "no viable alternative at input '.' (at character 3)"
+}, {
+  "expr" : "{'a':1,'b':[1]}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "a" : 1,
+    "b" : [ 1 ]
+  }
+}, {
+  "expr" : "{1:2}[1]",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "{true:1}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "true" : 1
+  }
+}, {
+  "expr" : "{1.5:1}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "1.5" : 1
+  }
+}, {
+  "expr" : "{'a':1,'a':2}",
+  "type" : "map",
+  "kind" : "MAP",
+  "evalError" : "Expression '{'a':1,'a':2}' failed: duplicate map key [a]"
+}, {
+  "expr" : "s[0]",
+  "compileError" : "found no matching overload for '_[_]' applied to '(string, int)' (candidates: (list(%A0), int),(map(%A1, %B2), %A1)) (at character 2)"
+}, {
+  "expr" : "b'abc'[0]",
+  "compileError" : "found no matching overload for '_[_]' applied to '(bytes, int)' (candidates: (list(%A0), int),(map(%A1, %B2), %A1)) (at character 7)"
+}, {
+  "expr" : "optional.of(1)",
+  "compileError" : "undeclared reference to 'optional' (at character 1); undeclared reference to 'of' (at character 12)"
+}, {
+  "expr" : "s.lowerAscii()",
+  "compileError" : "undeclared reference to 'lowerAscii' (at character 13)"
+}, {
+  "expr" : "'%s'.format([1])",
+  "compileError" : "undeclared reference to 'format' (at character 12)"
+}, {
+  "expr" : "[1,2].max()",
+  "compileError" : "undeclared reference to 'max' (at character 10)"
+}, {
+  "expr" : "max(1,2)",
+  "compileError" : "undeclared reference to 'max' (at character 4)"
+}, {
+  "expr" : "min(1,2)",
+  "compileError" : "undeclared reference to 'min' (at character 4)"
+}, {
+  "expr" : "s.reverse()",
+  "compileError" : "undeclared reference to 'reverse' (at character 10)"
+}, {
+  "expr" : "s.foo()",
+  "compileError" : "undeclared reference to 'foo' (at character 6)"
+}, {
+  "expr" : "foo(1)",
+  "compileError" : "undeclared reference to 'foo' (at character 4)"
+}, {
+  "expr" : "null",
+  "type" : "null_type",
+  "kind" : "NULL_TYPE",
+  "valueType" : "null",
+  "value" : null
+}, {
+  "expr" : "l.map(x,l.map(y,x*y))",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ [ 1, 2, 3 ], [ 2, 4, 6 ], [ 3, 6, 9 ] ]
+}, {
+  "expr" : "\"\\x41\"",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "A"
+}, {
+  "expr" : "'a' // c",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "a"
+}, {
+  "expr" : "[1,2,]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2 ]
+}, {
+  "expr" : "{'a':1,}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "a" : 1
+  }
+}, {
+  "expr" : "m.a.b",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'm.a.b' failed: Error resolving field 'b'. Field selections must be performed on messages or maps."
+}, {
+  "expr" : "l == 1",
+  "compileError" : "found no matching overload for '_==_' applied to '(list(dyn), int)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "n + 1",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'n + 1' failed: No matching overload for function '_+_'. Overload candidates: add_int64"
+}, {
+  "expr" : "'a'+1",
+  "compileError" : "found no matching overload for '_+_' applied to '(string, int)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 4)"
+}, {
+  "expr" : "true && 'a'",
+  "compileError" : "expected type 'bool' but found 'string' (at character 9)"
+}, {
+  "expr" : "1 ? 2 : 3",
+  "compileError" : "expected type 'bool' but found 'int' (at character 1)"
+}, {
+  "expr" : "!1",
+  "compileError" : "found no matching overload for '!_' applied to '(int)' (candidates: (bool)) (at character 1)"
+}, {
+  "expr" : "'a' || true",
+  "compileError" : "expected type 'bool' but found 'string' (at character 1)"
+}, {
+  "expr" : "size(5)",
+  "compileError" : "found no matching overload for 'size' applied to '(int)' (candidates: (string),(bytes),(list(%A0)),(map(%A1, %B2))) (at character 5)"
+}, {
+  "expr" : "-'a'",
+  "compileError" : "found no matching overload for '-_' applied to '(string)' (candidates: (int),(double)) (at character 1)"
+}, {
+  "expr" : "true+true",
+  "compileError" : "found no matching overload for '_+_' applied to '(bool, bool)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 5)"
+}, {
+  "expr" : "m.n",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "null",
+  "value" : null
+}, {
+  "expr" : "[1,'a']",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, "a" ]
+}, {
+  "expr" : "l.all(x, x)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'l.all(x, x)' failed: expected boolean value, found: 3"
+}, {
+  "expr" : "duration('-1.5h')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT-1H-30M"
+}, {
+  "expr" : "int('9223372036854775808')",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'int('9223372036854775808')' failed: For input string: \"9223372036854775808\""
+}, {
+  "expr" : "string(0.1)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "0.1"
+}, {
+  "expr" : "string(100000000.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.0E8"
+}, {
+  "expr" : "string(1.0e21)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.0E21"
+}, {
+  "expr" : "double('x')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "evalError" : "Expression 'double('x')' failed: For input string: \"x\""
+}, {
+  "expr" : "double('1e400')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : "Infinity"
+}, {
+  "expr" : "size(u)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "u.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "u.matches('^h.*')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "u + '!'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "héé😀!"
+}, {
+  "expr" : "string(2.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2.0"
+}, {
+  "expr" : "string(123456789.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.23456789E8"
+}, {
+  "expr" : "string(1234567.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1234567.0"
+}, {
+  "expr" : "string(12345678.5)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.23456785E7"
+}, {
+  "expr" : "string(0.001)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "0.001"
+}, {
+  "expr" : "string(0.0001)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.0E-4"
+}, {
+  "expr" : "string(1.0e-7)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.0E-7"
+}, {
+  "expr" : "string(-0.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "-0.0"
+}, {
+  "expr" : "string(1.0/0.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "Infinity"
+}, {
+  "expr" : "string(0.0/0.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "NaN"
+}, {
+  "expr" : "string(params.limit)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "100.0"
+}, {
+  "expr" : "string(d * 2.0)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "5.0"
+}, {
+  "expr" : "'Total: ' + string(params.limit)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "Total: 100.0"
+}, {
+  "expr" : "params",
+  "compileError" : "undeclared reference to 'params' (at character 1)"
+}, {
+  "expr" : "params.other",
+  "compileError" : "undeclared reference to 'params' (at character 1)"
+}, {
+  "expr" : "params.name + s",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "Acmeabc"
+}, {
+  "expr" : "string(a)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "5"
+}, {
+  "expr" : "string(m.a)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1"
+}, {
+  "expr" : "string(m.s)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "x"
+}, {
+  "expr" : "string(n)",
+  "type" : "string",
+  "kind" : "STRING",
+  "evalError" : "Expression 'string(n)' failed: No matching overload for function 'string'. Overload candidates: string_to_string,int64_to_string,uint64_to_string,double_to_string,bool_to_string,bytes_to_string,timestamp_to_string,duration_to_string"
+}, {
+  "expr" : "string(l)",
+  "compileError" : "found no matching overload for 'string' applied to '(list(dyn))' (candidates: (string),(int),(uint),(double),(bool),(bytes),(google.protobuf.Timestamp),(google.protobuf.Duration)) (at character 7)"
+}, {
+  "expr" : "string(m)",
+  "compileError" : "found no matching overload for 'string' applied to '(map(string, dyn))' (candidates: (string),(int),(uint),(double),(bool),(bytes),(google.protobuf.Timestamp),(google.protobuf.Duration)) (at character 7)"
+}, {
+  "expr" : "double(a) + 1.5",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 6.5
+}, {
+  "expr" : "double(m.a)",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1.0
+}, {
+  "expr" : "double(s)",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "evalError" : "Expression 'double(s)' failed: For input string: \"abc\""
+}, {
+  "expr" : "int(a)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "int(d)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "int('0x1F')",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'int('0x1F')' failed: For input string: \"0x1F\""
+}, {
+  "expr" : "int('-5')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -5
+}, {
+  "expr" : "int('+5')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "double('1.50')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1.5
+}, {
+  "expr" : "double(' 1.5')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1.5
+}, {
+  "expr" : "double('NaN')",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : "NaN"
+}, {
+  "expr" : "a + 1",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 6
+}, {
+  "expr" : "a + 1.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "evalError" : "Expression 'a + 1.0' failed: No matching overload for function '_+_'. Overload candidates: add_double"
+}, {
+  "expr" : "a + 'x'",
+  "type" : "string",
+  "kind" : "STRING",
+  "evalError" : "Expression 'a + 'x'' failed: No matching overload for function '_+_'. Overload candidates: add_string"
+}, {
+  "expr" : "a > 3",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "a > 3.5",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "a == 5.0",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "a == 5",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "a == '5'",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "i == d",
+  "compileError" : "found no matching overload for '_==_' applied to '(int, double)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "i < d",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "i >= d",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "i + 1.0",
+  "compileError" : "found no matching overload for '_+_' applied to '(int, double)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "s == null",
+  "compileError" : "found no matching overload for '_==_' applied to '(string, null)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "i == null",
+  "compileError" : "found no matching overload for '_==_' applied to '(int, null)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "n == null",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "m.n == null",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "m == null",
+  "compileError" : "found no matching overload for '_==_' applied to '(map(string, dyn), null)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "l == null",
+  "compileError" : "found no matching overload for '_==_' applied to '(list(dyn), null)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "s == 5",
+  "compileError" : "found no matching overload for '_==_' applied to '(string, int)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "s < 5",
+  "compileError" : "found no matching overload for '_<_' applied to '(string, int)' (candidates: (bool, bool),(int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(google.protobuf.Timestamp, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration),(int, uint),(uint, int),(int, double),(double, int),(uint, double),(double, uint)) (at character 3)"
+}, {
+  "expr" : "b == 1",
+  "compileError" : "found no matching overload for '_==_' applied to '(bool, int)' (candidates: (%A0, %A0)) (at character 3)"
+}, {
+  "expr" : "b > false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "totl > 10",
+  "compileError" : "undeclared reference to 'totl' (at character 1)"
+}, {
+  "expr" : "foo(1)",
+  "compileError" : "undeclared reference to 'foo' (at character 4)"
+}, {
+  "expr" : "s.foo()",
+  "compileError" : "undeclared reference to 'foo' (at character 6)"
+}, {
+  "expr" : "s.size",
+  "compileError" : "type 'string' does not support field selection (at character 2)"
+}, {
+  "expr" : "i.x",
+  "compileError" : "type 'int' does not support field selection (at character 2)"
+}, {
+  "expr" : "l.x",
+  "compileError" : "type 'list(dyn)' does not support field selection (at character 2)"
+}, {
+  "expr" : "m.nested.k[1]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "m.nested.k[9]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'm.nested.k[9]' failed: Index out of bounds: 9"
+}, {
+  "expr" : "m.nested.zz",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'm.nested.zz' failed: key 'zz' is not present in map."
+}, {
+  "expr" : "m['nested']['k']",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "a list",
+  "value" : [ 1, 2 ]
+}, {
+  "expr" : "m[1]",
+  "compileError" : "found no matching overload for '_[_]' applied to '(map(string, dyn), int)' (candidates: (list(%A0), int),(map(%A1, %B2), %A1)) (at character 2)"
+}, {
+  "expr" : "l['a']",
+  "compileError" : "found no matching overload for '_[_]' applied to '(list(dyn), string)' (candidates: (list(%A0), int),(map(%A1, %B2), %A1)) (at character 2)"
+}, {
+  "expr" : "l[1.0]",
+  "compileError" : "found no matching overload for '_[_]' applied to '(list(dyn), double)' (candidates: (list(%A0), int),(map(%A1, %B2), %A1)) (at character 2)"
+}, {
+  "expr" : "l[a]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "evalError" : "Expression 'l[a]' failed: Index out of bounds: 5"
+}, {
+  "expr" : "m.nested.k.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "size(m.nested)",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "size(i)",
+  "compileError" : "found no matching overload for 'size' applied to '(int)' (candidates: (string),(bytes),(list(%A0)),(map(%A1, %B2))) (at character 5)"
+}, {
+  "expr" : "size(a)",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'size(a)' failed: No matching overload for function 'size'. Overload candidates: size_string,size_bytes,size_list,size_map"
+}, {
+  "expr" : "1 +",
+  "compileError" : "mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 4)"
+}, {
+  "expr" : "(1",
+  "compileError" : "missing ')' at '<EOF>' (at character 3)"
+}, {
+  "expr" : ")",
+  "compileError" : "mismatched input ')' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 1)"
+}, {
+  "expr" : "1 2",
+  "compileError" : "extraneous input '2' expecting <EOF> (at character 3)"
+}, {
+  "expr" : "'abc",
+  "compileError" : "token recognition error at: ''abc' (at character 1); mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 5)"
+}, {
+  "expr" : "a..b",
+  "compileError" : "no viable alternative at input '..' (at character 3)"
+}, {
+  "expr" : "a.",
+  "compileError" : "no viable alternative at input '.' (at character 3)"
+}, {
+  "expr" : "$x",
+  "compileError" : "token recognition error at: '$' (at character 1)"
+}, {
+  "expr" : "#",
+  "compileError" : "token recognition error at: '#' (at character 1); mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 2)"
+}, {
+  "expr" : "'it''s'",
+  "compileError" : "extraneous input ''s'' expecting <EOF> (at character 5)"
+}, {
+  "expr" : "\"it's\"",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "it's"
+}, {
+  "expr" : "'\\q'",
+  "compileError" : "token recognition error at: ''\\q' (at character 1); token recognition error at: ''' (at character 4); mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 5)"
+}, {
+  "expr" : "'\\n'.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "'\\u00e9'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "é"
+}, {
+  "expr" : "'\\U0001F600'.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "'\\101'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "A"
+}, {
+  "expr" : "b'\\xff'",
+  "type" : "bytes",
+  "kind" : "BYTES",
+  "valueType" : "a string",
+  "value" : "�"
+}, {
+  "expr" : "r'\\d+'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "\\d+"
+}, {
+  "expr" : "'''multi'''",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "multi"
+}, {
+  "expr" : "'5'.matches('\\\\d')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.matches('[')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 's.matches('[')' failed: error parsing regexp: missing closing ]: `[`"
+}, {
+  "expr" : "s.matches(5)",
+  "compileError" : "found no matching overload for 'matches' applied to 'string.(int)' (candidates: string.(string)) (at character 10)"
+}, {
+  "expr" : "s.matches('b')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.contains('')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "''.size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 0
+}, {
+  "expr" : "[]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ ]
+}, {
+  "expr" : "{}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : { }
+}, {
+  "expr" : "[] == []",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[] + [1]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1 ]
+}, {
+  "expr" : "[1] + ['a']",
+  "compileError" : "found no matching overload for '_+_' applied to '(list(int), list(string))' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 5)"
+}, {
+  "expr" : "[1, 2.0]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2.0 ]
+}, {
+  "expr" : "[1, 'a'][1]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "a string",
+  "value" : "a"
+}, {
+  "expr" : "l + [4]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2, 3, 4 ]
+}, {
+  "expr" : "l + ['x']",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2, 3, "x" ]
+}, {
+  "expr" : "l == [1, 2, 3]",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l == [1.0, 2.0, 3.0]",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[1, 2] == [2, 1]",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "[1, 2] == ['a']",
+  "compileError" : "found no matching overload for '_==_' applied to '(list(int), list(string))' (candidates: (%A0, %A0)) (at character 8)"
+}, {
+  "expr" : "{'a': 1} == {'b': 1}",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "{'a': 1}['a']",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "{'a': 1, 2: 'b'}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "a" : 1,
+    "2" : "b"
+  }
+}, {
+  "expr" : "{'a': 1}.b",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '{'a': 1}.b' failed: key 'b' is not present in map."
+}, {
+  "expr" : "{'a': [1, 2]}.a[0]",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "{l: 1}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "[1, 2, 3]" : 1
+  }
+}, {
+  "expr" : "{'a': 1, 'a': 2}",
+  "type" : "map",
+  "kind" : "MAP",
+  "evalError" : "Expression '{'a': 1, 'a': 2}' failed: duplicate map key [a]"
+}, {
+  "expr" : "1 in [1, 2]",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "'x' in [1, 2]",
+  "compileError" : "found no matching overload for '@in' applied to '(string, list(int))' (candidates: (%A0, list(%A0)),(%A1, map(%A1, %B2))) (at character 5)"
+}, {
+  "expr" : "'x' in m",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "'a' in l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "1 in m",
+  "compileError" : "found no matching overload for '@in' applied to '(int, map(string, dyn))' (candidates: (%A0, list(%A0)),(%A1, map(%A1, %B2))) (at character 3)"
+}, {
+  "expr" : "1 in 5",
+  "compileError" : "found no matching overload for '@in' applied to '(int, int)' (candidates: (%A0, list(%A0)),(%A1, map(%A1, %B2))) (at character 3)"
+}, {
+  "expr" : "i in l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "s in ['abc']",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "b ? 1 : 'a'",
+  "compileError" : "found no matching overload for '_?_:_' applied to '(bool, int, string)' (candidates: (bool, %A0, %A0)) (at character 3)"
+}, {
+  "expr" : "b ? a : 'a'",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "b ? 1 : 2.0",
+  "compileError" : "found no matching overload for '_?_:_' applied to '(bool, int, double)' (candidates: (bool, %A0, %A0)) (at character 3)"
+}, {
+  "expr" : "b ? [] : [1]",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ ]
+}, {
+  "expr" : "b ? null : 1",
+  "compileError" : "found no matching overload for '_?_:_' applied to '(bool, null, int)' (candidates: (bool, %A0, %A0)) (at character 3)"
+}, {
+  "expr" : "a ? 1 : 2",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'a ? 1 : 2' failed: expected boolean value, found: 5"
+}, {
+  "expr" : "i ? 1 : 2",
+  "compileError" : "expected type 'bool' but found 'int' (at character 1)"
+}, {
+  "expr" : "b && i",
+  "compileError" : "expected type 'bool' but found 'int' (at character 6)"
+}, {
+  "expr" : "b || i",
+  "compileError" : "expected type 'bool' but found 'int' (at character 6)"
+}, {
+  "expr" : "a || b",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'a || b' failed: expected boolean value, found: 5"
+}, {
+  "expr" : "b || a",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "!a",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression '!a' failed: No matching overload for function '!_'. Overload candidates: logical_not"
+}, {
+  "expr" : "!i",
+  "compileError" : "found no matching overload for '!_' applied to '(int)' (candidates: (bool)) (at character 1)"
+}, {
+  "expr" : "-s",
+  "compileError" : "found no matching overload for '-_' applied to '(string)' (candidates: (int),(double)) (at character 1)"
+}, {
+  "expr" : "-a",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : -5
+}, {
+  "expr" : "-b",
+  "compileError" : "found no matching overload for '-_' applied to '(bool)' (candidates: (int),(double)) (at character 1)"
+}, {
+  "expr" : "--i",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 7
+}, {
+  "expr" : "!!b",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "- 5",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -5
+}, {
+  "expr" : "-5.5",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : -5.5
+}, {
+  "expr" : "i - -1",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 8
+}, {
+  "expr" : "2 + 3 * 4",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 14
+}, {
+  "expr" : "(2 + 3) * 4",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 20
+}, {
+  "expr" : "10 - 3 - 2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 5
+}, {
+  "expr" : "100 / 10 / 5",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "7 % 4 * 2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 6
+}, {
+  "expr" : "1 < 2 == true",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1 < 2 && 2 < 3 || false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "1 < 2 < 3",
+  "compileError" : "found no matching overload for '_<_' applied to '(bool, int)' (candidates: (bool, bool),(int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(google.protobuf.Timestamp, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration),(int, uint),(uint, int),(int, double),(double, int),(uint, double),(double, uint)) (at character 7)"
+}, {
+  "expr" : "true ? false ? 1 : 2 : 3",
+  "compileError" : "mismatched input '?' expecting {'==', '!=', 'in', '<', '<=', '>=', '>', '&&', '||', '[', '.', '-', ':', '+', '*', '/', '%%'} (at character 14)"
+}, {
+  "expr" : "5 % 2.0",
+  "compileError" : "found no matching overload for '_%_' applied to '(int, double)' (candidates: (int, int),(uint, uint)) (at character 3)"
+}, {
+  "expr" : "d % 2.0",
+  "compileError" : "found no matching overload for '_%_' applied to '(double, double)' (candidates: (int, int),(uint, uint)) (at character 3)"
+}, {
+  "expr" : "d / 0.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : "Infinity"
+}, {
+  "expr" : "i / 0",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'i / 0' failed: / by zero"
+}, {
+  "expr" : "i % 0",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'i % 0' failed: / by zero"
+}, {
+  "expr" : "9223372036854775807 + i",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '9223372036854775807 + i' failed: long overflow"
+}, {
+  "expr" : "9223372036854775807 * 2",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '9223372036854775807 * 2' failed: long overflow"
+}, {
+  "expr" : "-9223372036854775807 - 2",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression '-9223372036854775807 - 2' failed: long overflow"
+}, {
+  "expr" : "9223372036854775808",
+  "compileError" : "invalid int literal: 9223372036854775808 (at character 1)"
+}, {
+  "expr" : "1.7976931348623157e308 * 10.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : "Infinity"
+}, {
+  "expr" : "0.1 + 0.2",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 0.30000000000000004
+}, {
+  "expr" : "0.1 + 0.2 == 0.3",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "1e3",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1000.0
+}, {
+  "expr" : "1E3",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 1000.0
+}, {
+  "expr" : "1.5e-3",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 0.0015
+}, {
+  "expr" : "007",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 7
+}, {
+  "expr" : "0xff",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 255
+}, {
+  "expr" : "-0xff",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : -255
+}, {
+  "expr" : "1.",
+  "compileError" : "no viable alternative at input '.' (at character 3)"
+}, {
+  "expr" : "l.map(x, x + 1)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 3, 4 ]
+}, {
+  "expr" : "l.map(x, x > 1)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ false, true, true ]
+}, {
+  "expr" : "l.map(x, x > 1, x)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 3 ]
+}, {
+  "expr" : "l.map(x, x, x)",
+  "type" : "list",
+  "kind" : "LIST",
+  "evalError" : "Expression 'l.map(x, x, x)' failed: expected boolean value, found: 3"
+}, {
+  "expr" : "l.map(x)",
+  "compileError" : "undeclared reference to 'map' (at character 6); undeclared reference to 'x' (at character 7)"
+}, {
+  "expr" : "l.map(x, y)",
+  "compileError" : "undeclared reference to 'y' (at character 10)"
+}, {
+  "expr" : "l.map(1, 2)",
+  "compileError" : "The argument must be a simple name (at character 7)"
+}, {
+  "expr" : "l.map(x.y, 2)",
+  "compileError" : "The argument must be a simple name (at character 8)"
+}, {
+  "expr" : "l.map(x, string(x))",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ "1", "2", "3" ]
+}, {
+  "expr" : "l.filter(x, x > 1).size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "l.filter(x, x)",
+  "type" : "list",
+  "kind" : "LIST",
+  "evalError" : "Expression 'l.filter(x, x)' failed: expected boolean value, found: 3"
+}, {
+  "expr" : "l.filter(x, 5)",
+  "compileError" : "expected type 'bool' but found 'int' (at character 13)"
+}, {
+  "expr" : "l.filter(x, x > 1).map(y, y * 2)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 4, 6 ]
+}, {
+  "expr" : "l.exists(x, x == 'a')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "l.exists(x, x)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'l.exists(x, x)' failed: expected boolean value, found: 3"
+}, {
+  "expr" : "l.all(x, x > 0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.all(x, 5)",
+  "compileError" : "expected type 'bool' but found 'int' (at character 10)"
+}, {
+  "expr" : "l.exists_one(x, x == 2)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.exists_one(x, x > 0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "[].all(x, x > 0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[].exists(x, x > 0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "i.map(x, x)",
+  "compileError" : "expression of type 'int' cannot be range of a comprehension (must be list, map, or dynamic) (at character 1)"
+}, {
+  "expr" : "s.map(x, x)",
+  "compileError" : "expression of type 'string' cannot be range of a comprehension (must be list, map, or dynamic) (at character 1)"
+}, {
+  "expr" : "m.map(k, m[k])",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, null, "x", {
+    "k" : [ 1, 2 ]
+  } ]
+}, {
+  "expr" : "m.filter(k, k == 'a')",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ "a" ]
+}, {
+  "expr" : "m.all(k, k != 'zz')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "x",
+  "compileError" : "undeclared reference to 'x' (at character 1)"
+}, {
+  "expr" : "l.map(l, l)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2, 3 ]
+}, {
+  "expr" : "l.map(i, i + 1)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 3, 4 ]
+}, {
+  "expr" : "l.map(i, i) == l",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l.map(x, x) .map(x, x)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2, 3 ]
+}, {
+  "expr" : "l.map(x, l.map(y, x * y))",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ [ 1, 2, 3 ], [ 2, 4, 6 ], [ 3, 6, 9 ] ]
+}, {
+  "expr" : "l.map(x, l.filter(y, y > x).size())",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 2, 1, 0 ]
+}, {
+  "expr" : "orders.map(o, o.id)",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ 1, 2 ]
+}, {
+  "expr" : "orders.map(o, o.lines.size())",
+  "type" : "list",
+  "kind" : "LIST",
+  "evalError" : "Expression 'orders.map(o, o.lines.size())' failed: key 'lines' is not present in map."
+}, {
+  "expr" : "orders.filter(o, has(o.lines)).map(o, o.lines.map(q, q.q))",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ [ 2, 3 ] ]
+}, {
+  "expr" : "orders.exists(o, has(o.lines) && o.lines.exists(q, q.q == 3))",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "orders.all(o, o.id > 0)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "orders[0].lines[1].q",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "orders[0].id + orders[1].id",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "orders.size() > 1 && orders[1].id == 2",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "has(m.a)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "has(m.zz)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "has(m.nested.k)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "has(m.zz.k)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'has(m.zz.k)' failed: key 'zz' is not present in map."
+}, {
+  "expr" : "has(m)",
+  "compileError" : "invalid argument to has() macro (at character 4)"
+}, {
+  "expr" : "has(a.x)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'has(a.x)' failed: Error resolving field 'x'. Field selections must be performed on messages or maps."
+}, {
+  "expr" : "has(s.x)",
+  "compileError" : "type 'string' does not support field selection (at character 4)"
+}, {
+  "expr" : "has(params.limit)",
+  "compileError" : "expression does not select a field (at character 4)"
+}, {
+  "expr" : "has(m['a'])",
+  "compileError" : "invalid argument to has() macro (at character 4)"
+}, {
+  "expr" : "has(m.a) && m.a > 0",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "has(m.zz) && m.zz > 0",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "m.zz > 0 || true",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "true || m.zz > 0",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "m.zz > 0 && false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "m.zz > 0",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'm.zz > 0' failed: key 'zz' is not present in map."
+}, {
+  "expr" : "m.zz > 0 || false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'm.zz > 0 || false' failed: key 'zz' is not present in map."
+}, {
+  "expr" : "type(i)",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[SimpleType{kind=INT, name=int}]}"
+}, {
+  "expr" : "type(d) == double",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type(l) == list",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type(m) == map",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type(a) == int",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "type(a) == string",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "type(i) == int",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "int",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[SimpleType{kind=INT, name=int}]}"
+}, {
+  "expr" : "string",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[SimpleType{kind=STRING, name=string}]}"
+}, {
+  "expr" : "list",
+  "type" : "type",
+  "kind" : "TYPE",
+  "valueType" : "a string",
+  "value" : "TypeType{parameters=[ListType{kind=LIST, name=list, parameters=[SimpleType{kind=DYN, name=dyn}]}]}"
+}, {
+  "expr" : "dyn(i) + 1.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "evalError" : "Expression 'dyn(i) + 1.0' failed: No matching overload for function '_+_'. Overload candidates: add_double"
+}, {
+  "expr" : "dyn(i) == 'a'",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "dyn(s) + 'x'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "abcx"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-02T03:04:05Z"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05.678Z')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-02T03:04:05.678Z"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05+05:30')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-01T21:34:05Z"
+}, {
+  "expr" : "timestamp('2024-01-02')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "evalError" : "Expression 'timestamp('2024-01-02')' failed: Text '2024-01-02' could not be parsed at index 10"
+}, {
+  "expr" : "timestamp('x')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "evalError" : "Expression 'timestamp('x')' failed: Text 'x' could not be parsed at index 0"
+}, {
+  "expr" : "timestamp(1700000000)",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2023-11-14T22:13:20Z"
+}, {
+  "expr" : "string(timestamp('2024-01-02T03:04:05Z'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2024-01-02T03:04:05Z"
+}, {
+  "expr" : "string(timestamp('2024-01-02T03:04:05.678Z'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2024-01-02T03:04:05.678Z"
+}, {
+  "expr" : "string(timestamp('2024-01-02T03:04:05+05:30'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "2024-01-01T21:34:05Z"
+}, {
+  "expr" : "int(timestamp('2024-01-02T03:04:05Z'))",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1704164645
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z') + duration('24h')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-03T03:04:05Z"
+}, {
+  "expr" : "duration('24h') + timestamp('2024-01-02T03:04:05Z')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-03T03:04:05Z"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z') - duration('1s')",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "2024-01-02T03:04:04Z"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z') - timestamp('2024-01-01T00:00:00Z')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT27H4M5S"
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z') < timestamp('2024-01-03T00:00:00Z')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "timestamp('2024-01-02T03:04:05Z') == timestamp('2024-01-02T03:04:05Z')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z').getDate('Asia/Kolkata')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z').getHours('Asia/Kolkata')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z').getHours('+05:30')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z').getHours('-08:00')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 12
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z').getHours('Nope/Zone')",
+  "type" : "int",
+  "kind" : "INT",
+  "evalError" : "Expression 'timestamp('2024-01-02T20:04:05Z').getHours('Nope/Zone')' failed: Unknown time-zone ID: Nope/Zone"
+}, {
+  "expr" : "timestamp('2024-01-07T20:04:05Z').getDayOfWeek()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 0
+}, {
+  "expr" : "timestamp('2024-01-07T20:04:05Z').getDayOfWeek('Asia/Kolkata')",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "timestamp('2024-01-02T20:04:05Z') == null",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "duration('90s')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1M30S"
+}, {
+  "expr" : "duration('1h30m')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1H30M"
+}, {
+  "expr" : "duration('-90s')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT-1M-30S"
+}, {
+  "expr" : "duration('1.5s')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT1.5S"
+}, {
+  "expr" : "duration('100ms')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT0.1S"
+}, {
+  "expr" : "duration('x')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "evalError" : "Expression 'duration('x')' failed: invalid duration format"
+}, {
+  "expr" : "string(duration('90s'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "90s"
+}, {
+  "expr" : "string(duration('1.5s'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "1.500s"
+}, {
+  "expr" : "string(duration('1h'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "3600s"
+}, {
+  "expr" : "duration('1h') == duration('60m')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "duration('1h') > duration('59m')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "duration('1h') - duration('90m')",
+  "type" : "google.protobuf.Duration",
+  "kind" : "DURATION",
+  "valueType" : "a string",
+  "value" : "PT-30M"
+}, {
+  "expr" : "-duration('1h')",
+  "compileError" : "found no matching overload for '-_' applied to '(google.protobuf.Duration)' (candidates: (int),(double)) (at character 1)"
+}, {
+  "expr" : "duration('90m').getMinutes()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 90
+}, {
+  "expr" : "duration('1.5s').getMilliseconds()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 500
+}, {
+  "expr" : "string(true)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "true"
+}, {
+  "expr" : "string(b)",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "true"
+}, {
+  "expr" : "bool('true')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "bool('TRUE')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "bool('yes')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 'bool('yes')' failed: Type conversion error from 'string' to 'bool': [yes]"
+}, {
+  "expr" : "bool(b)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "matches(s, 'b')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "s.startsWith(u)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "s.endsWith('bc')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "size('a') + size([1]) + size({'a': 1})",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "bytes('é').size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 2
+}, {
+  "expr" : "string(bytes('é'))",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "é"
+}, {
+  "expr" : "b'a' == bytes('a')",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "[b'a']",
+  "type" : "list",
+  "kind" : "LIST",
+  "valueType" : "a list",
+  "value" : [ "a" ]
+}, {
+  "expr" : "{'k': b'ab'}",
+  "type" : "map",
+  "kind" : "MAP",
+  "valueType" : "an object",
+  "value" : {
+    "k" : "ab"
+  }
+}, {
+  "expr" : "dyn([1, 2])",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "a list",
+  "value" : [ 1, 2 ]
+}, {
+  "expr" : "dyn(l) + dyn(l)",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "a list",
+  "value" : [ 1, 2, 3, 1, 2, 3 ]
+}, {
+  "expr" : "s + i",
+  "compileError" : "found no matching overload for '_+_' applied to '(string, int)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "i + s",
+  "compileError" : "found no matching overload for '_+_' applied to '(int, string)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "s - 'a'",
+  "compileError" : "found no matching overload for '_-_' applied to '(string, string)' (candidates: (int, int),(uint, uint),(double, double),(google.protobuf.Timestamp, google.protobuf.Timestamp),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "s * 2",
+  "compileError" : "found no matching overload for '_*_' applied to '(string, int)' (candidates: (int, int),(uint, uint),(double, double)) (at character 3)"
+}, {
+  "expr" : "l - l",
+  "compileError" : "found no matching overload for '_-_' applied to '(list(dyn), list(dyn))' (candidates: (int, int),(uint, uint),(double, double),(google.protobuf.Timestamp, google.protobuf.Timestamp),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "m + m",
+  "compileError" : "found no matching overload for '_+_' applied to '(map(string, dyn), map(string, dyn))' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "b + b",
+  "compileError" : "found no matching overload for '_+_' applied to '(bool, bool)' (candidates: (int, int),(uint, uint),(double, double),(string, string),(bytes, bytes),(list(%A0), list(%A0)),(google.protobuf.Timestamp, google.protobuf.Duration),(google.protobuf.Duration, google.protobuf.Timestamp),(google.protobuf.Duration, google.protobuf.Duration)) (at character 3)"
+}, {
+  "expr" : "s && b",
+  "compileError" : "expected type 'bool' but found 'string' (at character 1)"
+}, {
+  "expr" : "s.contains(5)",
+  "compileError" : "found no matching overload for 'contains' applied to 'string.(int)' (candidates: string.(string)) (at character 11)"
+}, {
+  "expr" : "s.contains(a)",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "evalError" : "Expression 's.contains(a)' failed: No matching overload for function 'contains'. Overload candidates: contains_string"
+}, {
+  "expr" : "s.contains('a', 'b')",
+  "compileError" : "found no matching overload for 'contains' applied to 'string.(string, string)' (candidates: string.(string)) (at character 11)"
+}, {
+  "expr" : "size()",
+  "compileError" : "found no matching overload for 'size' applied to '()' (candidates: (string),(bytes),(list(%A0)),(map(%A1, %B2))) (at character 5)"
+}, {
+  "expr" : "size(1, 2)",
+  "compileError" : "found no matching overload for 'size' applied to '(int, int)' (candidates: (string),(bytes),(list(%A0)),(map(%A1, %B2))) (at character 5)"
+}, {
+  "expr" : "string()",
+  "compileError" : "found no matching overload for 'string' applied to '()' (candidates: (string),(int),(uint),(double),(bool),(bytes),(google.protobuf.Timestamp),(google.protobuf.Duration)) (at character 7)"
+}, {
+  "expr" : "has()",
+  "compileError" : "undeclared reference to 'has' (at character 4)"
+}, {
+  "expr" : "cel.bind(x, 1, x)",
+  "compileError" : "undeclared reference to 'cel' (at character 1); undeclared reference to 'bind' (at character 9); undeclared reference to 'x' (at character 10); undeclared reference to 'x' (at character 16)"
+}, {
+  "expr" : "math.greatest(1, 2)",
+  "compileError" : "undeclared reference to 'math' (at character 1); undeclared reference to 'greatest' (at character 14)"
+}, {
+  "expr" : "optional.none()",
+  "compileError" : "undeclared reference to 'optional' (at character 1); undeclared reference to 'none' (at character 14)"
+}, {
+  "expr" : "m.?a",
+  "compileError" : "unsupported syntax '.?' (at character 2)"
+}, {
+  "expr" : "[?a]",
+  "compileError" : "unsupported syntax '?' (at character 2)"
+}, {
+  "expr" : "google.protobuf.Timestamp{}",
+  "type" : "google.protobuf.Timestamp",
+  "kind" : "TIMESTAMP",
+  "valueType" : "a string",
+  "value" : "1970-01-01T00:00:00Z"
+}, {
+  "expr" : "Foo{a: 1}",
+  "compileError" : "undeclared reference to 'Foo' (at character 4); Message type resolution failure while referencing field 'a'. (at character 6)"
+}, {
+  "expr" : "if",
+  "compileError" : "reserved identifier: if (at character 1)"
+}, {
+  "expr" : "in",
+  "compileError" : "mismatched input 'in' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 1); mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER} (at character 3)"
+}, {
+  "expr" : "for",
+  "compileError" : "reserved identifier: for (at character 1)"
+}, {
+  "expr" : "as",
+  "compileError" : "reserved identifier: as (at character 1)"
+}, {
+  "expr" : "null",
+  "type" : "null_type",
+  "kind" : "NULL_TYPE",
+  "valueType" : "null",
+  "value" : null
+}, {
+  "expr" : "null == null",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "null == 5",
+  "compileError" : "found no matching overload for '_==_' applied to '(null, int)' (candidates: (%A0, %A0)) (at character 6)"
+}, {
+  "expr" : "true",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "!true",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "true == !false",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "a == a",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "l == a",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "m == a",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : false
+}, {
+  "expr" : "m.nested == {'k': [1, 2]}",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "b ? s : params.name",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "abc"
+}, {
+  "expr" : "(b ? l : [])[0]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "(l)[0]",
+  "type" : "dyn",
+  "kind" : "DYN",
+  "valueType" : "an integer",
+  "value" : 1
+}, {
+  "expr" : "(s + 'x').size()",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 4
+}, {
+  "expr" : "'a' + 'b' + 'c' == 'abc'",
+  "type" : "bool",
+  "kind" : "BOOL",
+  "valueType" : "a boolean",
+  "value" : true
+}, {
+  "expr" : "i > 5 ? 'big' : i > 3 ? 'mid' : 'small'",
+  "type" : "string",
+  "kind" : "STRING",
+  "valueType" : "a string",
+  "value" : "big"
+}, {
+  "expr" : "double(i) / 2.0",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 3.5
+}, {
+  "expr" : "double(i) * params.limit",
+  "type" : "double",
+  "kind" : "DOUBLE",
+  "valueType" : "a number",
+  "value" : 700.0
+}, {
+  "expr" : "i / 2",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 3
+}, {
+  "expr" : "i * 2 + 1",
+  "type" : "int",
+  "kind" : "INT",
+  "valueType" : "an integer",
+  "value" : 15
+} ]

@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Group, NumberInput, Select, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
+import { STEP_ACTIONS } from './model'
 import { DATA_TYPES, type FieldSpec, type ValidationIssue, type WorkflowDefinition } from './types'
 
 export type FieldContext = {
@@ -113,19 +114,11 @@ function asMapping(value: unknown): Record<string, string> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, string>) : {}
 }
 
-/** Browser step actions (ADR-0007): which inputs each needs. Matches ActivityCatalog.BROWSER_STEP_ACTIONS. */
-const BROWSER_STEP_NEEDS: Record<string, { selector: boolean; value: boolean; name: boolean }> = {
-  goto: { selector: false, value: true, name: false },
-  click: { selector: true, value: false, name: false },
-  fill: { selector: true, value: true, name: false },
-  select: { selector: true, value: true, name: false },
-  check: { selector: true, value: false, name: false },
-  press: { selector: true, value: true, name: false },
-  waitFor: { selector: true, value: false, name: false },
-  expectText: { selector: true, value: true, name: false },
-  expectVisible: { selector: true, value: false, name: false },
-  extractText: { selector: true, value: false, name: true },
-  screenshot: { selector: false, value: false, name: true },
+const VALUE_HINTS: Record<string, string> = {
+  goto: "'https://…'",
+  press: "'Enter' or 'Control+S'",
+  window: "'window title'",
+  upload: 'file content',
 }
 
 function str(value: unknown): string {
@@ -375,6 +368,8 @@ export function FieldEditor({
         </Stack>
       )
     case 'BROWSER_STEPS':
+    case 'DESKTOP_STEPS': {
+      const actions = STEP_ACTIONS[field.kind]
       return (
         <Stack gap={4}>
           <Text size="sm" fw={500}>
@@ -393,13 +388,13 @@ export function FieldEditor({
             readOnly={readOnly}
             render={(item, update) => {
               const action = str(item.action) || 'click'
-              const needs = BROWSER_STEP_NEEDS[action] ?? { selector: true, value: false, name: false }
+              const needs = actions[action] ?? { selector: true }
               return (
                 <Stack gap={4} style={{ flex: 1 }}>
                   <Group gap={6} wrap="nowrap">
                     <Select
                       aria-label="Action"
-                      data={Object.keys(BROWSER_STEP_NEEDS)}
+                      data={Object.keys(actions)}
                       value={action}
                       onChange={(v) => update({ action: v ?? 'click', selector: item.selector, value: item.value, name: item.name })}
                       readOnly={readOnly}
@@ -409,7 +404,7 @@ export function FieldEditor({
                     {needs.selector && (
                       <TextInput
                         aria-label="Selector"
-                        placeholder="#id, text=Submit, role=button"
+                        placeholder={field.kind === 'DESKTOP_STEPS' ? 'id=txtName or name=Save' : '#id, text=Submit, role=button'}
                         value={str(item.selector)}
                         onChange={(e) => update({ ...item, selector: e.currentTarget.value })}
                         readOnly={readOnly}
@@ -417,10 +412,21 @@ export function FieldEditor({
                         styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
                       />
                     )}
-                    {needs.name && (
+                    {needs.name === 'secret' && (
+                      <Select
+                        aria-label="Credential part"
+                        placeholder="part"
+                        data={['username', 'password', 'token', 'key']}
+                        value={str(item.name) || null}
+                        onChange={(v) => update({ ...item, name: v ?? '' })}
+                        readOnly={readOnly}
+                        w={120}
+                      />
+                    )}
+                    {needs.name && needs.name !== 'secret' && (
                       <TextInput
                         aria-label="Name"
-                        placeholder="name"
+                        placeholder={needs.name === 'file' ? 'file.csv' : 'name'}
                         value={str(item.name)}
                         onChange={(e) => update({ ...item, name: e.currentTarget.value })}
                         readOnly={readOnly}
@@ -431,7 +437,7 @@ export function FieldEditor({
                   {needs.value && (
                     <ExpressionInput
                       aria-label="Value"
-                      placeholder={action === 'goto' ? "'https://…'" : 'value expression'}
+                      placeholder={VALUE_HINTS[action] ?? 'value expression'}
                       value={str(item.value)}
                       onChange={(v) => update({ ...item, value: v })}
                       expectedType="STRING"
@@ -449,6 +455,7 @@ export function FieldEditor({
           )}
         </Stack>
       )
+    }
     case 'OUTPUT_MAPPINGS': {
       const outputs = asMapping(value)
       const outArgs = (definition.arguments ?? []).filter((a) => a.direction === 'OUT')

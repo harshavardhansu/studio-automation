@@ -448,3 +448,25 @@ export type Evidence = {
   sha256: string
   createdAt: string
 }
+
+export type CredentialType = 'BEARER_TOKEN' | 'API_KEY' | 'BASIC'
+
+/** Metadata only: the server never returns a value. */
+export type Credential = {
+  id: string
+  name: string
+  description: string
+  type: CredentialType
+  headerName: string | null
+  environmentId: string | null
+  environmentName: string | null
+  allowedHosts: string[]
+  valueVersion: number
+  createdAt: string
+  updatedAt: string
+  rotatedAt: string
+  lastUsedAt: string | null
+  version: number
+}
+
+export type CredentialStore = { configured: boolean; kind: string }

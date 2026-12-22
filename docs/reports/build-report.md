@@ -221,7 +221,7 @@ Every issue has a code, a message and the node it belongs to.
 | Loops | For each, While | Yes |
 | Error handling | Try / catch, Throw | Yes |
 | Reuse | Run sub-workflow (pinned to a published version, with contract-checked input and output mappings) | Yes |
-| Integration | API request | **Design only**: runs in Phase 5 |
+| Integration | API request | **Design only**: runs in Phase 4 |
 | People | Human approval | **Design only**: runs in Phase 3 |
 
 Browser actions (Phase 4) and document processing (Phase 6) are not in the catalog yet. The spec says to add activities as they can really run, and a placeholder would suggest capability that doesn't exist.
@@ -452,7 +452,7 @@ All tenant-owned tables are under RLS and composite tenant foreign keys. `engine
 | Credential values | Declared by name only; no vault | Phases 4–5 |
 | Compensation, `UNKNOWN` outcomes, external reconciliation | States and transitions exist; nothing enters them, because there are no external side effects yet | Phases 4–5 |
 | Engine limitations (see ADR-0006 notes) | Pause defers due timers until resume; engine retries don't show `RETRYING`; no separate 1,000-wait limit | Not scheduled |
-| API request activity | Design only | Phase 5 |
+| API request activity | Design only | Phase 4 |
 | Browser and desktop automation | Not in the palette | Phase 4 |
 | Document processing, AI | Not in the palette | Phase 6 |
 | Automated end-to-end UI tests (Playwright) | Not built; browser checks were manual | Later phases |

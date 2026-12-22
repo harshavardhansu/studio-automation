@@ -48,7 +48,10 @@ P=$(field "['id']")
 expect 201 "tenant admin creates environment" call POST "/tenants/$T/environments" "$TA" '{"name":"Production","type":"PRODUCTION"}'
 expect 201 "tenant admin registers automation" call POST "/tenants/$T/projects/$P/automations" "$TA" '{"name":"Invoice intake","criticality":"HIGH","tags":["sap"]}'
 A=$(field "['id']")
-expect 201 "tenant admin registers automation version" call POST "/tenants/$T/automations/$A/versions" "$TA" '{"changeNotes":"Initial"}'
+expect 200 "tenant admin saves a workflow" call PUT "/tenants/$T/automations/$A/workflow" "$TA" \
+  '{"definition":{"schemaVersion":"1.0","nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],"connections":[{"source":"start","sourcePort":"next","target":"end"}]}}'
+DRAFT=$(field "['version']")
+expect 201 "tenant admin publishes automation version" call POST "/tenants/$T/automations/$A/versions" "$TA" "{\"changeNotes\":\"Initial\",\"draftVersion\":$DRAFT}"
 expect 201 "tenant admin provisions developer" call POST "/tenants/$T/members" "$TA" '{"email":"developer@studio.local","displayName":"Dana Developer"}'
 DEV_ID=$(field "['userId']")
 expect 403 "developer without a role cannot list environments" call GET "/tenants/$T/environments" "$DEV"

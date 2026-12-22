@@ -2,14 +2,17 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer) and 3 (Orchestration Engine and Execution Management) are approved; see the [build report](docs/reports/build-report.md). Phase 4 (Digital Workforce and Automation Runtime) is in progress.
+> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phase 5 has not started.
+> The backend and worker are moving from Java to Python ([ADR-0009](docs/adr/0009-migration-to-python.md)). The Python versions have reached parity; the Java versions stay only until they are removed.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `backend/` | Platform backend: Java 25, Spring Boot 4, modular monolith (Spring Modulith) |
+| `backend-py/` | Platform backend: Python 3.12, FastAPI, psycopg, modular monolith (import-linter) |
+| `worker-py/` | Worker program: Python 3.12, Playwright, pywinauto |
+| `backend/`, `worker/` | The earlier Java versions, to be removed. `backend/` still holds the SQL migrations that the Python backend applies. |
 | `frontend/` | Studio and Control Center web UI: React, TypeScript, Vite, Mantine |
 | `infra/` | Local PostgreSQL init script and Keycloak development realm |
 | `scripts/` | API smoke test, database backup and restore check |
@@ -21,7 +24,8 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 
 ## Prerequisites
 
-- Java 25 (the Gradle wrapper downloads Gradle itself)
+- Python 3.12
+- Google Chrome or Microsoft Edge on machines that run a worker
 - Node.js 24 or newer
 - A container runtime for PostgreSQL, Keycloak and database-backed tests (Colima locally; CI uses GitHub's Docker)
 
@@ -30,14 +34,26 @@ Step-by-step setup, development users and tests: [docs/local-development.md](doc
 ## Common commands
 
 ```bash
-# Local services: PostgreSQL and Keycloak (needs .env, see docs/local-development.md)
+# Local services: PostgreSQL, Keycloak and Vault (needs .env, see docs/local-development.md)
 docker-compose up -d
 
-# Backend: compile and run all tests (PostgreSQL via Testcontainers)
-cd backend && ./gradlew build
+# Backend: install (Windows paths; on Linux and macOS use .venv/bin/)
+cd backend-py && py -3.12 -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"
 
-# Backend: run against the local services
-cd backend && ./gradlew bootRun
+# Backend: tests (PostgreSQL and Vault via Testcontainers) and static checks
+cd backend-py && .venv/Scripts/python -m pytest -n 3 --dist loadfile
+cd backend-py && .venv/Scripts/ruff check . && .venv/Scripts/mypy && .venv/Scripts/lint-imports
+
+# Backend: run against the local services (bash; the local profile reads ../.env)
+cd backend-py && STUDIO_PROFILE=local .venv/Scripts/python -m uvicorn --factory studio.app:create_app --port 8080
+
+# Worker: install, register with a key from the Workers page, run
+cd worker-py && py -3.12 -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"
+cd worker-py && .venv/Scripts/studio-worker register --server http://localhost:8080 --key -
+cd worker-py && .venv/Scripts/studio-worker run
+
+# Worker: let workflows start a desktop application on this machine (ADR-0010)
+cd worker-py && .venv/Scripts/studio-worker allow-app invoice-client "C:\Program Files\Invoices\client.exe"
 
 # Frontend: install, type-check, lint, test, build
 cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build
@@ -55,10 +71,13 @@ The backend reads all environment-specific and sensitive values from environment
 | `STUDIO_DB_URL` | `jdbc:postgresql://localhost:5432/studio_automation` | PostgreSQL JDBC URL |
 | `STUDIO_DB_APP_USERNAME` | `studio_app_user` | Restricted runtime role (row-level security applies) |
 | `STUDIO_DB_APP_PASSWORD` | *(empty)* | Its password |
-| `STUDIO_DB_MIGRATION_USERNAME` | `studio` | Schema owner, used only by Flyway migrations |
+| `STUDIO_DB_MIGRATION_USERNAME` | `studio` | Schema owner, used only by migrations |
 | `STUDIO_DB_MIGRATION_PASSWORD` | *(empty)* | Its password |
 | `STUDIO_OIDC_ISSUER_URI` | `http://localhost:8180/realms/studio-automation` | OIDC issuer used to validate access tokens |
 | `STUDIO_OIDC_AUDIENCE` | `studio-api` | Required audience in access tokens |
+| `STUDIO_VAULT_ADDRESS` | *(empty; local profile: `http://127.0.0.1:8200`)* | HashiCorp Vault for credential values (ADR-0008) |
+| `STUDIO_VAULT_ROLE_ID` | `studio-platform` | Vault AppRole role |
+| `STUDIO_VAULT_SECRET_ID` | *(empty)* | Vault AppRole secret |
 | `STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL` | *(empty)* | First platform administrator, provisioned at startup if set |
 
 Frontend (build time): `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID` (defaults: the local Keycloak realm and `studio-web`).

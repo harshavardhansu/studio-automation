@@ -89,4 +89,12 @@ It runs **on a worker** with the `http` capability, not in the control plane. Re
 - Vault is now required for credentials. Local development needs `docker compose up` to include it, and `.env` gains the AppRole secret.
 - Credentials can be rotated in Vault without changing workflows.
 - The local Vault setup is explicitly **not production-ready**; production hardening is a deployment task.
-- Browser activities still have no credential field. Logging in to a portal with a stored password is a follow-up, using the same mechanism.
+- Workflow authors can use every credential of the tenant by name, but only towards its allowed hosts.
+
+## Implementation notes (2026-12-22, Python)
+
+- **Browser sign-in was added:** a browser activity may name a credential, and the step `fillSecret` types its user name, password, token or key. The worker types it only on pages of the allowed hosts, and covers the field in screenshots.
+- **Values are removed from responses.** If a service repeats the credential in its answer, the worker replaces it before anything is stored. Values shorter than 6 characters are not searched for, because they would match ordinary text. `Set-Cookie` headers are dropped.
+- **Missing credentials** fail the execution before it starts.
+- **Responses** reach the workflow up to 1 MB; other worker results stay limited to 64 KB.
+- **A `429` without a usable `Retry-After`** is reported as `RateLimited` at once.

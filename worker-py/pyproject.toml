@@ -1,0 +1,48 @@
+[project]
+name = "studio-automation-worker"
+version = "0.3.0"
+description = "STUDIO AUTOMATION worker program (ADR-0007, ADR-0009)"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.28,<1", "playwright>=1.50,<2",
+    "pywinauto>=0.6.9,<0.7; sys_platform == 'win32'", "pywin32>=308; sys_platform == 'win32'",
+    "pillow>=11; sys_platform == 'win32'"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9", "mypy>=1.14"]
+
+[project.scripts]
+studio-worker = "studio_worker.main:main"
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["studio_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+platform = "win32"  # the worker is a Windows program
+strict = true
+packages = ["studio_worker"]
+
+[[tool.mypy.overrides]]
+module = ["comtypes", "comtypes.*", "pywinauto.*", "pywintypes", "win32api", "win32con", "win32event", "win32gui", "win32process",
+          "win32service", "win32ts"]
+ignore_missing_imports = true
+follow_imports = "skip"

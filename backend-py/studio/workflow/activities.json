@@ -1,0 +1,857 @@
+[
+  {
+    "type": "start",
+    "label": "Start",
+    "category": "Flow",
+    "description": "Entry point. Every workflow has exactly one.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "end",
+    "label": "End",
+    "category": "Flow",
+    "description": "Finishes the workflow and sets its OUT arguments.",
+    "ports": [],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "outputs",
+        "label": "Outputs",
+        "kind": "OUTPUT_MAPPINGS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An expression for each OUT argument of the workflow."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "assign",
+    "label": "Assign",
+    "category": "Data",
+    "description": "Sets one or more variables from expressions, in order.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "assignments",
+        "label": "Assignments",
+        "kind": "ASSIGNMENTS",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Each entry stores the value of an expression in a workflow variable."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "log",
+    "label": "Log",
+    "category": "Data",
+    "description": "Writes a message to the execution log.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "level",
+        "label": "Level",
+        "kind": "SELECT",
+        "required": true,
+        "expectedType": null,
+        "options": [
+          "INFO",
+          "WARN",
+          "ERROR"
+        ],
+        "defaultValue": "INFO",
+        "help": null
+      },
+      {
+        "name": "message",
+        "label": "Message",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": "A string expression, for example 'Total: ' + string(total)."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "if",
+    "label": "If / else",
+    "category": "Control",
+    "description": "Continues on True or False depending on a condition.",
+    "ports": [
+      {
+        "name": "true",
+        "label": "True",
+        "kind": "FLOW"
+      },
+      {
+        "name": "false",
+        "label": "False",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "condition",
+        "label": "Condition",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "BOOLEAN",
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "switch",
+    "label": "Switch",
+    "category": "Control",
+    "description": "Compares a value with each case in order and continues on the first match, otherwise on Default.",
+    "ports": [
+      {
+        "name": "default",
+        "label": "Default",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": "cases",
+    "fields": [
+      {
+        "name": "value",
+        "label": "Value",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "cases",
+        "label": "Cases",
+        "kind": "CASES",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Each case has its own output. Its match expression is compared with the value using ==."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "forEach",
+    "label": "For each",
+    "category": "Loops",
+    "description": "Runs the Body once per item of a list, then continues on Done.",
+    "ports": [
+      {
+        "name": "body",
+        "label": "Body",
+        "kind": "REGION"
+      },
+      {
+        "name": "done",
+        "label": "Done",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "items",
+        "label": "Items",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "LIST",
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "itemVariable",
+        "label": "Item variable",
+        "kind": "IDENTIFIER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Name of the current item, available inside the body only."
+      },
+      {
+        "name": "itemType",
+        "label": "Item type",
+        "kind": "DATA_TYPE",
+        "required": false,
+        "expectedType": null,
+        "options": [
+          "STRING",
+          "INTEGER",
+          "NUMBER",
+          "BOOLEAN",
+          "LIST",
+          "OBJECT",
+          "ANY"
+        ],
+        "defaultValue": "ANY",
+        "help": null
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "while",
+    "label": "While",
+    "category": "Loops",
+    "description": "Runs the Body while the condition is true, then continues on Done.",
+    "ports": [
+      {
+        "name": "body",
+        "label": "Body",
+        "kind": "REGION"
+      },
+      {
+        "name": "done",
+        "label": "Done",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "condition",
+        "label": "Condition",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "BOOLEAN",
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "maxIterations",
+        "label": "Maximum iterations",
+        "kind": "INTEGER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": 1000,
+        "help": "The workflow fails when the loop would run more often than this (1 to 100000)."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "parallel",
+    "label": "Parallel",
+    "category": "Control",
+    "description": "Runs every branch, waits for all of them, then continues on Next. A variable may be set in at most one branch.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": "branches",
+    "fields": [
+      {
+        "name": "branches",
+        "label": "Branches",
+        "kind": "INTEGER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": 2,
+        "help": "Number of branches (2 to 10)."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Executions overlap the branches' waits (timers, approvals); computation runs one branch after another. Debug runs execute branches strictly one after another.",
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "tryCatch",
+    "label": "Try / catch",
+    "category": "Error handling",
+    "description": "Runs Try. If it fails, runs Catch with the error. Then continues on Next.",
+    "ports": [
+      {
+        "name": "try",
+        "label": "Try",
+        "kind": "REGION"
+      },
+      {
+        "name": "catch",
+        "label": "Catch",
+        "kind": "REGION"
+      },
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "errorVariable",
+        "label": "Error variable",
+        "kind": "IDENTIFIER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Inside Catch: an object with code, message and nodeId."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "throw",
+    "label": "Throw",
+    "category": "Error handling",
+    "description": "Fails with an error that an enclosing Try / catch can handle.",
+    "ports": [],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "code",
+        "label": "Error code",
+        "kind": "TEXT",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "For example InvoiceNotFound."
+      },
+      {
+        "name": "message",
+        "label": "Message",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "delay",
+    "label": "Delay",
+    "category": "Flow",
+    "description": "Waits for a number of seconds.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "seconds",
+        "label": "Seconds",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "INTEGER",
+        "options": null,
+        "defaultValue": null,
+        "help": "0 to 31536000."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Executions wait durably, across restarts. Debug runs do not wait; they record the delay and continue.",
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "invokeWorkflow",
+    "label": "Run sub-workflow",
+    "category": "Reuse",
+    "description": "Runs a published version of another automation's workflow and returns its outputs.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "automationId",
+        "label": "Automation",
+        "kind": "AUTOMATION_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "version",
+        "label": "Version",
+        "kind": "INTEGER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "A published version number. Versions are pinned so a run is reproducible."
+      },
+      {
+        "name": "inputs",
+        "label": "Inputs",
+        "kind": "INPUT_MAPPINGS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "outputs",
+        "label": "Store outputs",
+        "kind": "RESULT_MAPPINGS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": true,
+    "supportsTimeout": true
+  },
+  {
+    "type": "httpRequest",
+    "label": "API request",
+    "category": "Integration",
+    "description": "Calls an HTTP API and stores the response.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "method",
+        "label": "Method",
+        "kind": "SELECT",
+        "required": true,
+        "expectedType": null,
+        "options": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "defaultValue": "GET",
+        "help": null
+      },
+      {
+        "name": "url",
+        "label": "URL",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": "https, or http for the worker's own machine. Redirects are not followed."
+      },
+      {
+        "name": "headers",
+        "label": "Headers",
+        "kind": "HEADERS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Authorization, Cookie and similar headers are refused: use a credential."
+      },
+      {
+        "name": "body",
+        "label": "Body",
+        "kind": "EXPRESSION",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Sent as JSON. Not for GET."
+      },
+      {
+        "name": "credential",
+        "label": "Credential",
+        "kind": "CREDENTIAL_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "A credential declared on the workflow. It is sent only to its allowed hosts."
+      },
+      {
+        "name": "requestTimeoutSeconds",
+        "label": "Request timeout (s)",
+        "kind": "INTEGER",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": 30,
+        "help": "1 to 300 seconds."
+      },
+      {
+        "name": "expectedStatus",
+        "label": "Expected status",
+        "kind": "TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": "2xx",
+        "help": "Status codes or classes, for example 200, 404 or 2xx. Any other status is an error."
+      },
+      {
+        "name": "expectedType",
+        "label": "Expected response",
+        "kind": "SELECT",
+        "required": false,
+        "expectedType": null,
+        "options": [
+          "any",
+          "json",
+          "text"
+        ],
+        "defaultValue": "any",
+        "help": "json fails when the response is not JSON."
+      },
+      {
+        "name": "responseVariable",
+        "label": "Store response in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives {status, headers, body, durationMs}."
+      },
+      {
+        "name": "pool",
+        "label": "Worker pool",
+        "kind": "TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Only workers of this pool take the task. Empty: any pool."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Runs on a registered worker with the http capability. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": true
+  },
+  {
+    "type": "humanApproval",
+    "label": "Human approval",
+    "category": "People",
+    "description": "Waits until a member of a role approves or rejects.",
+    "ports": [
+      {
+        "name": "approved",
+        "label": "Approved",
+        "kind": "FLOW"
+      },
+      {
+        "name": "rejected",
+        "label": "Rejected",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "title",
+        "label": "Title",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "instructions",
+        "label": "Instructions",
+        "kind": "MULTILINE_TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "assigneeRoleId",
+        "label": "Approver role",
+        "kind": "ROLE_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "commentVariable",
+        "label": "Store comment in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "A STRING or ANY variable."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Executions wait durably until a member of the approver role decides (or the timeout passes). Debug runs stop here because they cannot wait for a person.",
+    "supportsRetry": false,
+    "supportsTimeout": true
+  },
+  {
+    "type": "browserActions",
+    "label": "Browser actions",
+    "category": "Automation",
+    "description": "Runs browser steps on a registered worker, in a fresh browser, and keeps screenshots as evidence.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "startUrl",
+        "label": "Start URL",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": "http or https."
+      },
+      {
+        "name": "steps",
+        "label": "Steps",
+        "kind": "BROWSER_STEPS",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Up to 100 steps. Selectors are Playwright selectors, values are expressions."
+      },
+      {
+        "name": "browser",
+        "label": "Browser",
+        "kind": "SELECT",
+        "required": true,
+        "expectedType": null,
+        "options": [
+          "chrome",
+          "msedge"
+        ],
+        "defaultValue": "chrome",
+        "help": null
+      },
+      {
+        "name": "display",
+        "label": "Display",
+        "kind": "SELECT",
+        "required": true,
+        "expectedType": null,
+        "options": [
+          "headless",
+          "visible"
+        ],
+        "defaultValue": "headless",
+        "help": null
+      },
+      {
+        "name": "credential",
+        "label": "Credential",
+        "kind": "CREDENTIAL_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Used by fillSecret steps, only on pages of the credential's allowed hosts."
+      },
+      {
+        "name": "pool",
+        "label": "Worker pool",
+        "kind": "TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Only workers of this pool take the task. Empty: any pool."
+      },
+      {
+        "name": "resultVariable",
+        "label": "Store result in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives {extracted, downloads, url, title}."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Runs on a registered worker with the browser capability. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": true
+  },
+  {
+    "type": "desktopActions",
+    "label": "Desktop actions",
+    "category": "Automation",
+    "description": "Starts a Windows application on a registered worker, runs steps in its windows and keeps screenshots as evidence.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "application",
+        "label": "Application",
+        "kind": "TEXT",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "The name under which the worker's owner allowed the application, for example invoice-client."
+      },
+      {
+        "name": "window",
+        "label": "Window title",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": "Text the title of the application's first window contains."
+      },
+      {
+        "name": "steps",
+        "label": "Steps",
+        "kind": "DESKTOP_STEPS",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Up to 100 steps. Selectors: id=txtName, name=Save, type=Button; combine with ';'."
+      },
+      {
+        "name": "pool",
+        "label": "Worker pool",
+        "kind": "TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Only workers of this pool take the task. Empty: any pool."
+      },
+      {
+        "name": "resultVariable",
+        "label": "Store result in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives {extracted, window}."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Runs on a registered worker in an attended, unlocked Windows session, where the application is allowed. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": true
+  }
+]

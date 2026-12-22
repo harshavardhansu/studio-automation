@@ -1,0 +1,538 @@
+1+2
+1.5+2.5
+'a'+'b'
+[1]+[2]
+b'a'+b'b'
+1-2
+2*3
+7/2
+7%3
+-7/2
+-7%3
+1.0/0.0
+-i
+-d
+!b
+i+d
+i==7.0
+d<3
+i<7.5
+1u+2u
+3u-1u
+7u/2u
+1u==1
+1==1u
+1u<2
+9223372036854775807+1
+-9223372036854775808
+-(-9223372036854775807-1)
+1/0
+1%0
+'a'<'b'
+b'a'<b'b'
+false<true
+[1,2]==[1,2]
+[1]==[1.0]
+{'a':1}=={'a':1.0}
+1=='a'
+n==null
+1 in l
+1.0 in l
+'a' in m
+4 in l
+m.a
+m['a']
+m.zz
+m['zz']
+l[0]
+l[5]
+l[-1]
+has(m.a)
+has(m.zz)
+size('héé')
+size(l)
+size(m)
+size(b'abc')
+s.size()
+l.size()
+m.size()
+s.contains('b')
+s.startsWith('a')
+s.endsWith('c')
+s.matches('^a.c$')
+matches(s,'b')
+int('5')
+int(' 5')
+int('x')
+int(2.9)
+int(-2.9)
+int(5u)
+int(1e30)
+int(timestamp('2024-01-01T00:00:00Z'))
+uint(5)
+uint(-1)
+uint('5')
+double('2.5')
+double(5)
+double(5u)
+string(5)
+string(5u)
+string(2.5)
+string(2.0)
+string(1e30)
+string(true)
+string(b'abc')
+string(timestamp('2024-01-01T00:00:00Z'))
+string(duration('90s'))
+bytes('abc')
+bool('true')
+bool('x')
+dyn(5)
+type(5)
+type(5)==int
+type('a')==string
+type(n)
+timestamp('2024-01-01T10:20:30.5Z')
+timestamp(0)
+duration('1h30m')
+duration('1.5s')
+timestamp('2024-01-02T00:00:00Z')-timestamp('2024-01-01T00:00:00Z')
+timestamp('2024-01-01T00:00:00Z')+duration('1h')
+duration('1h')+timestamp('2024-01-01T00:00:00Z')
+timestamp('2024-01-01T00:00:00Z')-duration('1h')
+duration('1h')+duration('1m')
+duration('1h')-duration('1m')
+duration('1h')>duration('1m')
+timestamp('2024-01-02T00:00:00Z')>timestamp('2024-01-01T00:00:00Z')
+timestamp('2024-03-05T10:20:30.123Z').getFullYear()
+timestamp('2024-03-05T10:20:30.123Z').getMonth()
+timestamp('2024-03-05T10:20:30.123Z').getDate()
+timestamp('2024-03-05T10:20:30.123Z').getDayOfMonth()
+timestamp('2024-03-05T10:20:30.123Z').getDayOfWeek()
+timestamp('2024-03-05T10:20:30.123Z').getDayOfYear()
+timestamp('2024-03-05T10:20:30.123Z').getHours()
+timestamp('2024-03-05T10:20:30.123Z').getMinutes()
+timestamp('2024-03-05T10:20:30.123Z').getSeconds()
+timestamp('2024-03-05T10:20:30.123Z').getMilliseconds()
+timestamp('2024-03-05T10:20:30Z').getHours('Asia/Kolkata')
+duration('90m').getHours()
+duration('90m').getMinutes()
+duration('90s').getSeconds()
+duration('1.5s').getMilliseconds()
+l.all(x,x>0)
+l.exists(x,x>2)
+l.exists_one(x,x>2)
+l.map(x,x*2)
+l.map(x,x>1,x*2)
+l.filter(x,x>1)
+m.map(k,k)
+m.exists(k,k=='a')
+m.filter(k,k=='a')
+b?1:2
+b||1/0==1
+1/0==1||b
+false&&1/0==1
+1/0==1&&false
+params.limit
+params.limit+1
+"a\n\u00e9"
+r"a\n"
+"""a"b"""
+0x1F
+1e3
+.5
+5.
+{'a':1,'b':[1]}
+{1:2}[1]
+{true:1}
+{1.5:1}
+{'a':1,'a':2}
+s[0]
+b'abc'[0]
+optional.of(1)
+s.lowerAscii()
+'%s'.format([1])
+[1,2].max()
+max(1,2)
+min(1,2)
+s.reverse()
+s.foo()
+foo(1)
+null
+l.map(x,l.map(y,x*y))
+"\x41"
+'a' // c
+[1,2,]
+{'a':1,}
+m.a.b
+l == 1
+n + 1
+'a'+1
+true && 'a'
+1 ? 2 : 3
+!1
+'a' || true
+size(5)
+-'a'
+true+true
+m.n
+[1,'a']
+l.all(x, x)
+duration('-1.5h')
+int('9223372036854775808')
+string(0.1)
+string(100000000.0)
+string(1.0e21)
+double('x')
+double('1e400')
+size(u)
+u.size()
+u.matches('^h.*')
+u + '!'
+string(2.0)
+string(123456789.0)
+string(1234567.0)
+string(12345678.5)
+string(0.001)
+string(0.0001)
+string(1.0e-7)
+string(-0.0)
+string(1.0/0.0)
+string(0.0/0.0)
+string(params.limit)
+string(d * 2.0)
+'Total: ' + string(params.limit)
+params
+params.other
+params.name + s
+string(a)
+string(m.a)
+string(m.s)
+string(n)
+string(l)
+string(m)
+double(a) + 1.5
+double(m.a)
+double(s)
+int(a)
+int(d)
+int('0x1F')
+int('-5')
+int('+5')
+double('1.50')
+double(' 1.5')
+double('NaN')
+a + 1
+a + 1.0
+a + 'x'
+a > 3
+a > 3.5
+a == 5.0
+a == 5
+a == '5'
+i == d
+i < d
+i >= d
+i + 1.0
+s == null
+i == null
+n == null
+m.n == null
+m == null
+l == null
+s == 5
+s < 5
+b == 1
+b > false
+totl > 10
+foo(1)
+s.foo()
+s.size
+i.x
+l.x
+m.nested.k[1]
+m.nested.k[9]
+m.nested.zz
+m['nested']['k']
+m[1]
+l['a']
+l[1.0]
+l[a]
+m.nested.k.size()
+size(m.nested)
+size(i)
+size(a)
+1 +
+(1
+)
+1 2
+'abc
+a..b
+a.
+$x
+#
+'it''s'
+"it's"
+'\q'
+'\n'.size()
+'\u00e9'
+'\U0001F600'.size()
+'\101'
+b'\xff'
+r'\d+'
+'''multi'''
+'5'.matches('\\d')
+s.matches('[')
+s.matches(5)
+s.matches('b')
+s.contains('')
+''.size()
+[]
+{}
+[] == []
+[] + [1]
+[1] + ['a']
+[1, 2.0]
+[1, 'a'][1]
+l + [4]
+l + ['x']
+l == [1, 2, 3]
+l == [1.0, 2.0, 3.0]
+[1, 2] == [2, 1]
+[1, 2] == ['a']
+{'a': 1} == {'b': 1}
+{'a': 1}['a']
+{'a': 1, 2: 'b'}
+{'a': 1}.b
+{'a': [1, 2]}.a[0]
+{l: 1}
+{'a': 1, 'a': 2}
+1 in [1, 2]
+'x' in [1, 2]
+'x' in m
+'a' in l
+1 in m
+1 in 5
+i in l
+s in ['abc']
+b ? 1 : 'a'
+b ? a : 'a'
+b ? 1 : 2.0
+b ? [] : [1]
+b ? null : 1
+a ? 1 : 2
+i ? 1 : 2
+b && i
+b || i
+a || b
+b || a
+!a
+!i
+-s
+-a
+-b
+--i
+!!b
+- 5
+-5.5
+i - -1
+2 + 3 * 4
+(2 + 3) * 4
+10 - 3 - 2
+100 / 10 / 5
+7 % 4 * 2
+1 < 2 == true
+1 < 2 && 2 < 3 || false
+1 < 2 < 3
+true ? false ? 1 : 2 : 3
+5 % 2.0
+d % 2.0
+d / 0.0
+i / 0
+i % 0
+9223372036854775807 + i
+9223372036854775807 * 2
+-9223372036854775807 - 2
+9223372036854775808
+1.7976931348623157e308 * 10.0
+0.1 + 0.2
+0.1 + 0.2 == 0.3
+1e3
+1E3
+1.5e-3
+007
+0xff
+-0xff
+1.
+l.map(x, x + 1)
+l.map(x, x > 1)
+l.map(x, x > 1, x)
+l.map(x, x, x)
+l.map(x)
+l.map(x, y)
+l.map(1, 2)
+l.map(x.y, 2)
+l.map(x, string(x))
+l.filter(x, x > 1).size()
+l.filter(x, x)
+l.filter(x, 5)
+l.filter(x, x > 1).map(y, y * 2)
+l.exists(x, x == 'a')
+l.exists(x, x)
+l.all(x, x > 0)
+l.all(x, 5)
+l.exists_one(x, x == 2)
+l.exists_one(x, x > 0)
+[].all(x, x > 0)
+[].exists(x, x > 0)
+i.map(x, x)
+s.map(x, x)
+m.map(k, m[k])
+m.filter(k, k == 'a')
+m.all(k, k != 'zz')
+x
+l.map(l, l)
+l.map(i, i + 1)
+l.map(i, i) == l
+l.map(x, x) .map(x, x)
+l.map(x, l.map(y, x * y))
+l.map(x, l.filter(y, y > x).size())
+orders.map(o, o.id)
+orders.map(o, o.lines.size())
+orders.filter(o, has(o.lines)).map(o, o.lines.map(q, q.q))
+orders.exists(o, has(o.lines) && o.lines.exists(q, q.q == 3))
+orders.all(o, o.id > 0)
+orders[0].lines[1].q
+orders[0].id + orders[1].id
+orders.size() > 1 && orders[1].id == 2
+has(m.a)
+has(m.zz)
+has(m.nested.k)
+has(m.zz.k)
+has(m)
+has(a.x)
+has(s.x)
+has(params.limit)
+has(m['a'])
+has(m.a) && m.a > 0
+has(m.zz) && m.zz > 0
+m.zz > 0 || true
+true || m.zz > 0
+m.zz > 0 && false
+m.zz > 0
+m.zz > 0 || false
+type(i)
+type(d) == double
+type(l) == list
+type(m) == map
+type(a) == int
+type(a) == string
+type(i) == int
+int
+string
+list
+dyn(i) + 1.0
+dyn(i) == 'a'
+dyn(s) + 'x'
+timestamp('2024-01-02T03:04:05Z')
+timestamp('2024-01-02T03:04:05.678Z')
+timestamp('2024-01-02T03:04:05+05:30')
+timestamp('2024-01-02')
+timestamp('x')
+timestamp(1700000000)
+string(timestamp('2024-01-02T03:04:05Z'))
+string(timestamp('2024-01-02T03:04:05.678Z'))
+string(timestamp('2024-01-02T03:04:05+05:30'))
+int(timestamp('2024-01-02T03:04:05Z'))
+timestamp('2024-01-02T03:04:05Z') + duration('24h')
+duration('24h') + timestamp('2024-01-02T03:04:05Z')
+timestamp('2024-01-02T03:04:05Z') - duration('1s')
+timestamp('2024-01-02T03:04:05Z') - timestamp('2024-01-01T00:00:00Z')
+timestamp('2024-01-02T03:04:05Z') < timestamp('2024-01-03T00:00:00Z')
+timestamp('2024-01-02T03:04:05Z') == timestamp('2024-01-02T03:04:05Z')
+timestamp('2024-01-02T20:04:05Z').getDate('Asia/Kolkata')
+timestamp('2024-01-02T20:04:05Z').getHours('Asia/Kolkata')
+timestamp('2024-01-02T20:04:05Z').getHours('+05:30')
+timestamp('2024-01-02T20:04:05Z').getHours('-08:00')
+timestamp('2024-01-02T20:04:05Z').getHours('Nope/Zone')
+timestamp('2024-01-07T20:04:05Z').getDayOfWeek()
+timestamp('2024-01-07T20:04:05Z').getDayOfWeek('Asia/Kolkata')
+timestamp('2024-01-02T20:04:05Z') == null
+duration('90s')
+duration('1h30m')
+duration('-90s')
+duration('1.5s')
+duration('100ms')
+duration('x')
+string(duration('90s'))
+string(duration('1.5s'))
+string(duration('1h'))
+duration('1h') == duration('60m')
+duration('1h') > duration('59m')
+duration('1h') - duration('90m')
+-duration('1h')
+duration('90m').getMinutes()
+duration('1.5s').getMilliseconds()
+string(true)
+string(b)
+bool('true')
+bool('TRUE')
+bool('yes')
+bool(b)
+matches(s, 'b')
+s.startsWith(u)
+s.endsWith('bc')
+size('a') + size([1]) + size({'a': 1})
+bytes('é').size()
+string(bytes('é'))
+b'a' == bytes('a')
+[b'a']
+{'k': b'ab'}
+dyn([1, 2])
+dyn(l) + dyn(l)
+s + i
+i + s
+s - 'a'
+s * 2
+l - l
+m + m
+b + b
+s && b
+s.contains(5)
+s.contains(a)
+s.contains('a', 'b')
+size()
+size(1, 2)
+string()
+has()
+cel.bind(x, 1, x)
+math.greatest(1, 2)
+optional.none()
+m.?a
+[?a]
+google.protobuf.Timestamp{}
+Foo{a: 1}
+if
+in
+for
+as
+null
+null == null
+null == 5
+true
+!true
+true == !false
+a == a
+l == a
+m == a
+m.nested == {'k': [1, 2]}
+b ? s : params.name
+(b ? l : [])[0]
+(l)[0]
+(s + 'x').size()
+'a' + 'b' + 'c' == 'abc'
+i > 5 ? 'big' : i > 3 ? 'mid' : 'small'
+double(i) / 2.0
+double(i) * params.limit
+i / 2
+i * 2 + 1

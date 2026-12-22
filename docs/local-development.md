@@ -2,7 +2,7 @@
 
 ## One-time setup
 
-1. Install Java 25, Node.js 24+, and a container runtime. This machine uses **Colima**: a lightweight Linux VM that runs Docker containers on macOS, with no Docker Desktop licence. You also need the `docker` and `docker-compose` command-line tools.
+1. Install Python 3.12, Node.js 24+, and a container runtime. This machine uses **Colima**: a lightweight Linux VM that runs Docker containers on macOS, with no Docker Desktop licence. You also need the `docker` and `docker-compose` command-line tools.
    ```bash
    brew install colima docker docker-compose
    colima start --cpu 4 --memory 6 --disk 40
@@ -21,11 +21,12 @@
 ```bash
 colima start                 # if not already running
 docker-compose up -d         # PostgreSQL 18 on 127.0.0.1:5432, Keycloak on 127.0.0.1:8180
-cd backend && ./gradlew bootRun      # API on http://localhost:8080 (local profile reads ../.env)
+# API on http://localhost:8080 (local profile reads ../.env). Install first: see the README.
+cd backend-py && STUDIO_PROFILE=local .venv/Scripts/python -m uvicorn --factory studio.app:create_app --port 8080
 cd frontend && npm ci && npm run dev # UI on http://localhost:5173
 ```
 
-On first start, Flyway creates the schema. The backend then provisions the platform administrator named in `STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL`. API documentation: http://localhost:8080/api/docs
+On first start, the backend creates the schema. It then provisions the platform administrator named in `STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL`. API documentation: http://localhost:8080/api/docs
 
 ## Development users
 
@@ -46,12 +47,13 @@ Typical first run: sign in as `platform.admin` and create an organization, then 
 ## Tests
 
 ```bash
-cd backend && ./gradlew build        # unit + integration tests (PostgreSQL via Testcontainers)
+cd backend-py && .venv/Scripts/python -m pytest -n 3 --dist loadfile   # PostgreSQL and Vault via Testcontainers
+cd worker-py && .venv/Scripts/python -m pytest                          # drives the installed Chrome
 cd frontend && npm run typecheck && npm run lint && npm test && npm run build
 STUDIO_DEV_PASSWORD='<dev password from the realm file>' scripts/api-smoke-test.sh   # live stack, real tokens
 ```
 
-The smoke test signs in through Keycloak's `studio-dev-tester` client, which allows direct password grants for scripts and exists only in the dev realm. It creates its own organization and tenant on each run, then checks provisioning, RBAC, tenant isolation, audit and token validation. It runs 20 checks.
+The smoke test signs in through Keycloak's `studio-dev-tester` client, which allows direct password grants for scripts and exists only in the dev realm. It creates its own organization and tenant on each run, then checks provisioning, RBAC, tenant isolation, audit and token validation. It runs 21 checks.
 
 ## Backups
 

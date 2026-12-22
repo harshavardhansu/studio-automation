@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (client decisions, 2026-12-07: "Java 25 worker", "Browser first")
 - **Date:** 2026-12-07
+- **Later changes:** the worker is now written in Python ([ADR-0009](0009-migration-to-python.md)); desktop automation is decided in [ADR-0010](0010-windows-desktop-automation.md); browser steps gained `fillSecret`, `upload` and `download`
 - **Builds on:** [ADR-0006](0006-orchestration-engine.md) (durable replay, waits, engine tasks)
 
 ## Context

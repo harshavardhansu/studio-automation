@@ -1,0 +1,61 @@
+"""HTTP client for the worker API of the control plane (``/api/v1/worker/**``)."""
+
+from typing import Any
+
+import httpx
+
+from studio_worker import __version__
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, body: str) -> None:
+        super().__init__(f"HTTP {status}: {body[:500]}")
+        self.status = status
+
+
+class ControlPlane:
+    """Safe to use from several threads."""
+
+    def __init__(self, server: str, worker_id: str | None = None, secret: str = "") -> None:
+        headers = {"Accept": "application/json", "User-Agent": f"studio-worker/{__version__}"}
+        if worker_id:
+            headers["Authorization"] = f"Worker {worker_id}.{secret}"
+        self._http = httpx.Client(base_url=f"{server.rstrip('/')}/api/v1/worker", headers=headers,
+                                  timeout=httpx.Timeout(20, connect=10))
+
+    def register(self, key: str, agent: dict[str, Any]) -> dict[str, Any]:
+        return self._post("/register", {"registrationKey": key, "agent": agent}) or {}
+
+    def heartbeat(self, agent: dict[str, Any], running: list[str]) -> dict[str, Any]:
+        return self._post("/heartbeat", {"agent": agent, "runningTaskIds": running}) or {}
+
+    def claim(self, wait_seconds: int) -> dict[str, Any] | None:
+        return self._post(f"/tasks/claim?waitSeconds={wait_seconds}", timeout=wait_seconds + 15)
+
+    def start(self, task_id: str) -> dict[str, Any]:
+        return self._post(f"/tasks/{task_id}/start") or {}
+
+    def evidence(self, task_id: str, kind: str, name: str, content: bytes) -> None:
+        content_type = "image/png" if kind == "SCREENSHOT" else "text/plain; charset=utf-8"
+        _checked(self._http.post(f"/tasks/{task_id}/evidence", params={"kind": kind, "name": name}, content=content,
+                                 headers={"Content-Type": content_type}, timeout=60))
+
+    def credential(self, task_id: str) -> dict[str, Any]:
+        return self._post(f"/tasks/{task_id}/credential") or {}
+
+    def result(self, task_id: str, result: dict[str, Any]) -> dict[str, Any]:
+        return self._post(f"/tasks/{task_id}/result", result) or {}
+
+    def _post(self, path: str, body: Any = None, timeout: float = 20) -> dict[str, Any] | None:
+        response = _checked(self._http.post(path, json=body, timeout=timeout) if body is not None
+                            else self._http.post(path, timeout=timeout))
+        if response.status_code == 204:
+            return None
+        parsed: dict[str, Any] = response.json()
+        return parsed
+
+
+def _checked(response: httpx.Response) -> httpx.Response:
+    if response.status_code >= 300:
+        raise ApiError(response.status_code, response.text)
+    return response

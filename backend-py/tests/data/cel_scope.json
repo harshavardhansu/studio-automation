@@ -1,0 +1,14 @@
+{
+  "s": {"type": "STRING", "value": "abc"},
+  "u": {"type": "STRING", "value": "héé😀"},
+  "i": {"type": "INTEGER", "value": 7},
+  "d": {"type": "NUMBER", "value": 2.5},
+  "b": {"type": "BOOLEAN", "value": true},
+  "l": {"type": "LIST", "value": [1, 2, 3]},
+  "m": {"type": "OBJECT", "value": {"a": 1, "n": null, "s": "x", "nested": {"k": [1, 2]}}},
+  "a": {"type": "ANY", "value": 5},
+  "n": {"type": "ANY", "value": null},
+  "orders": {"type": "LIST", "value": [{"id": 1, "lines": [{"q": 2}, {"q": 3}]}, {"id": 2}]},
+  "params.limit": {"type": "NUMBER", "value": 100.0},
+  "params.name": {"type": "STRING", "value": "Acme"}
+}

@@ -1,0 +1,111 @@
+[project]
+name = "studio-automation-platform"
+version = "0.1.0"
+description = "STUDIO AUTOMATION platform backend (ADR-0009)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.160,<1",
+    "uvicorn>=0.35",
+    "pydantic>=2.12,<3",
+    "psycopg[binary]>=3.2,<4",
+    "psycopg-pool>=3.2,<4",
+    "pyjwt[crypto]>=2.10,<3",
+    "google-re2>=1.1",
+    "httpx>=0.28,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.6",
+    "testcontainers[postgres]>=4.9",
+    "ruff>=0.9",
+    "mypy>=1.14",
+    "import-linter>=2.1",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["studio*"]
+
+[tool.setuptools.package-data]
+"studio.workflow" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "RUF"]
+# S608: SQL is assembled only from constants in this code base; values are always bound parameters.
+# S101: asserts only narrow types here; no check depends on them.
+# B008: FastAPI declares dependencies as default arguments.
+ignore = ["S101", "S608", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["studio"]
+
+[[tool.mypy.overrides]]
+module = "re2"  # ships without type information
+ignore_missing_imports = true
+
+[tool.importlinter]
+root_packages = ["studio"]
+
+# Modules are layered: each may use the ones below it, never the ones above.
+[[tool.importlinter.contracts]]
+name = "Module layers"
+type = "layers"
+layers = [
+    "studio.app",
+    "studio.audit | studio.notification",
+    "studio.orchestration",
+    "studio.workforce | studio.secrets",
+    "studio.controlcenter",
+    "studio.configuration",
+    "studio.identity",
+    "studio.workflow",
+    "studio.shared",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the application assembly sees a module's internals"
+type = "protected"
+protected_modules = ["studio.identity.internal"]
+allowed_importers = ["studio.identity", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Control Center internals are private"
+type = "protected"
+protected_modules = ["studio.controlcenter.internal"]
+allowed_importers = ["studio.controlcenter", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Orchestration internals are private"
+type = "protected"
+protected_modules = ["studio.orchestration.internal"]
+allowed_importers = ["studio.orchestration", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Workforce internals are private"
+type = "protected"
+protected_modules = ["studio.workforce.internal"]
+allowed_importers = ["studio.workforce", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Secrets internals are private"
+type = "protected"
+protected_modules = ["studio.secrets.internal"]
+allowed_importers = ["studio.secrets", "studio.app"]
