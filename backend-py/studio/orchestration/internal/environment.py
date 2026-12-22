@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from studio.configuration import ConfigurationLookup
+from studio.connections import ConnectionDirectory
 from studio.controlcenter import AutomationDirectory
 from studio.identity import RoleDirectory
 from studio.secrets import CredentialDirectory
@@ -20,13 +21,15 @@ class EngineEnvironment:
     """Implements ``WorkflowEnvironment``."""
 
     def __init__(self, snapshot: dict[str, Any], directory: AutomationDirectory, configuration: ConfigurationLookup,
-                 roles: RoleDirectory, credentials: CredentialDirectory) -> None:
+                 roles: RoleDirectory, credentials: CredentialDirectory,
+                 connections: ConnectionDirectory) -> None:
         self.snapshot = dict(snapshot)
         self.changed = False
         self._directory = directory
         self._configuration = configuration
         self._roles = roles
         self._credentials = credentials
+        self._connections = connections
         self._parsed: dict[str, SubWorkflow | None] = {}
 
     def sub_workflow(self, automation_id: UUID, version_number: int) -> SubWorkflow | None:
@@ -61,6 +64,14 @@ class EngineEnvironment:
                                "headerName": found.header_name, "allowedHosts": found.allowed_hosts},)
 
         found = self._remember(f"credential:{name}@{environment_id or 'null'}", reference)
+        return found[0] if found else None
+
+    def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
+        def reference() -> tuple[dict[str, Any]] | None:
+            found = self._connections.resolve(name, environment_id)
+            return None if found is None else (found,)
+
+        found = self._remember(f"connection:{name}@{environment_id or 'null'}", reference)
         return found[0] if found else None
 
     def _remember(self, key: str, lookup: Callable[[], tuple[Any] | None]) -> tuple[Any] | None:

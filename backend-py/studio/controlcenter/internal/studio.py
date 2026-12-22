@@ -325,6 +325,9 @@ class _TenantEnvironment:
     def credential(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return None  # debug runs stop before any activity that uses one
 
+    def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
+        return None  # as above
+
     def sub_workflow(self, automation_id: UUID, version_number: int) -> SubWorkflow | None:
         key = (automation_id, version_number)
         if key not in self._found:

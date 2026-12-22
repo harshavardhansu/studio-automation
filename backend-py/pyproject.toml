@@ -34,6 +34,7 @@ include = ["studio*"]
 [tool.setuptools.package-data]
 "studio" = ["migrations/*.sql"]
 "studio.workflow" = ["*.json"]
+"studio.connectors" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -73,11 +74,13 @@ layers = [
     "studio.app",
     "studio.audit | studio.notification",
     "studio.orchestration",
+    "studio.connections",
     "studio.workforce | studio.secrets",
     "studio.controlcenter",
     "studio.configuration",
     "studio.identity",
     "studio.workflow",
+    "studio.connectors",
     "studio.shared",
 ]
 
@@ -110,3 +113,9 @@ name = "Secrets internals are private"
 type = "protected"
 protected_modules = ["studio.secrets.internal"]
 allowed_importers = ["studio.secrets", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Connections internals are private"
+type = "protected"
+protected_modules = ["studio.connections.internal"]
+allowed_importers = ["studio.connections", "studio.app"]

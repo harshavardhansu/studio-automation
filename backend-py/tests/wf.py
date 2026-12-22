@@ -72,6 +72,7 @@ class StubEnvironment:
         self.config = config or {}
         self.roles = roles
         self.credentials = {c["name"]: c for c in credentials}
+        self.connections: dict[str, dict[str, Any]] = {}
         self.subs: dict[tuple[UUID, int], SubWorkflow] = {}
 
     def add(self, automation_id: UUID, version: int, name: str, definition: WorkflowDefinition) -> Self:
@@ -92,3 +93,6 @@ class StubEnvironment:
 
     def credential(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return self.credentials.get(name)
+
+    def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
+        return self.connections.get(name)

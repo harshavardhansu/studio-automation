@@ -1,0 +1,86 @@
+"""The contract for connectors (ADR-0011).
+
+A connector is a class with one method per operation. Method names, and the names of their
+parameters after the session, are those of the connector's manifest in the backend; a contract test
+compares the two. To add a connector: write the manifest, subclass ``Connector``, add it to
+``connectors/__init__.py``, and test it against the real system or an identified test environment.
+"""
+
+import ssl
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, ClassVar
+
+from studio_worker.hosts import LOCAL_HOSTS
+from studio_worker.results import Credential
+
+
+class ConnectorError(Exception):
+    """An operation failed. ``unknown``: a change may have taken effect without confirmation.
+
+    ``code`` is one of the manifest's error codes. The message is shown to people and must not
+    contain secrets.
+    """
+
+    def __init__(self, code: str, message: str, unknown: bool = False) -> None:
+        super().__init__(message)
+        self.code, self.unknown = code, unknown
+
+
+@dataclass
+class Session:
+    """One use of a connection. ``summary`` becomes the task's evidence: say what was done, but do
+    not write values of inputs or results into it."""
+
+    config: dict[str, Any]
+    credential: Credential | None
+    timeout: float
+    cancelled: Callable[[], bool] = lambda: False
+    summary: list[str] = field(default_factory=list)
+
+    def secret(self, name: str) -> str:
+        if self.credential is None or name not in self.credential.values:
+            raise ConnectorError("ConnectionFailed", "The connection has no suitable credential.")
+        return self.credential.values[name]
+
+    def note(self, text: str) -> None:
+        self.summary.append(text)
+
+    def tls(self, setting: str, host_setting: str) -> ssl.SSLContext | None:
+        """The TLS settings for a security option: None for ``off``, which only the worker's own
+        machine may use. ``encrypt`` does not check who the server is."""
+        mode = self.config.get(setting)
+        if mode == "off":
+            if self.config[host_setting] not in LOCAL_HOSTS:
+                raise ConnectorError("ConnectionFailed", "Unencrypted connections are allowed only to this machine.")
+            return None
+        context = ssl.create_default_context()
+        if authority := self.config.get("caCertificate"):
+            try:
+                context.load_verify_locations(cadata=authority)
+            except (ssl.SSLError, ValueError):
+                raise ConnectorError("ConnectionFailed", "The private certificate authority is not valid PEM text."
+                                     ) from None
+        if mode == "encrypt":
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+        return context
+
+
+class Connector(ABC):
+    """``repeatable``: operations that may run twice with the same effect as once."""
+
+    key: ClassVar[str]
+    version: ClassVar[int]
+    host_settings: ClassVar[tuple[str, ...]]
+    operations: ClassVar[tuple[str, ...]]
+    repeatable: ClassVar[frozenset[str]]
+
+    @abstractmethod
+    def test(self, session: Session) -> str:
+        """Signs in and does something harmless. Returns what was found, for example the server's version."""
+
+    @property
+    def capability(self) -> str:
+        return f"connector:{self.key}:{self.version}"

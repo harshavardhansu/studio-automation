@@ -16,11 +16,13 @@ def create(db: Database, e: "Execution", request: WaitRequest, now: datetime) ->
     d = request.details
     db.execute("""
         insert into worker_task (tenant_id, execution_id, wait_key, node_id, label, capability, pool, interactive,
-                                 priority, payload, status, created_at)
-        values (:t, :e, :k, :node, :label, :cap, :pool, :interactive, :p, cast(:payload as jsonb), 'QUEUED', :now)
+                                 priority, payload, status, created_at, connection_id, operations_per_minute)
+        values (:t, :e, :k, :node, :label, :cap, :pool, :interactive, :p, cast(:payload as jsonb), 'QUEUED', :now,
+                cast(:connection as uuid), :rate)
         on conflict (execution_id, wait_key) do nothing""",
                t=e.tenant_id, e=e.id, k=request.key, node=request.node_id, label=request.label, cap=d["capability"],
                pool=d.get("pool") or None, interactive=d.get("interactive") is True, p=e.priority,
+               connection=d.get("connectionId"), rate=d.get("operationsPerMinute"),
                payload=to_json(json_safe(d["task"]), plain_numbers=True), now=now)
 
 

@@ -853,5 +853,95 @@
     "runtimeNote": "Runs on a registered worker in an attended, unlocked Windows session, where the application is allowed. Debug runs stop here because they have no workers.",
     "supportsRetry": true,
     "supportsTimeout": true
+  },
+  {
+    "type": "connectorOperation",
+    "label": "Connector",
+    "category": "Integration",
+    "description": "Runs an operation of a connector, such as a database query or sending mail, through a configured connection.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "connector",
+        "label": "Connector",
+        "kind": "CONNECTOR_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "connectorVersion",
+        "label": "Connector version",
+        "kind": "INTEGER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Pinned, so an update cannot change the workflow."
+      },
+      {
+        "name": "operation",
+        "label": "Operation",
+        "kind": "OPERATION_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "connection",
+        "label": "Connection",
+        "kind": "CONNECTION_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "The connection's name. One for the run's environment is preferred."
+      },
+      {
+        "name": "inputs",
+        "label": "Inputs",
+        "kind": "INPUT_MAPPINGS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "operationTimeoutSeconds",
+        "label": "Time limit (s)",
+        "kind": "INTEGER",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": 30,
+        "help": "1 to 300 seconds."
+      },
+      {
+        "name": "resultVariable",
+        "label": "Store result in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives the operation's outputs."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Runs on a registered worker that has the connector. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": true
   }
 ]

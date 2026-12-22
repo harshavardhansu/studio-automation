@@ -25,8 +25,8 @@ import { IconAlertTriangle, IconCircleX, IconPlus, IconTrash } from '@tabler/ico
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useApi } from '../api/client'
-import { tenantApi } from '../api/hooks'
-import type { Automation, AutomationVersion, Page } from '../api/types'
+import { tenantApi, useAccess } from '../api/hooks'
+import type { Automation, AutomationVersion, Connection, Connector, Page } from '../api/types'
 import { ExpressionInput, FieldEditor, MappingRows, type FieldContext } from './fields'
 import { categoryColors, DRAG_TYPE } from './model'
 import {
@@ -305,6 +305,166 @@ function SubWorkflowFields({
   )
 }
 
+/** Connector, operation and inputs, all described by the connector's manifest (ADR-0011). */
+function ConnectorFields({
+  tenantId,
+  node,
+  spec,
+  issues,
+  ctx,
+  onUpdate,
+}: {
+  tenantId: string
+  node: WorkflowNode
+  spec: ActivitySpec
+  issues: ValidationIssue[]
+  ctx: FieldContext
+  onUpdate: (patch: Partial<WorkflowNode>) => void
+}) {
+  const api = useApi()
+  const { permissions } = useAccess(tenantId)
+  const connectors = useQuery({
+    queryKey: ['tenant', tenantId, 'connectors'],
+    queryFn: () => api.get<Connector[]>(tenantApi(tenantId, '/connectors')),
+    staleTime: Infinity,
+  })
+  const connections = useQuery({
+    queryKey: ['tenant', tenantId, 'connections'],
+    queryFn: () => api.get<Connection[]>(tenantApi(tenantId, '/connections')),
+    enabled: permissions.can('connection:read'),
+  })
+  const config = node.config ?? {}
+  const text = (name: string) => (typeof config[name] === 'string' ? (config[name] as string) : '')
+  const change = (patch: Record<string, unknown>) =>
+    onUpdate({ config: Object.fromEntries(Object.entries({ ...config, ...patch }).filter(([, v]) => v !== undefined)) })
+  const message = (name: string) =>
+    issues
+      .filter((i) => i.field === name)
+      .map((i) => i.message)
+      .join(' ') || undefined
+  const connector = connectors.data?.find((c) => c.key === text('connector'))
+  const operation = connector?.operations.find((o) => o.name === text('operation'))
+  const inputs = (config.inputs ?? {}) as Record<string, string>
+  const setInput = (name: string, value: string) => {
+    const next = { ...inputs, [name]: value }
+    if (value === '') delete next[name]
+    change({ inputs: Object.keys(next).length ? next : undefined })
+  }
+  const names = [...new Set((connections.data ?? []).filter((c) => c.connector === connector?.key).map((c) => c.name))]
+  const chosen = text('connection')
+  return (
+    <Stack gap="sm">
+      <Select
+        label="Connector"
+        required
+        data={(connectors.data ?? []).map((c) => ({ value: c.key, label: c.name }))}
+        value={text('connector') || null}
+        onChange={(v) => {
+          const found = connectors.data?.find((c) => c.key === v)
+          change({
+            connector: v ?? undefined,
+            connectorVersion: found ? Number(found.version.split('.')[0]) : undefined,
+            operation: undefined,
+            connection: undefined,
+            inputs: undefined,
+          })
+        }}
+        description={connector?.description}
+        error={message('connector') ?? message('connectorVersion')}
+        readOnly={ctx.readOnly}
+        allowDeselect={false}
+      />
+      {permissions.can('connection:read') ? (
+        <Select
+          label="Connection"
+          required
+          data={chosen && !names.includes(chosen) ? [...names, chosen] : names}
+          value={chosen || null}
+          onChange={(v) => change({ connection: v ?? undefined })}
+          description="One for the run's environment is used first."
+          error={message('connection')}
+          readOnly={ctx.readOnly}
+          disabled={!connector}
+          nothingFoundMessage="No connections for this connector yet"
+        />
+      ) : (
+        <TextInput
+          label="Connection"
+          required
+          value={chosen}
+          onChange={(e) => change({ connection: e.currentTarget.value })}
+          description="The connection's name (you cannot list connections)."
+          error={message('connection')}
+          readOnly={ctx.readOnly}
+        />
+      )}
+      <Select
+        label="Operation"
+        required
+        data={(connector?.operations ?? []).map((o) => ({ value: o.name, label: o.label }))}
+        value={text('operation') || null}
+        onChange={(v) => change({ operation: v ?? undefined, inputs: undefined })}
+        description={operation?.description}
+        error={message('operation')}
+        readOnly={ctx.readOnly}
+        disabled={!connector}
+        allowDeselect={false}
+      />
+      {operation?.inputs.map((input) =>
+        input.literal ? (
+          <Textarea
+            key={input.name}
+            label={input.label}
+            required={input.required}
+            description={input.help}
+            value={inputs[input.name] ?? ''}
+            onChange={(e) => setInput(input.name, e.currentTarget.value)}
+            readOnly={ctx.readOnly}
+            autosize
+            minRows={3}
+            spellCheck={false}
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+          />
+        ) : (
+          <ExpressionInput
+            key={input.name}
+            label={input.label}
+            required={input.required}
+            description={input.help}
+            expectedType={input.type}
+            value={inputs[input.name] ?? ''}
+            onChange={(v) => setInput(input.name, v)}
+            readOnly={ctx.readOnly}
+          />
+        ),
+      )}
+      {message('inputs') && (
+        <Text size="xs" c="red">
+          {message('inputs')}
+        </Text>
+      )}
+      {operation && (
+        <Text size="xs" c="dimmed">
+          Result: {operation.outputs.map((o) => `${o.name} (${o.type.toLowerCase()})`).join(', ')}
+          {!operation.repeatable && '. If the outcome cannot be confirmed, the execution stops as UNKNOWN instead of repeating it.'}
+        </Text>
+      )}
+      {spec.fields
+        .filter((f) => f.name === 'operationTimeoutSeconds' || f.name === 'resultVariable')
+        .map((field) => (
+          <FieldEditor
+            key={field.name}
+            field={field}
+            value={config[field.name]}
+            onChange={(v) => change({ [field.name]: v === '' ? undefined : v })}
+            issues={issues.filter((i) => i.field === field.name)}
+            ctx={ctx}
+          />
+        ))}
+    </Stack>
+  )
+}
+
 export function NodeProperties({
   tenantId,
   automationId,
@@ -377,6 +537,8 @@ export function NodeProperties({
       />
       {spec?.type === 'invokeWorkflow' ? (
         <SubWorkflowFields tenantId={tenantId} automationId={automationId} node={node} issues={issues} ctx={ctx} setConfig={setConfig} />
+      ) : spec?.type === 'connectorOperation' ? (
+        <ConnectorFields tenantId={tenantId} node={node} spec={spec} issues={issues} ctx={ctx} onUpdate={onUpdate} />
       ) : (
         spec?.fields.map((field) => (
           <FieldEditor

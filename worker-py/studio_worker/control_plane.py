@@ -43,6 +43,13 @@ class ControlPlane:
     def credential(self, task_id: str) -> dict[str, Any]:
         return self._post(f"/tasks/{task_id}/credential") or {}
 
+    def check_credential(self, check_id: str) -> dict[str, Any]:
+        return self._post(f"/connection-checks/{check_id}/credential") or {}
+
+    def check_result(self, check_id: str, works: bool, message: str, millis: int) -> None:
+        self._post(f"/connection-checks/{check_id}/result", {
+            "status": "OK" if works else "FAILED", "message": message[:1000], "durationMs": millis})
+
     def result(self, task_id: str, result: dict[str, Any]) -> dict[str, Any]:
         return self._post(f"/tasks/{task_id}/result", result) or {}
 

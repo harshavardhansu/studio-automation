@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from studio.connections import ConnectionFailed
 from studio.identity import CurrentUserProvider, MemberAdded, RoleAssigned
 from studio.orchestration import ApprovalRequested, ExecutionFinished, ExecutionStatus
 from studio.shared.context import TenantContext
@@ -42,6 +43,7 @@ class NotificationProducer:
         events.subscribe(RoleAssigned, self._role_assigned)
         events.subscribe(ExecutionFinished, self._execution_finished)
         events.subscribe(ApprovalRequested, self._approval_requested)
+        events.subscribe(ConnectionFailed, self._connection_failed)
 
     def _member_added(self, event: MemberAdded) -> None:
         self._insert(event.tenant_id, event.user_id, "ACCESS", "INFO", f"You were added to {event.tenant_name}",
@@ -65,6 +67,12 @@ class NotificationProducer:
         for user_id in event.approver_user_ids:
             self._insert(event.tenant_id, user_id, "APPROVAL", "INFO", f"Approval needed: {event.title}",
                          f"{event.automation_name} is waiting for your decision.", "execution", event.execution_id)
+
+    def _connection_failed(self, event: ConnectionFailed) -> None:
+        if event.notify_user_id:
+            self._insert(event.tenant_id, event.notify_user_id, "CONNECTION", "WARNING",
+                         f"The connection {event.name} stopped working", event.message, "connection",
+                         event.connection_id)
 
     def _insert(self, tenant_id: UUID, user_id: UUID, category: str, severity: str, title: str, body: str,
                 resource_type: str, resource_id: UUID) -> None:

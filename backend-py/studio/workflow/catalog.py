@@ -16,6 +16,7 @@ START, END, ASSIGN, LOG, IF, SWITCH = "start", "end", "assign", "log", "if", "sw
 FOR_EACH, WHILE, PARALLEL, TRY_CATCH, THROW, DELAY = "forEach", "while", "parallel", "tryCatch", "throw", "delay"
 INVOKE_WORKFLOW, HTTP_REQUEST, HUMAN_APPROVAL = "invokeWorkflow", "httpRequest", "humanApproval"
 BROWSER_ACTIONS, DESKTOP_ACTIONS = "browserActions", "desktopActions"
+CONNECTOR = "connectorOperation"
 
 MAX_STEPS = 100
 MAX_PARALLEL_BRANCHES = 10

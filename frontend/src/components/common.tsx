@@ -52,6 +52,8 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 const statusColors: Record<string, string> = {
+  OK: 'green',
+  TESTING: 'blue',
   ACTIVE: 'green',
   ARCHIVED: 'gray',
   SUSPENDED: 'orange',

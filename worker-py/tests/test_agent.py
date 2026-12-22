@@ -29,6 +29,8 @@ class Server:
         self.calls: list[tuple[str, Any]] = []
         self.abort: list[str] = []
         self.refuse_outputs = self.no_credential = False
+        self.checks: list[dict[str, Any]] = []
+        self.checked = threading.Event()
         self.finished = threading.Event()
         self.plane = ControlPlane("http://control", "w1", "secret")
         self.plane._http = httpx.Client(base_url=self.plane._http.base_url, headers=self.plane._http.headers,
@@ -48,7 +50,11 @@ class Server:
             return httpx.Response(409) if self.no_credential else httpx.Response(200, json={
                 "type": "BEARER_TOKEN", "headerName": None, "allowedHosts": ["a.test"], "values": {"token": "geheim"}})
         if name == "heartbeat":
-            return httpx.Response(200, json={"abort": self.abort})
+            checks, self.checks = self.checks, []
+            return httpx.Response(200, json={"abort": self.abort, "connectionChecks": checks})
+        if "/connection-checks/" in request.url.path and name == "result":
+            self.checked.set()
+            return httpx.Response(204)
         if name == "result":
             if self.refuse_outputs and json.loads(request.content)["outputs"]:
                 return httpx.Response(400, json={"detail": "too large"})
@@ -132,6 +138,21 @@ def test_runners_get_the_credential_of_their_task() -> None:
     work(refused, runner)
     assert seen[0].values == {"token": "geheim"} and "geheim" not in repr(seen[0])
     assert "did not provide the credential: HTTP 409" in seen[1]
+
+
+def test_connections_are_tested_even_while_the_only_slot_is_busy() -> None:
+    server, seen = Server(task()), []
+    server.checks = [{"id": "c1", "payload": {"connector": "sql"}}]
+
+    def checker(payload: dict[str, Any], credential: Callable[[], Any]) -> tuple[bool, str]:
+        seen.append((payload, credential().values))
+        return False, "no route"
+
+    work(server, lambda payload, context: Result({"answered": server.checked.wait(5)}), checker=checker)
+    assert seen == [({"connector": "sql"}, {"token": "geheim"})]
+    results = server.sent("result")
+    assert (results[0]["status"], results[0]["message"]) == ("FAILED", "no route")
+    assert results[1]["outputs"] == {"answered": True}
 
 
 def test_unknown_task_types_and_crashing_runners_are_failures() -> None:

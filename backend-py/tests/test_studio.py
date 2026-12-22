@@ -197,7 +197,8 @@ def test_catalog_describes_activities_and_their_runtime_availability(tenant: Ten
     runtimes = {a["type"]: a["runtime"] for a in catalog["activities"]}
     assert set(runtimes) == {
         "start", "end", "assign", "if", "switch", "forEach", "while", "parallel", "tryCatch", "throw", "delay", "log",
-        "invokeWorkflow", "httpRequest", "humanApproval", "browserActions", "desktopActions"}
+        "invokeWorkflow", "httpRequest", "humanApproval", "browserActions", "desktopActions",
+        "connectorOperation"}
     assert set(runtimes.values()) == {"EXECUTABLE"}
     assert json.dumps(catalog["limits"], sort_keys=True) == json.dumps({
         "debugMaxMillis": 10000, "debugMaxSteps": 2000, "maxBytes": 1000000, "maxNodes": 500,

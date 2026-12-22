@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
 
+from studio.connectors import CONNECTORS
 from studio.workflow import catalog
 from studio.workflow.catalog import ActivitySpec, FieldSpec
 from studio.workflow.definition import Argument, Node, Variable, WorkflowDefinition
@@ -57,6 +58,10 @@ class WorkflowEnvironment(Protocol):
 
     def role_exists(self, role_id: UUID) -> bool: ...
 
+    def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
+        """What a worker task needs to use a connection: ``{id, name, connector, version, config, pool,
+        operationsPerMinute, credential}``. Never a secret."""
+
     def credential(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         """What a worker task needs to refer to a credential: ``{id, name, type, headerName,
         allowedHosts}``. Never its value."""
@@ -78,6 +83,9 @@ class EmptyEnvironment:
         return False
 
     def credential(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
+        return None
+
+    def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return None
 
 
@@ -272,6 +280,8 @@ class _Validator:
                 self.check_http(node)
             case catalog.DESKTOP_ACTIONS:
                 self.check_desktop(node)
+            case catalog.CONNECTOR:
+                self.check_connector(node, scope)
         region = self.graph.region_of(node.key)
         if node.type == catalog.END and region and any(
                 self.graph.nodes[r.container].type == catalog.PARALLEL for r in region.enclosing):
@@ -308,7 +318,8 @@ class _Validator:
                 self.check_variable_ref(node, field, value)
             case "INTEGER":
                 low, high = {"maxIterations": (1, 100_000), "branches": (2, catalog.MAX_PARALLEL_BRANCHES),
-                             "requestTimeoutSeconds": (1, 300)}.get(
+                             "requestTimeoutSeconds": (1, 300),
+                             "operationTimeoutSeconds": (1, 300)}.get(
                     field.name, (1, 2**31 - 1))
                 number = node.integer(field.name)
                 if number is None or not low <= number <= high:
@@ -346,7 +357,7 @@ class _Validator:
             return
         self.writes.setdefault(node.key, set()).add(value)
         required = {catalog.HTTP_REQUEST: DataType.OBJECT, catalog.BROWSER_ACTIONS: DataType.OBJECT,
-                    catalog.DESKTOP_ACTIONS: DataType.OBJECT,
+                    catalog.DESKTOP_ACTIONS: DataType.OBJECT, catalog.CONNECTOR: DataType.OBJECT,
                     catalog.HUMAN_APPROVAL: DataType.STRING}.get(node.type or "")
         if required and self.variables[value].type not in (required, DataType.ANY):
             self.error("variable-type", f"{where}: variable '{value}' must be {required} or ANY.", node.id, field.name)
@@ -432,6 +443,43 @@ class _Validator:
         if (status := node.text("expectedStatus")).strip() and not expected_statuses(status):
             self.error("invalid-setting", f"'{node.display_name}' Expected status must be codes or classes such as "
                        "200, 404 or 2xx.", node.id, "expectedStatus")
+
+    def check_connector(self, node: Node, scope: Scope) -> None:
+        where = f"'{node.display_name}'"
+        connector = CONNECTORS.get(node.text("connector"))
+        if connector is None:
+            if node.text("connector").strip():
+                self.error("unknown-connector", f"{where}: there is no connector '{node.text('connector')}'.", node.id,
+                           "connector")
+            return
+        version = node.integer("connectorVersion")
+        if version is not None and version != connector.major:
+            self.error("connector-version", f"{where}: version {version} of {connector.name} is not available; this "
+                       f"platform has version {connector.major}.", node.id, "connectorVersion")
+            return
+        if (name := node.text("connection")).strip() and not IDENTIFIER.fullmatch(name):
+            self.error("invalid-name", f"{where} Connection must be the name of a connection.", node.id, "connection")
+        operation = connector.operations.get(node.text("operation"))
+        if operation is None:
+            if node.text("operation").strip():
+                self.error("unknown-operation", f"{where}: {connector.name} has no operation "
+                           f"'{node.text('operation')}'.", node.id, "operation")
+            return
+        inputs = node.mapping("inputs")
+        for name, source in inputs.items():
+            parameter = operation.inputs.get(name)
+            if parameter is None:
+                self.error("unknown-input", f"{where}: {operation.label} has no input '{name}'.", node.id, "inputs")
+            elif parameter.literal:
+                if len(source) > 20_000:
+                    self.error("too-long", f"{where}: {parameter.label} may be at most 20000 characters.", node.id,
+                               "inputs")
+            elif source.strip():
+                self.expression(source, scope, DataType(parameter.type), f"{where} {parameter.label}", node.id,
+                                "inputs")
+        for name, parameter in operation.inputs.items():
+            if parameter.required and not inputs.get(name, "").strip():
+                self.error("missing-input", f"{where}: {parameter.label} is required.", node.id, "inputs")
 
     def check_desktop(self, node: Node) -> None:
         if (name := node.text("application")).strip() and not _APPLICATION.fullmatch(name):

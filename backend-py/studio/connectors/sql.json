@@ -1,0 +1,208 @@
+{
+  "key": "sql",
+  "name": "SQL database",
+  "version": "1.0",
+  "description": "Reads and changes data in PostgreSQL, MySQL and MariaDB databases.",
+  "credentialTypes": [
+    "BASIC"
+  ],
+  "localOnly": {
+    "tls": [
+      "off"
+    ]
+  },
+  "config": [
+    {
+      "name": "database",
+      "label": "Database type",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "postgresql",
+        "mysql"
+      ],
+      "default": "postgresql",
+      "help": "mysql also covers MariaDB."
+    },
+    {
+      "name": "host",
+      "label": "Server",
+      "type": "HOST",
+      "required": true
+    },
+    {
+      "name": "port",
+      "label": "Port",
+      "type": "INTEGER",
+      "required": false,
+      "min": 1,
+      "max": 65535,
+      "help": "Empty: 5432 for PostgreSQL, 3306 for MySQL."
+    },
+    {
+      "name": "name",
+      "label": "Database name",
+      "type": "STRING",
+      "required": true
+    },
+    {
+      "name": "tls",
+      "label": "Encryption",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "verify",
+        "encrypt",
+        "off"
+      ],
+      "default": "verify",
+      "help": "verify checks the server's certificate. encrypt does not, so the server's identity is not proven. off is allowed only for the worker's own machine."
+    },
+    {
+      "name": "caCertificate",
+      "label": "Private certificate authority",
+      "type": "STRING",
+      "required": false,
+      "multiline": true,
+      "help": "PEM text, only if the server's certificate comes from the company's own authority."
+    }
+  ],
+  "operations": [
+    {
+      "name": "query",
+      "label": "Read rows",
+      "description": "Runs one SELECT in a read-only transaction.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "statement",
+          "label": "SQL statement",
+          "type": "STRING",
+          "required": true,
+          "literal": true,
+          "multiline": true,
+          "help": "Fixed text. Use :name for values, never quotes around it."
+        },
+        {
+          "name": "parameters",
+          "label": "Parameters",
+          "type": "OBJECT",
+          "required": false,
+          "help": "For example {'id': invoice.id}."
+        },
+        {
+          "name": "maxRows",
+          "label": "Most rows",
+          "type": "INTEGER",
+          "required": false,
+          "min": 1,
+          "max": 10000,
+          "help": "Default 1000. The result says whether rows were left out."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "rows",
+          "label": "Rows",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "rowCount",
+          "label": "Number of rows",
+          "type": "INTEGER",
+          "required": false
+        },
+        {
+          "name": "truncated",
+          "label": "Rows left out",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "execute",
+      "label": "Change data",
+      "description": "Runs one INSERT, UPDATE or DELETE in a transaction.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "statement",
+          "label": "SQL statement",
+          "type": "STRING",
+          "required": true,
+          "literal": true,
+          "multiline": true,
+          "help": "Fixed text. Use :name for values, never quotes around it."
+        },
+        {
+          "name": "parameters",
+          "label": "Parameters",
+          "type": "OBJECT",
+          "required": false
+        },
+        {
+          "name": "expectedRows",
+          "label": "Expected rows",
+          "type": "INTEGER",
+          "required": false,
+          "min": 0,
+          "max": 1000000000,
+          "help": "If a different number of rows would change, nothing is changed."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "affectedRows",
+          "label": "Changed rows",
+          "type": "INTEGER",
+          "required": false
+        },
+        {
+          "name": "rows",
+          "label": "Returned rows",
+          "type": "LIST",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "executeMany",
+      "label": "Change data for a list",
+      "description": "Runs the same change once per item, all in one transaction.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "statement",
+          "label": "SQL statement",
+          "type": "STRING",
+          "required": true,
+          "literal": true,
+          "multiline": true
+        },
+        {
+          "name": "items",
+          "label": "Items",
+          "type": "LIST",
+          "required": true,
+          "help": "A list of objects with the parameters; at most 10000."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "affectedRows",
+          "label": "Changed rows",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "ConnectionFailed": "The database could not be reached or refused the sign-in.",
+    "SqlError": "The database refused the statement. Nothing was changed.",
+    "UnexpectedRowCount": "A different number of rows than expected; nothing was changed.",
+    "OperationTimeout": "The statement took too long and was stopped. Nothing was changed."
+  }
+}

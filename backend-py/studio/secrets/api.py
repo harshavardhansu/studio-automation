@@ -15,6 +15,7 @@ class CredentialBinding:
     type: str
     header_name: str | None
     allowed_hosts: list[str]
+    environment_id: UUID | None
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class CredentialDirectory(Protocol):
     def resolve(self, name: str, environment_id: UUID | None) -> CredentialBinding | None:
         """The credential with this name for an environment: one bound to the environment first,
         then the tenant-wide one."""
+
+    def binding(self, credential_id: UUID) -> CredentialBinding | None: ...
 
     def reveal(self, credential_id: UUID, actor_label: str, context: Mapping[str, Any]) -> CredentialMaterial:
         """The credential's current value, read from the secret store. The use is audited with the

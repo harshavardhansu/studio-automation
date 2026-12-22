@@ -162,6 +162,17 @@ Client decision of 2026-12-22 ([ADR-0009](adr/0009-migration-to-python.md)). Che
 | Continuous integration for the Python code | VERIFIED: [run 51117090457](https://github.com/harshavardhansu/studio-automation/actions/runs/51117090457) on 2026-12-22, backend 820 and worker 50 passed, none skipped |
 | Performance compared with Java | UNKNOWN: not measured |
 
-## Phases 5–9
+## Phase 5 — Enterprise Connectors and Integration Platform: in progress
+
+Started 2026-12-22. Design: [ADR-0011](adr/0011-connector-framework.md). Evidence and open points: [progress report](reports/phase-5-progress.md).
+
+| Item | State |
+|---|---|
+| Connector framework, connections, tests and monitoring, Connections page | VERIFIED: `test_connections.py`, `test_connector_contract.py` and live |
+| SQL connector | VERIFIED for PostgreSQL. MySQL: tested in CI only; MariaDB: UNVERIFIED |
+| Email connector (SMTP, IMAP) | VERIFIED against a test server without encryption |
+| OAuth2, certificates, further connectors | Not built |
+
+## Phases 6–9
 
 Not started.

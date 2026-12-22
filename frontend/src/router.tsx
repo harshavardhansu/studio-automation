@@ -14,6 +14,7 @@ import { AuditPage } from './pages/AuditPage'
 import { AutomationDetailPage } from './pages/AutomationDetailPage'
 import { AutomationsPage } from './pages/AutomationsPage'
 import { ConfigurationPage } from './pages/ConfigurationPage'
+import { ConnectionsPage } from './pages/ConnectionsPage'
 import { CredentialsPage } from './pages/CredentialsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { EnvironmentsPage } from './pages/EnvironmentsPage'
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
           { path: 'queues/:queueId', element: <QueueDetailPage /> },
           { path: 'workers', element: <WorkersPage /> },
           { path: 'workers/:workerId', element: <WorkerDetailPage /> },
+          { path: 'connections', element: <ConnectionsPage /> },
           { path: 'credentials', element: <CredentialsPage /> },
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'access', element: <AccessPage /> },

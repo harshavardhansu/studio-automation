@@ -470,3 +470,70 @@ export type Credential = {
 }
 
 export type CredentialStore = { configured: boolean; kind: string }
+
+/** A setting of a connection, or an input or output of an operation (ADR-0011). */
+export type ConnectorParameter = {
+  name: string
+  label: string
+  type: 'STRING' | 'INTEGER' | 'NUMBER' | 'BOOLEAN' | 'LIST' | 'OBJECT' | 'ANY' | 'HOST'
+  required: boolean
+  options?: string[]
+  default?: string | number
+  help?: string
+  min?: number
+  max?: number
+  multiline?: boolean
+  /** Fixed text, never an expression. */
+  literal?: boolean
+}
+
+export type ConnectorOperation = {
+  name: string
+  label: string
+  description: string
+  repeatable: boolean
+  inputs: ConnectorParameter[]
+  outputs: ConnectorParameter[]
+}
+
+export type Connector = {
+  key: string
+  name: string
+  version: string
+  description: string
+  credentialTypes: CredentialType[]
+  config: ConnectorParameter[]
+  operations: ConnectorOperation[]
+  errors: Record<string, string>
+}
+
+export type Connection = {
+  id: string
+  name: string
+  description: string
+  connector: string
+  connectorVersion: number
+  environmentId: string | null
+  environmentName: string | null
+  config: Record<string, unknown>
+  credentialId: string | null
+  pool: string | null
+  operationsPerMinute: number | null
+  checkIntervalMinutes: number | null
+  enabled: boolean
+  health: 'UNKNOWN' | 'OK' | 'FAILED'
+  healthMessage: string
+  healthAt: string | null
+  checking: boolean
+  version: number
+}
+
+export type ConnectionCheck = {
+  id: string
+  status: 'QUEUED' | 'RUNNING' | 'OK' | 'FAILED'
+  requestedBy: string
+  message: string
+  durationMs: number | null
+  createdAt: string
+  finishedAt: string | null
+}

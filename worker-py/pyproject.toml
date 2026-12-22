@@ -1,14 +1,15 @@
 [project]
 name = "studio-automation-worker"
-version = "0.3.0"
+version = "0.4.0"
 description = "STUDIO AUTOMATION worker program (ADR-0007, ADR-0009)"
 requires-python = ">=3.12"
 dependencies = ["httpx>=0.28,<1", "playwright>=1.50,<2",
+    "psycopg[binary]>=3.2,<4", "pymysql[rsa]>=1.1,<2",
     "pywinauto>=0.6.9,<0.7; sys_platform == 'win32'", "pywin32>=308; sys_platform == 'win32'",
     "pillow>=11; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.9", "mypy>=1.14"]
+dev = ["pytest>=8", "ruff>=0.9", "mypy>=1.14", "testcontainers>=4.9", "types-PyMySQL", "cryptography"]
 
 [project.scripts]
 studio-worker = "studio_worker.main:main"

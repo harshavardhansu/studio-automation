@@ -17,6 +17,7 @@ from uuid import UUID
 
 from pydantic import Field
 
+from studio.connections import CheckAssignment, ConnectionDirectory
 from studio.identity import AccessControl, Permission
 from studio.orchestration.internal.factory import plain_json
 from studio.orchestration.internal.lifecycle import ENGINE, Execution, ExecutionLifecycle, error_info, jsonb
@@ -51,6 +52,7 @@ class HeartbeatResponse(ApiModel):
     worker: WorkerState
     abort: list[UUID]
     lease_seconds: int
+    connection_checks: list[CheckAssignment]
 
 
 class ResultRequest(ApiModel):
@@ -121,12 +123,14 @@ _VIEW = f"select {', '.join(WorkerTaskView.model_fields)} from worker_task where
 
 class WorkerTasks:
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, workers: WorkerRegistry,
-                 credentials: CredentialDirectory, access: AccessControl, lease_seconds: int) -> None:
+                 credentials: CredentialDirectory, connections: ConnectionDirectory, access: AccessControl,
+                 lease_seconds: int) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._tasks = tasks
         self._workers = workers
         self._credentials = credentials
+        self._connections = connections
         self._access = access
         self._lease = timedelta(seconds=lease_seconds)
 
@@ -144,8 +148,10 @@ class WorkerTasks:
             for task_id in sorted(renewed):
                 self._tasks.schedule("WORKER_LEASE", worker.tenant_id, task_id, until, _LEASE_PRIORITY)
             abort = [task_id for task_id in dict.fromkeys(running[:100]) if task_id not in renewed]
-            return HeartbeatResponse(worker=self._workers.heartbeat(worker, report), abort=abort,
-                                     lease_seconds=self._lease.seconds)
+            state = self._workers.heartbeat(worker, report)
+        # Apart from the heartbeat, so a problem with a connection cannot make a worker look offline.
+        return HeartbeatResponse(worker=state, abort=abort, lease_seconds=self._lease.seconds,
+                                 connection_checks=self._connections.assign_checks(worker, state))
 
     def claim(self, worker: WorkerPrincipal) -> Assignment | None:
         """Assigns the most urgent queued task this worker may take, if it has a free slot."""
@@ -153,14 +159,23 @@ class WorkerTasks:
             state = self._workers.state(worker.id)
             if state is None or not state.available or not state.capabilities:
                 return None
-            task_id = self._db.scalar("""
-                select id from worker_task
+            now = self._lifecycle.now()
+            minute = {"minute_ago": now - timedelta(minutes=1)}
+            found = self._db.optional("""
+                select id, connection_id from worker_task q
                  where tenant_id = :t and status = 'QUEUED' and capability = any(:capabilities)
                    and (pool is null or pool = :pool) and (not interactive or :interactive)
+                   and (operations_per_minute is null or operations_per_minute > (
+                        select count(*) from worker_task r
+                         where r.tenant_id = q.tenant_id and r.connection_id = q.connection_id
+                           and r.assigned_at > :minute_ago))
                  order by priority desc, created_at limit 1 for update skip locked""",
                                       t=worker.tenant_id, capabilities=state.capabilities, pool=state.pool,
-                                      interactive=state.interactive_session)
-            if task_id is None:
+                                      interactive=state.interactive_session, **minute)
+            if found is None:
+                return None
+            task_id = found["id"]
+            if found["connection_id"] and not self._within_limit(worker.tenant_id, found["connection_id"], minute):
                 return None
             # Simultaneous claims of one worker must not take more tasks than it has slots.
             self._workers.lock(worker.id)
@@ -170,7 +185,6 @@ class WorkerTasks:
                                    t=worker.tenant_id, w=worker.id)
             if busy >= state.slots:
                 return None
-            now = self._lifecycle.now()
             task = self._db.one("""
                 update worker_task set status = 'ASSIGNED', worker_id = :w, assignments = assignments + 1,
                        assigned_at = :now, lease_until = :until
@@ -181,6 +195,15 @@ class WorkerTasks:
                                 ENGINE.label)
             return Assignment(task_id=task_id, execution_id=task["execution_id"], label=task["label"],
                               payload=task["payload"], lease_seconds=self._lease.seconds)
+
+    def _within_limit(self, tenant_id: UUID, connection_id: UUID, minute: dict[str, Any]) -> bool:
+        """Checks the limit again while no other worker can take a task of the same connection."""
+        self._db.scalar("select pg_advisory_xact_lock(hashtextextended(:c, 0))", c=f"connection:{connection_id}")
+        return self._db.scalar("""
+            select coalesce(min(operations_per_minute) filter (where status = 'QUEUED'), 2147483647)
+                   > count(*) filter (where assigned_at > :minute_ago)
+              from worker_task where tenant_id = :t and connection_id = :c""", t=tenant_id, c=connection_id,
+                               **minute) is True
 
     def start(self, worker: WorkerPrincipal, task_id: UUID) -> ResultResponse:
         """Called right before the worker touches the target system."""
@@ -239,6 +262,9 @@ class WorkerTasks:
                 raise not_found("Credential")
             if task["status"] != "RUNNING":
                 raise conflict(f"The task is {task['status'].lower()}, not running.")
+        connection = task["payload"].get("connection")
+        if connection and not self._connections.enabled(UUID(connection["id"])):
+            raise conflict("The connection was disabled or deleted.")
         # Outside the transaction: the secret store may be slow, and the execution must not stay locked.
         found = self._credentials.reveal(UUID(reference["id"]), worker.label, {
             "taskId": str(task_id), "executionId": str(e.id)})
@@ -249,7 +275,8 @@ class WorkerTasks:
         outputs = plain_json(r.outputs or {}, "The outputs")
         with self._db.tx():
             e, task = self._own(worker, task_id)
-            limit = MAX_RESPONSE_CHARACTERS if task["payload"].get("type") == "http" else MAX_OUTPUT_CHARACTERS
+            large = task["payload"].get("type") in ("http", "connector")
+            limit = MAX_RESPONSE_CHARACTERS if large else MAX_OUTPUT_CHARACTERS
             if len(jsonb(outputs) or "") > limit:
                 raise bad_request(f"outputs may be at most {limit} characters.")
             if task["status"] != "RUNNING":

@@ -64,7 +64,7 @@ def test_catalog_matches_java() -> None:
     java = json.loads((DATA / "catalog_java.json").read_text(encoding="utf-8"))
     ours = {a["type"]: a for a in ACTIVITIES_JSON}
     # API requests and desktop actions were built after the migration, and browser actions gained credentials.
-    assert set(ours) - {a["type"] for a in java} == {"desktopActions"}
+    assert set(ours) - {a["type"] for a in java} == {"desktopActions", "connectorOperation"}
     for theirs in java:
         if theirs["type"] not in ("httpRequest", "browserActions"):
             assert ours[theirs["type"]] == theirs

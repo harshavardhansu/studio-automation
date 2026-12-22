@@ -280,6 +280,8 @@ export function nodeSummary(node: WorkflowNode): string {
       const steps = Array.isArray(c.steps) ? c.steps.length : 0
       return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.application ?? '')}`)
     }
+    case 'connectorOperation':
+      return shorten([c.connection, c.operation].filter(Boolean).join(' · '))
     case 'end': {
       const outputs = c.outputs && typeof c.outputs === 'object' ? Object.keys(c.outputs) : []
       return outputs.length ? `Sets ${outputs.join(', ')}` : ''

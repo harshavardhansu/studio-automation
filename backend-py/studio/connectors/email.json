@@ -1,0 +1,299 @@
+{
+  "key": "email",
+  "name": "Email (SMTP and IMAP)",
+  "version": "1.0",
+  "description": "Sends mail and works through a mailbox. For mail servers with user name and password.",
+  "credentialTypes": [
+    "BASIC"
+  ],
+  "localOnly": {
+    "smtpSecurity": [
+      "off"
+    ],
+    "imapSecurity": [
+      "off"
+    ]
+  },
+  "config": [
+    {
+      "name": "fromAddress",
+      "label": "Sender address",
+      "type": "STRING",
+      "required": true
+    },
+    {
+      "name": "smtpHost",
+      "label": "SMTP server",
+      "type": "HOST",
+      "required": true
+    },
+    {
+      "name": "smtpPort",
+      "label": "SMTP port",
+      "type": "INTEGER",
+      "required": false,
+      "min": 1,
+      "max": 65535,
+      "help": "Empty: 465 for tls, 587 otherwise."
+    },
+    {
+      "name": "smtpSecurity",
+      "label": "SMTP encryption",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "tls",
+        "starttls",
+        "off"
+      ],
+      "default": "tls",
+      "help": "tls or starttls encrypt and check the certificate. off is allowed only for the worker's own machine."
+    },
+    {
+      "name": "imapHost",
+      "label": "IMAP server",
+      "type": "HOST",
+      "required": false,
+      "help": "Needed only to read mail."
+    },
+    {
+      "name": "imapPort",
+      "label": "IMAP port",
+      "type": "INTEGER",
+      "required": false,
+      "min": 1,
+      "max": 65535,
+      "help": "Empty: 993 for tls, 143 otherwise."
+    },
+    {
+      "name": "imapSecurity",
+      "label": "IMAP encryption",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "tls",
+        "starttls",
+        "off"
+      ],
+      "default": "tls",
+      "help": "tls or starttls encrypt and check the certificate. off is allowed only for the worker's own machine."
+    },
+    {
+      "name": "recipientDomains",
+      "label": "Allowed recipient domains",
+      "type": "STRING",
+      "required": false,
+      "help": "For example example.com, partner.org. Empty: any."
+    },
+    {
+      "name": "caCertificate",
+      "label": "Private certificate authority",
+      "type": "STRING",
+      "required": false,
+      "multiline": true,
+      "help": "PEM text, only if the server's certificate comes from the company's own authority."
+    }
+  ],
+  "operations": [
+    {
+      "name": "send",
+      "label": "Send mail",
+      "description": "Sends one message. If one recipient is refused, nothing is sent.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "to",
+          "label": "To",
+          "type": "LIST",
+          "required": true,
+          "help": "A list of addresses, for example ['a@example.com']."
+        },
+        {
+          "name": "cc",
+          "label": "Cc",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "bcc",
+          "label": "Bcc",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "subject",
+          "label": "Subject",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "text",
+          "label": "Text",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "html",
+          "label": "HTML version",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "attachments",
+          "label": "Text attachments",
+          "type": "LIST",
+          "required": false,
+          "help": "A list of {name, content}; content is text."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "messageId",
+          "label": "Message id",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "recipients",
+          "label": "Number of recipients",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "label": "Find mail",
+      "description": "Returns matching messages, newest first. Does not mark them as read.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "Folder",
+          "type": "STRING",
+          "required": false,
+          "help": "Default INBOX."
+        },
+        {
+          "name": "unreadOnly",
+          "label": "Only unread",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "sender",
+          "label": "From contains",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "subject",
+          "label": "Subject contains",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "since",
+          "label": "Received since",
+          "type": "STRING",
+          "required": false,
+          "help": "A date such as 2026-12-31."
+        },
+        {
+          "name": "limit",
+          "label": "Most messages",
+          "type": "INTEGER",
+          "required": false,
+          "min": 1,
+          "max": 100,
+          "help": "Default 20."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "messages",
+          "label": "Messages",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "total",
+          "label": "Number found",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "markRead",
+      "label": "Mark as read",
+      "description": "Marks messages as read.",
+      "repeatable": true,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "Folder",
+          "type": "STRING",
+          "required": false,
+          "help": "Default INBOX."
+        },
+        {
+          "name": "ids",
+          "label": "Message ids",
+          "type": "LIST",
+          "required": true,
+          "help": "The id values that Find mail returned."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "changed",
+          "label": "Changed messages",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "move",
+      "label": "Move to folder",
+      "description": "Moves messages to another folder.",
+      "repeatable": false,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "From folder",
+          "type": "STRING",
+          "required": false,
+          "help": "Default INBOX."
+        },
+        {
+          "name": "ids",
+          "label": "Message ids",
+          "type": "LIST",
+          "required": true
+        },
+        {
+          "name": "target",
+          "label": "To folder",
+          "type": "STRING",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "moved",
+          "label": "Moved messages",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "ConnectionFailed": "The mail server could not be reached or refused the sign-in.",
+    "RecipientRefused": "The server refused a recipient, or its domain is not allowed. Nothing was sent.",
+    "MailError": "The server refused the request.",
+    "OperationTimeout": "The server did not answer in time."
+  }
+}

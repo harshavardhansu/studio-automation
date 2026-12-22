@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
 from studio import __version__, audit, configuration, notification
+from studio.connections import web as connections_web
+from studio.connections.internal.connections import ConnectionService
 from studio.controlcenter import web as controlcenter_web
 from studio.controlcenter.internal.automations import AutomationService, DashboardService
 from studio.controlcenter.internal.directory import AutomationDirectoryService
@@ -100,15 +102,17 @@ class Platform:
         self.credentials = credentials = CredentialService(db, self._vault, clock, access, user, publisher,
                                                            automation_directory)
         secrets_web.tenant_routes(tenant_api, credentials)
+        connections = ConnectionService(db, clock, access, user, publisher, events, automation_directory, credentials)
+        connections_web.tenant_routes(tenant_api, connections)
         factory = ExecutionFactory(db, lifecycle, tasks, automation_directory, lookup, directory, directory,
-                                   credentials, publisher)
+                                   credentials, connections, publisher)
         queues = QueueService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks, events)
         triggers = TriggerService(db, access, user, directory, publisher, automation_directory, factory, lifecycle,
                                   tasks, events, settings.engine.misfire_grace)
         advancer = Advancer(db, lifecycle, factory, tasks, automation_directory, directory, events,
                             settings.engine.max_attempts)
         self.workers = workers = WorkerService(db, clock, access, user, publisher, settings.workforce)
-        worker_tasks = WorkerTasks(db, lifecycle, tasks, workers, credentials, access,
+        worker_tasks = WorkerTasks(db, lifecycle, tasks, workers, credentials, connections, access,
                                    settings.workforce.task_lease)
         # Half the connections stay free for requests.
         self.engine = Engine(db, tasks, clock, settings.engine, {
@@ -129,6 +133,7 @@ class Platform:
         workforce_web.tenant_routes(tenant_api, workers)
         worker_web.worker_routes(worker_api, worker_tasks, workers)
         worker_web.tenant_routes(tenant_api, worker_tasks)
+        connections_web.worker_routes(worker_api, connections, workers)
 
         self.web = web = FastAPI(title="STUDIO AUTOMATION", version=__version__, lifespan=self._lifespan,
                                  openapi_url="/api/openapi.json" if settings.api_docs else None,

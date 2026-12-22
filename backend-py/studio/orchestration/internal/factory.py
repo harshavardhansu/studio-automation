@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from studio.configuration import ConfigurationLookup
+from studio.connections import ConnectionDirectory
 from studio.controlcenter import AutomationDirectory, AutomationRef, WorkflowVersion
 from studio.identity import MemberDirectory, Permission, RoleDirectory
 from studio.orchestration.api import ExecutionStatus
@@ -19,6 +20,7 @@ from studio.shared.db import Database
 from studio.shared.errors import bad_request
 from studio.workflow import (
     ACTIVITIES,
+    Node,
     WorkflowDefinition,
     check_inputs,
     content_hash,
@@ -69,7 +71,7 @@ class ExecutionFactory:
 
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, directory: AutomationDirectory,
                  configuration: ConfigurationLookup, roles: RoleDirectory, members: MemberDirectory,
-                 credentials: CredentialDirectory, audit: AuditPublisher) -> None:
+                 credentials: CredentialDirectory, connections: ConnectionDirectory, audit: AuditPublisher) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._tasks = tasks
@@ -78,11 +80,12 @@ class ExecutionFactory:
         self._roles = roles
         self._members = members
         self._credentials = credentials
+        self._connections = connections
         self._audit = audit
 
     def environment(self, snapshot: dict[str, Any]) -> EngineEnvironment:
         return EngineEnvironment(snapshot, self._directory, self._configuration, self._roles,
-                                 self._credentials)
+                                 self._credentials, self._connections)
 
     def create(self, r: Request) -> tuple[Execution, bool]:
         """The execution, and whether it is new (False: its trigger key was used before)."""
@@ -173,6 +176,8 @@ class ExecutionFactory:
                 name = node.text("credential").strip()
                 if name and environment.credential(name, environment_id) is None:
                     problems.append(f"'{node.display_name}': there is no credential '{name}' for this environment.")
+                if node.type == "connectorOperation":
+                    problems += ExecutionFactory._connection_problem(node, environment, environment_id)
                 if node.type == "invokeWorkflow":
                     call = (UUID(node.text("automationId")), node.integer("version") or 0)
                     if call not in seen:
@@ -180,3 +185,16 @@ class ExecutionFactory:
                         if sub := environment.sub_workflow(*call):
                             pending.append(sub.definition)
         return problems
+
+    @staticmethod
+    def _connection_problem(node: Node, environment: EngineEnvironment, environment_id: UUID | None) -> list[str]:
+        name = node.text("connection")
+        connection = environment.connection(name, environment_id)
+        if connection is None:
+            return [f"'{node.display_name}': there is no enabled connection '{name}' for this environment."]
+        if (connection["connector"], connection["version"]) != (
+                node.text("connector"), node.integer("connectorVersion")):
+            return [f"'{node.display_name}': the connection '{name}' is for {connection['connector']} version "
+                    f"{connection['version']}, not {node.text('connector')} version "
+                    f"{node.integer('connectorVersion')}."]
+        return []

@@ -1,0 +1,59 @@
+"""Real servers for the connector tests, in containers. Set STUDIO_CONNECTOR_TESTS=all (as CI does) to
+make every one of them mandatory; otherwise tests are skipped where Docker is missing, and the large
+MySQL image is not downloaded."""
+
+import datetime
+import ipaddress
+import os
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+from testcontainers.core.container import DockerContainer
+
+ALL = os.environ.get("STUDIO_CONNECTOR_TESTS") == "all"
+
+
+@contextmanager
+def server(container: DockerContainer, ready: Callable[[DockerContainer], Any]) -> Iterator[DockerContainer]:
+    try:
+        container.start()
+    except Exception as e:
+        if ALL:
+            raise
+        pytest.skip(f"no Docker: {type(e).__name__}")
+    try:
+        for _ in range(240):
+            try:
+                ready(container)
+                break
+            except Exception:
+                time.sleep(0.5)
+        else:
+            pytest.fail(f"the server did not start: {container.get_logs()}")
+        yield container
+    finally:
+        container.stop()
+
+
+def certificate() -> tuple[str, str]:
+    """A self-made authority's certificate for localhost, and its key, as PEM."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Connector test")])
+    now = datetime.datetime.now(datetime.UTC)
+    made = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=2))
+            .add_extension(x509.SubjectAlternativeName([
+                x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .sign(key, hashes.SHA256()))
+    return (made.public_bytes(serialization.Encoding.PEM).decode(),
+            key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                              serialization.NoEncryption()).decode())

@@ -2,7 +2,7 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phase 5 has not started.
+> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phase 5 (Enterprise Connectors) is in progress; see its [progress report](docs/reports/phase-5-progress.md).
 > The backend and worker were migrated from Java to Python ([ADR-0009](docs/adr/0009-migration-to-python.md)); commit `86c87dc` is the last one with the Java code.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
@@ -17,7 +17,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 | `scripts/` | API smoke test, database backup and restore check |
 | `docs/adr/` | Architecture decision records |
 | `docs/operations/` | Backup and recovery |
-| `docs/engineering/` | Coding standards and API conventions |
+| `docs/engineering/` | Coding standards, API conventions, writing a connector |
 | `docs/reports/` | Phase build reports |
 | `.github/workflows/` | Continuous integration |
 
@@ -50,6 +50,9 @@ cd backend-py && STUDIO_PROFILE=local .venv/Scripts/python -m uvicorn --factory 
 cd worker-py && py -3.12 -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"
 cd worker-py && .venv/Scripts/studio-worker register --server http://localhost:8080 --key -
 cd worker-py && .venv/Scripts/studio-worker run
+
+# Worker: connector tests against real servers in Docker, including MySQL
+cd worker-py && STUDIO_CONNECTOR_TESTS=all .venv/Scripts/python -m pytest tests/test_connector_sql.py tests/test_connector_mail.py
 
 # Worker: let workflows start a desktop application on this machine (ADR-0010)
 cd worker-py && .venv/Scripts/studio-worker allow-app invoice-client "C:\Program Files\Invoices\client.exe"

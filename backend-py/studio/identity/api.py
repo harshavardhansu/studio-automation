@@ -40,6 +40,8 @@ class Permission(Enum):
     WORKER_MANAGE = ("worker:manage", False)
     CREDENTIAL_READ = ("credential:read", False)
     CREDENTIAL_MANAGE = ("credential:manage", False)
+    CONNECTION_READ = ("connection:read", False)
+    CONNECTION_MANAGE = ("connection:manage", False)
 
     def __init__(self, code: str, workspace_scoped: bool) -> None:
         self.code = code

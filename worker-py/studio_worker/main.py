@@ -23,6 +23,8 @@ from studio_worker.agent import Agent
 from studio_worker.api_request import ApiRequestRunner
 from studio_worker.browser import BrowserRunner
 from studio_worker.config import WorkerConfig
+from studio_worker.connectors import CONNECTORS
+from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.control_plane import ApiError, ControlPlane
 from studio_worker.desktop import DesktopRunner, session_ready
 
@@ -56,7 +58,8 @@ def describe(home: Path, slots: int, session: str | None) -> dict[str, Any]:
     attended = session == "attended" or (session is None and interactive())
     desktop = [f"desktop:{name}" for name in applications.load(home)] if attended and session_ready() else []
     return {
-        "capabilities": ["http", *(["browser"] if browsers else []), *(f"browser:{b}" for b in browsers), *desktop],
+        "capabilities": ["http", *(["browser"] if browsers else []), *(f"browser:{b}" for b in browsers),
+                         *(c.capability for c in CONNECTORS.values()), *desktop],
         "agentVersion": __version__, "os": f"{platform.system()} {platform.version()} ({platform.machine()})",
         "hostName": socket.gethostname(), "slots": min(max(slots, 1), 16),
         "sessionType": "ATTENDED" if attended else "UNATTENDED"}
@@ -75,10 +78,13 @@ def run(home: Path, slots: int, session: str | None) -> None:
     config = WorkerConfig.load(home)
     logging.getLogger("studio-worker").info("studio-worker %s starting as '%s' against %s", __version__, config.name,
                                             config.server)
+    connectors = ConnectorRunner(CONNECTORS)
     agent = Agent(ControlPlane(config.server, config.worker_id, dpapi.unprotect(config.protected_secret)),
                   lambda: describe(home, slots, session), {
+                      "connector": connectors.run,
                       "browser": BrowserRunner().run, "http": ApiRequestRunner().run,
-                      "desktop": DesktopRunner(lambda: applications.load(home)).run})
+                      "desktop": DesktopRunner(lambda: applications.load(home)).run},
+                  checker=connectors.check)
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: agent.stop())

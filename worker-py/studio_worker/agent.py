@@ -17,6 +17,8 @@ log = logging.getLogger("studio-worker")
 CLAIM_SECONDS = 20
 
 Runner = Callable[[dict[str, Any], Context], Result]
+# Tests a connection: whether it works, and a message for people.
+Checker = Callable[[dict[str, Any], Callable[[], Credential]], tuple[bool, str]]
 
 
 class Agent:
@@ -25,10 +27,12 @@ class Agent:
 
     def __init__(self, control_plane: ControlPlane, report: Callable[[], dict[str, Any]],
                  runners: Mapping[str, Runner], *,
+                 checker: Checker = lambda *_: (False, "This worker has no connectors."),
                  heartbeat_interval: float = 10, grace: float = 60, report_for: float = 120) -> None:
         self._control_plane = control_plane
         self._report = report
         self._runners = runners
+        self._checker = checker
         self._heartbeat_interval = heartbeat_interval
         self._grace = grace
         self._report_for = report_for
@@ -81,6 +85,19 @@ class Agent:
             if cancelled and not cancelled.is_set():
                 log.info("Task %s was cancelled by the control plane", task_id)
                 cancelled.set()
+        for check in response.get("connectionChecks", []):
+            threading.Thread(target=self._check, args=(check["id"], check["payload"]), name="connection-check",
+                             daemon=True).start()
+
+    def _check(self, check_id: str, payload: dict[str, Any]) -> None:
+        """Tests a connection. Runs beside the slots, so a busy worker still answers."""
+        begin = time.monotonic()
+        try:
+            works, message = self._checker(payload, lambda: _credential(self._control_plane.check_credential, check_id))
+            self._control_plane.check_result(check_id, works, message, int((time.monotonic() - begin) * 1000))
+            log.info("Connection test %s: %s", check_id, "OK" if works else "FAILED")
+        except Exception as e:
+            log.warning("Connection test %s could not be reported: %s", check_id, e)
 
     def _slot(self) -> None:
         while not self._stopping.is_set():
@@ -127,18 +144,12 @@ class Agent:
             return Result(error_code="UnsupportedTask",
                           error_message=f"This worker cannot run task type '{payload.get('type')}'.")
         try:
-            return runner(payload, Context(cancelled.is_set, lambda: self._credential(task_id)))
+            return runner(payload, Context(cancelled.is_set, lambda: _credential(
+                self._control_plane.credential, task_id)))
         except Exception as e:
             log.exception("The task ended with an unexpected error")
             return Result(error_code="WorkerInfrastructureFailure", infrastructure_failure=True,
                           error_message=f"The worker failed: {type(e).__name__}: {e}"[:500])
-
-    def _credential(self, task_id: str) -> Credential:
-        try:
-            c = self._control_plane.credential(task_id)
-        except (ApiError, httpx.HTTPError) as e:
-            raise CredentialUnavailable(f"The control plane did not provide the credential: {str(e)[:300]}") from None
-        return Credential(c["type"], c["headerName"], c["allowedHosts"], c["values"])
 
     def _send_result(self, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """Repeats the report while the control plane is unreachable: a lost report would make a
@@ -158,3 +169,11 @@ class Agent:
                 log.warning("Reporting task %s failed, trying again in %g s: %s", task_id, pause, e)
                 time.sleep(pause)
                 pause = min(pause * 2, 15)
+
+
+def _credential(fetch: Callable[[str], dict[str, Any]], item_id: str) -> Credential:
+    try:
+        c = fetch(item_id)
+    except (ApiError, httpx.HTTPError) as e:
+        raise CredentialUnavailable(f"The control plane did not provide the credential: {str(e)[:300]}") from None
+    return Credential(c["type"], c["headerName"], c["allowedHosts"], c["values"])

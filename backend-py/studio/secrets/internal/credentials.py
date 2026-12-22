@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from psycopg.errors import ForeignKeyViolation
 from pydantic import Field
 
 from studio.controlcenter import AutomationDirectory
@@ -179,8 +180,12 @@ class CredentialService:
     def delete(self, credential_id: UUID) -> None:
         with self._db.tx():
             user, row = self._manager(), self._row(credential_id, lock=True)
-            self._db.execute("delete from credential where tenant_id = :t and id = :id", t=TenantContext.require(),
-                             id=credential_id)
+            try:
+                self._db.execute("delete from credential where tenant_id = :t and id = :id",
+                                 t=TenantContext.require(), id=credential_id)
+            except ForeignKeyViolation:
+                raise conflict("The credential is used by a connection. Change or delete the connection first.") \
+                    from None
             self._audit.record(user.actor, "CREDENTIAL_DELETED", "credential", credential_id, {"name": row["name"]})
             self._db.after_commit(lambda: self._store.delete(row["secret_path"]))
 
@@ -190,9 +195,11 @@ class CredentialService:
         row = self._db.optional(_SELECT + """
              and name = :n and (environment_id is null or environment_id = cast(:e as uuid))
              order by environment_id nulls last limit 1""", t=TenantContext.require(), n=name, e=environment_id)
-        if row is None:
-            return None
-        return CredentialBinding(row["id"], row["name"], row["type"], row["header_name"], row["allowed_hosts"])
+        return CredentialBinding(**_binding(row)) if row else None
+
+    def binding(self, credential_id: UUID) -> CredentialBinding | None:
+        row = self._db.optional(_SELECT + " and id = :id", t=TenantContext.require(), id=credential_id)
+        return CredentialBinding(**_binding(row)) if row else None
 
     def reveal(self, credential_id: UUID, actor_label: str, context: Mapping[str, Any]) -> CredentialMaterial:
         with self._db.tx():
@@ -202,8 +209,7 @@ class CredentialService:
                              now=self._now(), t=TenantContext.require(), id=credential_id)
             self._audit.record(Actor(None, actor_label), "CREDENTIAL_USED", "credential", credential_id, {
                 **context, "name": row["name"], "valueVersion": row["value_version"]})
-            return CredentialMaterial(row["id"], row["name"], row["type"], row["header_name"], row["allowed_hosts"],
-                                      values)
+            return CredentialMaterial(**_binding(row), values=values)
 
     # Helpers
 
@@ -222,6 +228,10 @@ class CredentialService:
         names = self._directory.environment_names({r["environment_id"] for r in rows if r["environment_id"]})
         return [CredentialView(**{k: v for k, v in r.items() if k != "secret_path"},
                                environment_name=names.get(r["environment_id"])) for r in rows]
+
+
+def _binding(row: Row) -> dict[str, Any]:
+    return {k: row[k] for k in ("id", "name", "type", "header_name", "allowed_hosts", "environment_id")}
 
 
 def _hosts(raw: list[str]) -> list[str]:

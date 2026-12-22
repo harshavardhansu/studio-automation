@@ -27,6 +27,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict
 
+from studio.connectors import CONNECTORS
 from studio.shared.hosts import host_allowed, request_host
 from studio.workflow import catalog
 from studio.workflow.cel.values import equal
@@ -551,6 +552,8 @@ class _Run:
                 return self.desktop(frame, node, scope)
             case catalog.HTTP_REQUEST:
                 return self.http(frame, node, scope)
+            case catalog.CONNECTOR:
+                return self.connector(frame, node, scope)
         spec = catalog.ACTIVITIES[node.type or ""]
         raise _Stop("ActivityNotAvailable" if self.host else "NotAvailableInDebugRun",
                     f"{spec.label} cannot run yet: {spec.runtime_note}", node.id)
@@ -736,6 +739,43 @@ class _Run:
         outputs = result.get("outputs")
         status = outputs.get("status") if isinstance(outputs, dict) else None
         return self.worker_outcome(frame, node, "responseVariable", result, attempt, f"{what} answered {status}")
+
+    def connector(self, frame: _Frame, node: Node, scope: _Locals) -> _Outcome:
+        """An operation of a connector (ADR-0011), through a connection of the tenant."""
+        self.need_worker(node, "Connector operations run")
+        name = node.text("connection")
+        connection = self.environment.connection(name, self.options.environment_id)
+        if connection is None:
+            raise _Fault("ConnectionNotFound", f"There is no enabled connection '{name}' for this environment.",
+                         node.id)
+        spec = CONNECTORS[node.text("connector")]
+        operation = spec.operations[node.text("operation")]
+        if connection["connector"] != spec.key:
+            raise _Fault("ConnectionNotFound", f"The connection '{name}' is not for {spec.name}.", node.id)
+        inputs: dict[str, Any] = {}
+        for given, source in node.mapping("inputs").items():
+            parameter = operation.inputs[given]
+            if not source.strip():
+                continue
+            value = source if parameter.literal else self.value(frame, node, source, scope, DataType(parameter.type),
+                                                                parameter.label)
+            if isinstance(value, int) and not isinstance(value, bool) and (
+                    (parameter.min is not None and value < parameter.min)
+                    or (parameter.max is not None and value > parameter.max)):
+                raise _Fault("InvalidInput", f"{parameter.label} must be from {parameter.min} to {parameter.max}, got "
+                             f"{value}.", node.id)
+            inputs[given] = value
+        details = {
+            "capability": spec.capability, "interactive": False,
+            **({"pool": connection["pool"]} if connection["pool"] else {}),
+            "connectionId": connection["id"], "operationsPerMinute": connection["operationsPerMinute"],
+            "task": {"type": "connector", "connector": spec.key, "version": spec.major, "operation": operation.name,
+                     "connection": {"id": connection["id"], "name": name}, "config": connection["config"],
+                     **({"credential": connection["credential"]} if connection["credential"] else {}),
+                     "inputs": inputs, "timeoutSeconds": node.integer("operationTimeoutSeconds") or 30}}
+        what = f"{operation.label} ({name})"
+        result, attempt = self.worker_task(frame, node, scope, details, what, "ConnectorFailed")
+        return self.worker_outcome(frame, node, "resultVariable", result, attempt, what)
 
     # Worker tasks
 
