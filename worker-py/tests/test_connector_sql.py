@@ -86,16 +86,27 @@ def mysql() -> Iterator[Db]:
     if not ALL:
         pytest.skip("the MySQL image is downloaded only with STUDIO_CONNECTOR_TESTS=all")
     container = (DockerContainer("mysql:8.4").with_env("MYSQL_USER", "robot").with_env("MYSQL_DATABASE", "erp")
-                 .with_env("MYSQL_PASSWORD", PASSWORD).with_env("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
+                 .with_env("MYSQL_PASSWORD", "first-password").with_env("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
                  .with_exposed_ports(3306))
 
     def ready(c: DockerContainer) -> None:
+        # The image's own setup cannot handle a password with quotes, so it is set here.
         with pymysql.connect(host="127.0.0.1", port=int(c.get_exposed_port(3306)), user="robot", database="erp",
-                             password=PASSWORD, autocommit=True) as connection, connection.cursor() as cursor:
+                             password="first-password", autocommit=True) as connection, connection.cursor() as cursor:
             cursor.execute(SETUP.format(bytes="varbinary(50)", json="json").replace("table", "table if not exists"))
+            cursor.execute("alter user user() identified by %s", (PASSWORD,))
 
     with server(container, ready) as c:
         yield Db("mysql", int(c.get_exposed_port(3306)))
+
+
+def test_a_large_table_is_not_read_to_the_end(mysql: Db) -> None:
+    ten = "(select 0 n union select 1 union select 2 union select 3 union select 4 union select 5 union select 6 " \
+          "union select 7 union select 8 union select 9)"
+    joined = ", ".join(f"{ten} t{i}" for i in range(9))  # a thousand million rows
+    begin = time.monotonic()
+    found = mysql.ok("query", statement=f"select t0.n as a, t8.n as b from {joined}", maxRows=3)
+    assert (found["rowCount"], found["truncated"]) == (3, True) and time.monotonic() - begin < 5
 
 
 @pytest.fixture(params=["postgresql", "mysql"])

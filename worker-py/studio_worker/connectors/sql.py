@@ -50,8 +50,8 @@ class _Database(Protocol):
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]: ...
 
-    def reader(self, connection: Any) -> Any:
-        """A cursor that does not load the whole result into memory."""
+    def reader(self, connection: Any, limit: int) -> Any:
+        """A cursor that does not load a result far larger than the limit."""
 
     def bind(self, value: Any) -> Any: ...
 
@@ -82,7 +82,7 @@ class SqlConnector(Connector):
         session.note(f"Parameters: {', '.join(values) or 'none'} (values are not recorded)")
         with database.connect(session, True) as connection:
             try:
-                with database.reader(connection) as cursor:
+                with database.reader(connection, maxRows + 1) as cursor:
                     cursor.execute(sql, values)
                     found = cursor.fetchmany(maxRows + 1)
                     names = _columns(cursor)
@@ -177,7 +177,7 @@ class _PostgreSql:
             connection.close()
 
     @staticmethod
-    def reader(connection: Any) -> Any:
+    def reader(connection: Any, limit: int) -> Any:
         return connection.cursor(name="studio")
 
     @staticmethod
@@ -223,7 +223,10 @@ class _MySql:
                 connection.close()
 
     @staticmethod
-    def reader(connection: Any) -> Any:
+    def reader(connection: Any, limit: int) -> Any:
+        # The driver reads an open result to its end when it closes it, so the server must stop early.
+        with connection.cursor() as cursor:
+            cursor.execute("set session sql_select_limit = %s", (limit,))
         return connection.cursor(pymysql.cursors.SSCursor)
 
     @staticmethod

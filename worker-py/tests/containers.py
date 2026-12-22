@@ -34,6 +34,9 @@ def server(container: DockerContainer, ready: Callable[[DockerContainer], Any]) 
                 ready(container)
                 break
             except Exception:
+                container.get_wrapped_container().reload()
+                if container.get_wrapped_container().status == "exited":
+                    pytest.fail(f"the server ended: {container.get_logs()}")
                 time.sleep(0.5)
         else:
             pytest.fail(f"the server did not start: {container.get_logs()}")
