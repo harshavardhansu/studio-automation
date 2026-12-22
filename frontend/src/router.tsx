@@ -7,6 +7,8 @@ import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ExecutionDetailPage } from './pages/ExecutionDetailPage'
 import { ExecutionsPage } from './pages/ExecutionsPage'
 import { QueueDetailPage } from './pages/QueueDetailPage'
+import { WorkerDetailPage } from './pages/WorkerDetailPage'
+import { WorkersPage } from './pages/WorkersPage'
 import { QueuesPage } from './pages/QueuesPage'
 import { AuditPage } from './pages/AuditPage'
 import { AutomationDetailPage } from './pages/AutomationDetailPage'
@@ -49,6 +51,8 @@ export const router = createBrowserRouter([
           { path: 'approvals', element: <ApprovalsPage /> },
           { path: 'queues', element: <QueuesPage /> },
           { path: 'queues/:queueId', element: <QueueDetailPage /> },
+          { path: 'workers', element: <WorkersPage /> },
+          { path: 'workers/:workerId', element: <WorkerDetailPage /> },
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'access', element: <AccessPage /> },
           { path: 'audit', element: <AuditPage /> },

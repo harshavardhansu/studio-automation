@@ -113,6 +113,21 @@ function asMapping(value: unknown): Record<string, string> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, string>) : {}
 }
 
+/** Browser step actions (ADR-0007): which inputs each needs. Matches ActivityCatalog.BROWSER_STEP_ACTIONS. */
+const BROWSER_STEP_NEEDS: Record<string, { selector: boolean; value: boolean; name: boolean }> = {
+  goto: { selector: false, value: true, name: false },
+  click: { selector: true, value: false, name: false },
+  fill: { selector: true, value: true, name: false },
+  select: { selector: true, value: true, name: false },
+  check: { selector: true, value: false, name: false },
+  press: { selector: true, value: true, name: false },
+  waitFor: { selector: true, value: false, name: false },
+  expectText: { selector: true, value: true, name: false },
+  expectVisible: { selector: true, value: false, name: false },
+  extractText: { selector: true, value: false, name: true },
+  screenshot: { selector: false, value: false, name: true },
+}
+
 function str(value: unknown): string {
   return typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value)
 }
@@ -351,6 +366,81 @@ export function FieldEditor({
                 </div>
               </Group>
             )}
+          />
+          {error && (
+            <Text size="xs" c="red">
+              {error}
+            </Text>
+          )}
+        </Stack>
+      )
+    case 'BROWSER_STEPS':
+      return (
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            {field.label}
+          </Text>
+          {description && (
+            <Text size="xs" c="dimmed">
+              {description}
+            </Text>
+          )}
+          <Rows
+            items={asList(value)}
+            onChange={onChange}
+            empty={{ action: 'click', selector: '' }}
+            addLabel="Add step"
+            readOnly={readOnly}
+            render={(item, update) => {
+              const action = str(item.action) || 'click'
+              const needs = BROWSER_STEP_NEEDS[action] ?? { selector: true, value: false, name: false }
+              return (
+                <Stack gap={4} style={{ flex: 1 }}>
+                  <Group gap={6} wrap="nowrap">
+                    <Select
+                      aria-label="Action"
+                      data={Object.keys(BROWSER_STEP_NEEDS)}
+                      value={action}
+                      onChange={(v) => update({ action: v ?? 'click', selector: item.selector, value: item.value, name: item.name })}
+                      readOnly={readOnly}
+                      allowDeselect={false}
+                      w={130}
+                    />
+                    {needs.selector && (
+                      <TextInput
+                        aria-label="Selector"
+                        placeholder="#id, text=Submit, role=button"
+                        value={str(item.selector)}
+                        onChange={(e) => update({ ...item, selector: e.currentTarget.value })}
+                        readOnly={readOnly}
+                        style={{ flex: 1 }}
+                        styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+                      />
+                    )}
+                    {needs.name && (
+                      <TextInput
+                        aria-label="Name"
+                        placeholder="name"
+                        value={str(item.name)}
+                        onChange={(e) => update({ ...item, name: e.currentTarget.value })}
+                        readOnly={readOnly}
+                        w={110}
+                      />
+                    )}
+                  </Group>
+                  {needs.value && (
+                    <ExpressionInput
+                      aria-label="Value"
+                      placeholder={action === 'goto' ? "'https://…'" : 'value expression'}
+                      value={str(item.value)}
+                      onChange={(v) => update({ ...item, value: v })}
+                      expectedType="STRING"
+                      readOnly={readOnly}
+                    />
+                  )}
+                </Stack>
+              )
+            }}
           />
           {error && (
             <Text size="xs" c="red">

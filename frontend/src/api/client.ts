@@ -91,6 +91,12 @@ export function useApi() {
       put: <T,>(path: string, body?: unknown) => request<T>('PUT', path, body),
       patch: <T,>(path: string, body: unknown) => request<T>('PATCH', path, body),
       del: (path: string) => request<void>('DELETE', path),
+      /** Fetches a binary response (for example an evidence screenshot) as a blob. */
+      blob: async (path: string) => {
+        const response = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        if (!response.ok) throw new ApiError(response.status, undefined)
+        return response.blob()
+      },
       /** Downloads a file response and saves it under the server-provided file name. */
       download: async (path: string, fallbackName: string) => {
         const response = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })

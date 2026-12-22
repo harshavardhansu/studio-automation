@@ -24,7 +24,12 @@ public interface ExecutionHost {
          * A deadline that does not suspend the path: {@link #await} returns its resolution once it
          * has fired and is empty until then. Released when no longer needed.
          */
-        DEADLINE
+        DEADLINE,
+        /**
+         * Performed by a registered worker (ADR-0007). {@code details} carries the capability, pool and
+         * task. Resolution: {@code {status: SUCCEEDED|FAILED|UNKNOWN, outputs, error, workerName}}.
+         */
+        WORKER
     }
 
     /**

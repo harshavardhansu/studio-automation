@@ -29,7 +29,11 @@ public enum Permission {
     EXECUTION_MANAGE("execution:manage", true),
     QUEUE_READ("queue:read", true),
     QUEUE_MANAGE("queue:manage", true),
-    TRIGGER_MANAGE("trigger:manage", true);
+    TRIGGER_MANAGE("trigger:manage", true),
+    WORKER_READ("worker:read", false),
+    WORKER_MANAGE("worker:manage", false),
+    CREDENTIAL_READ("credential:read", false),
+    CREDENTIAL_MANAGE("credential:manage", false);
 
     private final String code;
     private final boolean workspaceScoped;

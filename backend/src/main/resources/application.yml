@@ -62,6 +62,21 @@ studio:
     node-timeout: 45s
     max-engine-attempts: 8
     misfire-grace: 60s
+  # Digital workforce (ADR-0007).
+  workforce:
+    # A worker without a heartbeat for this long is OFFLINE and takes no tasks.
+    offline-after: 45s
+    # Worker task lease; renewed by heartbeats. ASSIGNED tasks are re-queued, RUNNING ones become UNKNOWN.
+    task-lease: 60s
+    minimum-agent-version: 0.1.0
+  # Credential values (ADR-0008). Without an address, credentials cannot be created or used.
+  secrets:
+    vault:
+      address: ${STUDIO_VAULT_ADDRESS:}
+      mount: studio
+      role-id: ${STUDIO_VAULT_ROLE_ID:studio-platform}
+      secret-id: ${STUDIO_VAULT_SECRET_ID:}
+      timeout: 5s
 
 springdoc:
   api-docs:
@@ -76,6 +91,11 @@ spring:
     activate:
       on-profile: local
     import: optional:file:../.env[.properties]
+studio:
+  secrets:
+    vault:
+      # The Vault container from compose.yaml.
+      address: ${STUDIO_VAULT_ADDRESS:http://127.0.0.1:8200}
 
 ---
 # Production-like profiles: structured JSON logs, no interactive API docs.

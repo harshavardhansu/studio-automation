@@ -52,7 +52,9 @@ public final class ActivityCatalog {
         /** Map of variable name to the called workflow's OUT argument name. */
         RESULT_MAPPINGS,
         ROLE_REF,
-        CREDENTIAL_REF
+        CREDENTIAL_REF,
+        /** Browser steps: list of {action, selector, value expression, name} (ADR-0007). */
+        BROWSER_STEPS
     }
 
     public record PortSpec(String name, String label, PortKind kind) {
@@ -86,6 +88,11 @@ public final class ActivityCatalog {
     public static final String INVOKE_WORKFLOW = "invokeWorkflow";
     public static final String HTTP_REQUEST = "httpRequest";
     public static final String HUMAN_APPROVAL = "humanApproval";
+    public static final String BROWSER_ACTIONS = "browserActions";
+
+    /** Browser step actions and whether each needs a selector and a value. */
+    public static final Map<String, List<Boolean>> BROWSER_STEP_ACTIONS = browserStepActions();
+    public static final int MAX_BROWSER_STEPS = 100;
 
     public static final int MAX_PARALLEL_BRANCHES = 10;
     public static final int MAX_SWITCH_CASES = 50;
@@ -201,6 +208,43 @@ public final class ActivityCatalog {
                 "Executions wait durably until a member of the approver role decides (or the timeout passes). "
                         + "Debug runs stop here because they cannot wait for a person.",
                 false, true));
+        addAutomationActivities();
+    }
+
+    private void addAutomationActivities() {
+        add(new ActivitySpec(BROWSER_ACTIONS, "Browser actions", "Automation",
+                "Runs browser steps on a registered worker, in a fresh browser, and keeps screenshots as evidence.",
+                List.of(NEXT), null,
+                List.of(field("startUrl", "Start URL", FieldKind.EXPRESSION, true, "STRING", "http or https."),
+                        field("steps", "Steps", FieldKind.BROWSER_STEPS, true, null,
+                                "Up to 100 steps. Selectors are Playwright selectors, values are expressions."),
+                        select("browser", "Browser", List.of("chrome", "msedge"), "chrome"),
+                        select("display", "Display", List.of("headless", "visible"), "headless"),
+                        field("pool", "Worker pool", FieldKind.TEXT, false, null,
+                                "Only workers of this pool take the task. Empty: any pool."),
+                        field("resultVariable", "Store result in", FieldKind.VARIABLE_REF, false, null,
+                                "An OBJECT or ANY variable; receives {extracted, url, title}.")),
+                Runtime.EXECUTABLE,
+                "Runs on a registered worker with the browser capability. Debug runs stop here because they have no"
+                        + " workers.",
+                true, true));
+    }
+
+    private static Map<String, List<Boolean>> browserStepActions() {
+        // action -> [needs selector, needs value]
+        Map<String, List<Boolean>> m = new LinkedHashMap<>();
+        m.put("goto", List.of(false, true));
+        m.put("click", List.of(true, false));
+        m.put("fill", List.of(true, true));
+        m.put("select", List.of(true, true));
+        m.put("check", List.of(true, false));
+        m.put("press", List.of(true, true));
+        m.put("waitFor", List.of(true, false));
+        m.put("expectText", List.of(true, true));
+        m.put("expectVisible", List.of(true, false));
+        m.put("extractText", List.of(true, false));
+        m.put("screenshot", List.of(false, false));
+        return java.util.Collections.unmodifiableMap(m);
     }
 
     public List<ActivitySpec> all() {

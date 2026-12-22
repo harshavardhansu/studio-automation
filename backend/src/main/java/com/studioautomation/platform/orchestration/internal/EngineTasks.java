@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class EngineTasks {
 
-    enum Kind { ADVANCE, TIMEOUT, FIRE_TRIGGER, DISPATCH_QUEUE }
+    enum Kind { ADVANCE, TIMEOUT, FIRE_TRIGGER, DISPATCH_QUEUE, WORKER_LEASE }
 
     record Task(UUID id, Kind kind, UUID tenantId, UUID subjectId, OffsetDateTime dueAt, int attempts) {
     }

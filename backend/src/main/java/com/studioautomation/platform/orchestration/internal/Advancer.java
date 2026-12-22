@@ -163,7 +163,9 @@ class Advancer {
                     ExecutionLifecycle.ENGINE);
             case FAILED -> {
                 var f = trace.error();
-                lifecycle.finish(e, ExecutionStatus.FAILED, null, ExecutionLifecycle.error(f.code(), f.message(), f.nodeId()),
+                // A worker lost during a step: the target system may have changed (ADR-0007).
+                ExecutionStatus end = "OutcomeUnknown".equals(f.code()) ? ExecutionStatus.UNKNOWN : ExecutionStatus.FAILED;
+                lifecycle.finish(e, end, null, ExecutionLifecycle.error(f.code(), f.message(), f.nodeId()),
                         f.code() + ": " + f.message(), ExecutionLifecycle.ENGINE);
             }
             case SUSPENDED -> suspend(e, trace, host);

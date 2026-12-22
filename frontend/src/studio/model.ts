@@ -231,6 +231,7 @@ export const categoryColors: Record<string, string> = {
   Reuse: 'teal',
   Integration: 'orange',
   People: 'yellow',
+  Automation: 'cyan',
 }
 
 function shorten(value: unknown, length = 38): string {
@@ -271,6 +272,10 @@ export function nodeSummary(node: WorkflowNode): string {
       return shorten(`${String(c.method ?? 'GET')} ${String(c.url ?? '')}`)
     case 'humanApproval':
       return shorten(c.title)
+    case 'browserActions': {
+      const steps = Array.isArray(c.steps) ? c.steps.length : 0
+      return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.startUrl ?? '')}`)
+    }
     case 'end': {
       const outputs = c.outputs && typeof c.outputs === 'object' ? Object.keys(c.outputs) : []
       return outputs.length ? `Sets ${outputs.join(', ')}` : ''

@@ -61,6 +61,7 @@ export type FieldKind =
   | 'RESULT_MAPPINGS'
   | 'ROLE_REF'
   | 'CREDENTIAL_REF'
+  | 'BROWSER_STEPS'
 
 export type PortSpec = { name: string; label: string; kind: 'FLOW' | 'REGION' }
 export type FieldSpec = {

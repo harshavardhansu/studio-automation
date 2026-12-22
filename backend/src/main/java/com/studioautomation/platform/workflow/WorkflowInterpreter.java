@@ -387,7 +387,8 @@ public final class WorkflowInterpreter {
             } catch (SuspendSignal suspend) {
                 String stepKey = key(frame, locals, node);
                 boolean waitsItself = suspend.originKey != null
-                        && (suspend.originKey.equals(stepKey) || suspend.originKey.startsWith(stepKey + "#"));
+                        && (suspend.originKey.equals(stepKey) || suspend.originKey.startsWith(stepKey + "#")
+                            || suspend.originKey.startsWith(stepKey + "@"));
                 record(frame, node, locals, waitsItself ? StepStatus.WAITING : StepStatus.RUNNING, null,
                         waitsItself ? suspend.detail : "Waiting for activities inside it", null, started, index);
                 throw suspend;
@@ -544,6 +545,9 @@ public final class WorkflowInterpreter {
                 case ActivityCatalog.HUMAN_APPROVAL -> {
                     return approval(frame, node, locals);
                 }
+                case ActivityCatalog.BROWSER_ACTIONS -> {
+                    return browser(frame, node, locals);
+                }
                 default -> {
                     ActivitySpec spec = catalog.find(node.type()).orElseThrow();
                     throw new Stop(host == null ? "NotAvailableInDebugRun" : "ActivityNotAvailable",
@@ -642,6 +646,115 @@ public final class WorkflowInterpreter {
             return new Outcome(StepStatus.COMPLETED, approved ? "approved" : "rejected",
                     (approved ? "Approved" : "Rejected") + " by " + resolution.get("decidedBy")
                             + (String.valueOf(comment).isBlank() ? "" : ": " + comment));
+        }
+
+        /**
+         * Browser actions: a durable wait for a worker (ADR-0007). Every expression is evaluated here,
+         * so the worker receives concrete values and replays reproduce the same task. A FAILED result
+         * is a normal, catchable workflow error and may be retried; an UNKNOWN result stops the
+         * execution, because the target system may have changed.
+         */
+        Outcome browser(Frame frame, Node node, Locals locals) {
+            if (host == null) {
+                throw new Stop("NotAvailableInDebugRun", "Browser actions run on a registered worker, so debug runs stop"
+                        + " here. Start an execution to run them.", node.id());
+            }
+            String startUrl = (String) coerce(DataType.STRING, evaluate(frame, node, Config.string(node, "startUrl"),
+                    locals), "Start URL", node.id(), false);
+            if (!startUrl.matches("^https?://\\S+$")) {
+                throw new Fault("InvalidUrl", "The start URL must be an http or https URL: " + startUrl, node.id());
+            }
+            List<Map<String, Object>> steps = new ArrayList<>();
+            for (Map<String, Object> s : Config.list(node, "steps")) {
+                Map<String, Object> step = new LinkedHashMap<>();
+                step.put("action", String.valueOf(s.get("action")));
+                if (s.get("selector") instanceof String selector && !selector.isBlank()) {
+                    step.put("selector", selector);
+                }
+                if (s.get("value") instanceof String expr && !expr.isBlank()) {
+                    step.put("value", coerce(DataType.STRING, evaluate(frame, node, expr, locals), "Step value",
+                            node.id(), false));
+                }
+                if (s.get("name") instanceof String name && !name.isBlank()) {
+                    step.put("name", name);
+                }
+                steps.add(step);
+            }
+            String browser = Config.string(node, "browser").isBlank() ? "chrome" : Config.string(node, "browser");
+            boolean headless = !"visible".equals(Config.string(node, "display"));
+            Map<String, Object> task = new LinkedHashMap<>();
+            task.put("type", "browser");
+            task.put("startUrl", startUrl);
+            task.put("browser", browser);
+            task.put("headless", headless);
+            task.put("steps", steps);
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("capability", "browser");
+            String pool = Config.string(node, "pool");
+            if (!pool.isBlank()) {
+                details.put("pool", pool.strip());
+            }
+            details.put("interactive", !headless);
+            details.put("task", task);
+
+            RetryPolicy retry = node.errorPolicy() == null ? null : node.errorPolicy().retry();
+            Integer timeout = node.errorPolicy() == null ? null : node.errorPolicy().timeoutSeconds();
+            int attempts = retry == null ? 1 : retry.maxAttempts();
+            String stepKey = key(frame, locals, node);
+            Fault last = null;
+            for (int attempt = 1; attempt <= attempts; attempt++) {
+                if (attempt > 1 && retry.initialIntervalSeconds() > 0) {
+                    long wait = Math.round(retry.initialIntervalSeconds() * Math.pow(retry.backoffCoefficient(), attempt - 2));
+                    awaitOrSuspend(new ExecutionHost.WaitRequest(stepKey + "#retry" + attempt, ExecutionHost.WaitKind.TIMER,
+                            node.id(), node.displayName(), wait, Map.of("attempt", attempt)),
+                            "Waiting " + wait + " s before attempt " + attempt);
+                }
+                String deadlineKey = stepKey + "#deadline" + attempt;
+                if (timeout != null && timeout > 0
+                        && host.await(new ExecutionHost.WaitRequest(deadlineKey, ExecutionHost.WaitKind.DEADLINE, node.id(),
+                        node.displayName(), timeout, Map.of("attempt", attempt))).isPresent()) {
+                    last = new Fault("Timeout", node.displayName() + " did not finish within " + timeout + " s.", node.id());
+                    continue;
+                }
+                Map<String, Object> request = new LinkedHashMap<>(details);
+                request.put("attempt", attempt);
+                Map<String, Object> result = awaitOrSuspend(new ExecutionHost.WaitRequest(stepKey + "@" + attempt,
+                        ExecutionHost.WaitKind.WORKER, node.id(), node.displayName(), 0, request),
+                        "Waiting for a worker (" + steps.size() + " browser steps)");
+                if (timeout != null && timeout > 0) {
+                    host.release(deadlineKey);
+                }
+                String status = String.valueOf(result.get("status"));
+                String worker = String.valueOf(result.getOrDefault("workerName", "a worker"));
+                Map<String, Object> error = result.get("error") instanceof Map<?, ?> m ? stringMap(m) : Map.of();
+                String message = String.valueOf(error.getOrDefault("message", "No details were reported."));
+                if ("UNKNOWN".equals(status)) {
+                    throw new Stop("OutcomeUnknown", "The outcome of '" + node.displayName() + "' on " + worker
+                            + " is unknown: " + message + " Check the target system before running it again.", node.id());
+                }
+                if (!"SUCCEEDED".equals(status)) {
+                    String code = String.valueOf(error.getOrDefault("code", "BrowserActionFailed"));
+                    last = new Fault(code.matches("^[A-Za-z][A-Za-z0-9]{0,63}$") ? code : "BrowserActionFailed",
+                            node.displayName() + " failed on " + worker + ": " + message, node.id());
+                    continue;
+                }
+                Map<String, Object> outputs = result.get("outputs") instanceof Map<?, ?> m ? stringMap(m) : Map.of();
+                String resultVariable = Config.string(node, "resultVariable");
+                if (!resultVariable.isBlank()) {
+                    frame.globals.put(resultVariable, coerce(DataType.OBJECT, outputs, "Browser result", node.id(), false));
+                }
+                Object evidence = result.get("evidenceCount");
+                String retried = attempt > 1 ? " after " + attempt + " attempts" : "";
+                return Outcome.next("Ran " + steps.size() + " browser steps on " + worker + retried
+                        + (evidence == null ? "" : "; " + evidence + " evidence files"));
+            }
+            throw last;
+        }
+
+        static Map<String, Object> stringMap(Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((k, v) -> copy.put(String.valueOf(k), v));
+            return copy;
         }
 
         void initializeChild(Frame child, Map<String, Object> inputs, Node caller) {

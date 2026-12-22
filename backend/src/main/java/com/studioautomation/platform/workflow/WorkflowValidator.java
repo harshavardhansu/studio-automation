@@ -324,6 +324,7 @@ public final class WorkflowValidator {
                     // checked with the whole activity (checkSwitch, checkEnd, checkInvoke)
                 }
                 case HEADERS -> checkHeaders(node, field, value, scope);
+                case BROWSER_STEPS -> checkBrowserSteps(node, field, value, scope);
                 case AUTOMATION_REF -> {
                     if (!(value instanceof String s) || parseUuid(s) == null) {
                         error("invalid-reference", where + " must reference an automation.", node.id(), field.name());
@@ -346,7 +347,7 @@ public final class WorkflowValidator {
 
         void checkVariableRefType(Node node, FieldSpec field, Variable variable) {
             DataType required = switch (node.type()) {
-                case ActivityCatalog.HTTP_REQUEST -> DataType.OBJECT;
+                case ActivityCatalog.HTTP_REQUEST, ActivityCatalog.BROWSER_ACTIONS -> DataType.OBJECT;
                 case ActivityCatalog.HUMAN_APPROVAL -> DataType.STRING;
                 default -> null;
             };
@@ -396,6 +397,62 @@ public final class WorkflowValidator {
                 }
                 expression(e, scope, variables.get(name).type(), node.id(), field.name(),
                         "'" + node.displayName() + "' assignment to '" + name + "'");
+            }
+        }
+
+        void checkBrowserSteps(Node node, FieldSpec field, Object value, Map<String, DataType> scope) {
+            if (!(value instanceof List<?> list)) {
+                wrongType(node, field, "a list of steps");
+                return;
+            }
+            String where = "'" + node.displayName() + "'";
+            if (list.size() > ActivityCatalog.MAX_BROWSER_STEPS) {
+                error("too-many-steps", where + " may have at most " + ActivityCatalog.MAX_BROWSER_STEPS + " steps.",
+                        node.id(), field.name());
+            }
+            Set<String> names = new HashSet<>();
+            int index = 0;
+            for (Object item : list) {
+                index++;
+                String step = where + " step " + index;
+                if (!(item instanceof Map<?, ?> s)) {
+                    error("invalid-step", step + " is not a step.", node.id(), field.name());
+                    continue;
+                }
+                Object action = s.get("action");
+                List<Boolean> needs = action instanceof String a ? ActivityCatalog.BROWSER_STEP_ACTIONS.get(a) : null;
+                if (needs == null) {
+                    error("invalid-step", step + ": action must be one of " + ActivityCatalog.BROWSER_STEP_ACTIONS.keySet()
+                            + ".", node.id(), field.name());
+                    continue;
+                }
+                Object selector = s.get("selector");
+                if (needs.get(0)) {
+                    if (!(selector instanceof String sel) || sel.isBlank()) {
+                        error("required", step + " (" + action + ") needs a selector.", node.id(), field.name());
+                    } else if (sel.length() > 1000) {
+                        error("too-long", step + ": the selector may be at most 1000 characters.", node.id(), field.name());
+                    }
+                }
+                Object expr = s.get("value");
+                if (needs.get(1)) {
+                    if (expr instanceof String e && !e.isBlank()) {
+                        expression(e, scope, DataType.STRING, node.id(), field.name(), step + " value");
+                    } else {
+                        error("required", step + " (" + action + ") needs a value.", node.id(), field.name());
+                    }
+                }
+                if ("extractText".equals(action) || "screenshot".equals(action)) {
+                    Object name = s.get("name");
+                    if (!(name instanceof String n) || !IDENTIFIER.matcher(n).matches()) {
+                        if ("extractText".equals(action) || name != null && !"".equals(name)) {
+                            error("invalid-name", step + ": the name must be a valid name (letters, digits, '_').",
+                                    node.id(), field.name());
+                        }
+                    } else if ("extractText".equals(action) && !names.add(n)) {
+                        error("duplicate-name", step + ": '" + n + "' is extracted twice.", node.id(), field.name());
+                    }
+                }
             }
         }
 

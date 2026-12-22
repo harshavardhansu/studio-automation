@@ -35,5 +35,25 @@ services:
     volumes:
       - ./infra/keycloak/realm-studio-automation.json:/opt/keycloak/data/import/realm-studio-automation.json:ro
 
+  vault:
+    # Credential values (ADR-0008). LOCAL DEVELOPMENT setup: start.sh initializes and unseals Vault
+    # itself and keeps the unseal key in the vault-data volume. Not a production configuration.
+    image: hashicorp/vault:2.2.2
+    entrypoint: ["/bin/sh", "/vault/config/start.sh"]
+    environment:
+      STUDIO_VAULT_SECRET_ID: ${STUDIO_VAULT_SECRET_ID:?Set STUDIO_VAULT_SECRET_ID in .env}
+      SKIP_SETCAP: "true"
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - vault-data:/vault/file
+      - ./infra/vault:/vault/config:ro
+    healthcheck:
+      test: ["CMD-SHELL", "VAULT_ADDR=http://127.0.0.1:8200 vault status >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
 volumes:
   postgres-data:
+  vault-data:

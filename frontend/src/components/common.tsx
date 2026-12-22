@@ -104,6 +104,16 @@ const statusColors: Record<string, string> = {
   SKIPPED_CALENDAR: 'gray',
   ENABLED: 'green',
   UPDATED: 'blue',
+  // Workers and worker tasks
+  ONLINE: 'green',
+  OFFLINE: 'gray',
+  MAINTENANCE: 'yellow',
+  QUARANTINED: 'red',
+  REVOKED: 'dark',
+  PENDING_REGISTRATION: 'blue',
+  ASSIGNED: 'indigo',
+  ATTENDED: 'cyan',
+  UNATTENDED: 'gray',
 }
 
 export function StatusBadge({ value }: { value: string }) {

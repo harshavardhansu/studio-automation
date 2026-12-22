@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Acme Supplier Portal</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; }
+    header { background: #1f3a5f; color: white; padding: 14px 24px; font-size: 18px; }
+    main { max-width: 520px; margin: 32px auto; background: white; padding: 24px 28px; border-radius: 8px;
+           box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    label { display: block; margin: 12px 0 4px; font-size: 14px; }
+    input, select { width: 100%; padding: 8px; box-sizing: border-box; font-size: 14px; }
+    .check { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+    .check input { width: auto; }
+    button { margin-top: 18px; padding: 10px 18px; background: #1f6feb; color: white; border: 0; border-radius: 6px;
+             font-size: 14px; cursor: pointer; }
+    #result { margin-top: 18px; padding: 12px; border-radius: 6px; }
+    .ok { background: #e6f4ea; color: #1e4620; } .err { background: #fdecea; color: #611a15; }
+  </style>
+</head>
+<body>
+<!-- A controlled target system for local worker demos (ADR-0007). Nothing is sent anywhere:
+     the "registration" happens in the page itself. -->
+<header>Acme Supplier Portal — vendor registration (demo)</header>
+<main>
+  <form id="vendor" onsubmit="return false">
+    <label for="name">Company name</label>
+    <input id="name" autocomplete="off">
+    <label for="country">Country</label>
+    <select id="country">
+      <option value="">Choose…</option><option value="IN">India</option><option value="DE">Germany</option>
+      <option value="US">United States</option>
+    </select>
+    <label for="email">Accounts payable email</label>
+    <input id="email" autocomplete="off">
+    <div class="check"><input type="checkbox" id="terms"><label for="terms" style="margin:0">I accept the supplier terms</label></div>
+    <button id="submit" type="button">Register vendor</button>
+  </form>
+  <div id="result" hidden></div>
+</main>
+<script>
+  document.getElementById('submit').addEventListener('click', () => {
+    const r = document.getElementById('result');
+    const name = document.getElementById('name').value.trim();
+    const country = document.getElementById('country').value;
+    const email = document.getElementById('email').value.trim();
+    const problems = [];
+    if (!name) problems.push('Company name is required.');
+    if (!country) problems.push('Choose a country.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) problems.push('Enter a valid email.');
+    if (!document.getElementById('terms').checked) problems.push('Accept the supplier terms.');
+    r.hidden = false;
+    if (problems.length) { r.className = 'err'; r.textContent = problems.join(' '); return; }
+    r.className = 'ok';
+    r.textContent = 'Processing…';
+    setTimeout(() => {
+      let hash = 0;
+      for (const c of name + country) hash = (hash * 31 + c.charCodeAt(0)) % 9000;
+      r.innerHTML = 'Registered <b id="registered-name"></b>. Reference: <span id="reference">VEN-' + (1000 + hash) + '</span>';
+      document.getElementById('registered-name').textContent = name;
+    }, 800);
+  });
+</script>
+</body>
+</html>

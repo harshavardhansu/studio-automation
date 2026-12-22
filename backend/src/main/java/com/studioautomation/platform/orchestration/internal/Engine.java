@@ -40,6 +40,7 @@ public class Engine implements SmartLifecycle {
     private final Advancer advancer;
     private final QueueService queues;
     private final TriggerService triggers;
+    private final WorkerTasks workerTasks;
     private final ExecutionLifecycle lifecycle;
     private final EngineProperties properties;
     private volatile boolean running;
@@ -48,12 +49,14 @@ public class Engine implements SmartLifecycle {
     private OffsetDateTime lastHeartbeat;
 
     Engine(JdbcClient jdbc, EngineTasks tasks, Advancer advancer, QueueService queues, TriggerService triggers,
+           WorkerTasks workerTasks,
            ExecutionLifecycle lifecycle, EngineProperties properties) {
         this.jdbc = jdbc;
         this.tasks = tasks;
         this.advancer = advancer;
         this.queues = queues;
         this.triggers = triggers;
+        this.workerTasks = workerTasks;
         this.lifecycle = lifecycle;
         this.properties = properties;
     }
@@ -208,6 +211,7 @@ public class Engine implements SmartLifecycle {
                     case TIMEOUT -> advancer.timeout(task.subjectId());
                     case DISPATCH_QUEUE -> queues.dispatch(task.subjectId());
                     case FIRE_TRIGGER -> triggers.fire(task.subjectId());
+                    case WORKER_LEASE -> workerTasks.checkLease(task.subjectId());
                 }
             });
             tasks.release(task.id(), nodeId);

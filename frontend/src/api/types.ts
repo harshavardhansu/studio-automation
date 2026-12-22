@@ -380,3 +380,71 @@ export type Trigger = {
 }
 
 export type TriggerEvent = { event: string; fireTime: string | null; executionId: string | null; detail: string; occurredAt: string }
+
+// Digital workforce (ADR-0007)
+export type WorkerState = 'PENDING_REGISTRATION' | 'REVOKED' | 'QUARANTINED' | 'OFFLINE' | 'MAINTENANCE' | 'ONLINE'
+
+export type Worker = {
+  id: string
+  name: string
+  description: string
+  pool: string
+  registration: 'PENDING_REGISTRATION' | 'ACTIVE' | 'REVOKED'
+  state: WorkerState
+  maintenance: boolean
+  quarantined: boolean
+  quarantineReason: string | null
+  consecutiveFailures: number
+  capabilities: string[]
+  agentVersion: string | null
+  os: string | null
+  hostName: string | null
+  sessionType: 'ATTENDED' | 'UNATTENDED' | null
+  slots: number
+  registeredAt: string | null
+  heartbeatAt: string | null
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export type CreatedWorker = { worker: Worker; registrationKey: string; registrationKeyExpiresAt: string }
+
+export type WorkerEvent = {
+  id: string
+  event: string
+  message: string
+  details: Record<string, unknown>
+  actor: string
+  occurredAt: string
+}
+
+export type WorkerTask = {
+  id: string
+  executionId: string
+  nodeId: string
+  label: string
+  capability: string
+  pool: string | null
+  status: 'QUEUED' | 'ASSIGNED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED'
+  workerId: string | null
+  assignments: number
+  payload: Record<string, unknown>
+  result: Record<string, unknown> | null
+  createdAt: string
+  assignedAt: string | null
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export type Evidence = {
+  id: string
+  workerTaskId: string
+  workerId: string
+  kind: 'SCREENSHOT' | 'LOG'
+  name: string
+  contentType: string
+  sizeBytes: number
+  sha256: string
+  createdAt: string
+}

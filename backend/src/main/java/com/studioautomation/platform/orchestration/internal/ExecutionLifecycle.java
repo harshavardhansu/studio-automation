@@ -123,6 +123,7 @@ class ExecutionLifecycle {
                         update execution_wait set status = 'CANCELLED'
                          where tenant_id = :t and execution_id = :e and status = 'PENDING'""")
                 .param("t", TenantContext.require()).param("e", e.id()).update();
+        WorkerTasks.cancelForExecution(jdbc, e.id(), now());
         tasks.cancel(Kind.ADVANCE, e.id());
         tasks.cancel(Kind.TIMEOUT, e.id());
         Map<String, Object> details = new LinkedHashMap<>();

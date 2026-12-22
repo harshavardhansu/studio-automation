@@ -25,6 +25,7 @@ import type { Execution, ExecutionDetail, ExecutionLog, ExecutionStep } from '..
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { formatDuration, triggerLabel } from '../components/executions'
+import { EvidencePanel } from '../components/EvidencePanel'
 
 const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'UNKNOWN', 'NEEDS_REVIEW']
 
@@ -335,6 +336,7 @@ export function ExecutionDetailPage() {
                 <Tabs.Tab value="logs">Logs {logs.data ? `(${logs.data.length})` : ''}</Tabs.Tab>
                 <Tabs.Tab value="timeline">Lifecycle ({transitions.length})</Tabs.Tab>
                 <Tabs.Tab value="waits">Waits ({waits.length})</Tabs.Tab>
+                <Tabs.Tab value="evidence">Workers & evidence</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="steps" pt="md">
                 <QueryState query={steps}>{(s) => <StepsTable steps={s} />}</QueryState>
@@ -406,6 +408,9 @@ export function ExecutionDetailPage() {
                     </Table.Tbody>
                   </Table>
                 )}
+              </Tabs.Panel>
+              <Tabs.Panel value="evidence" pt="md">
+                <EvidencePanel tenantId={tenantId} executionId={executionId} />
               </Tabs.Panel>
             </Tabs>
           </Stack>

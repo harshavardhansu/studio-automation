@@ -136,6 +136,9 @@ final class DurableHost implements ExecutionHost {
         if (request.kind() == WaitKind.APPROVAL) {
             newApprovals.add(id);
         }
+        if (request.kind() == WaitKind.WORKER) {
+            WorkerTasks.create(jdbc, json, execution, request, now);
+        }
         return Optional.ofNullable(resolution);
     }
 
@@ -167,6 +170,9 @@ final class DurableHost implements ExecutionHost {
         jdbc.sql("update execution_wait set status = 'CANCELLED' where id = :id and status = 'PENDING'")
                 .param("id", wait.id).update();
         wait.status = "CANCELLED";
+        if (wait.kind == WaitKind.WORKER) {
+            WorkerTasks.cancelForWait(jdbc, execution.id(), wait.key, now);
+        }
     }
 
     /** Cancels pending waits this replay did not ask for: the path that needed them has moved on. */
