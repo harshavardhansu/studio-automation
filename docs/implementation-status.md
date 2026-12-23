@@ -162,14 +162,14 @@ Client decision of 2026-12-22 ([ADR-0009](adr/0009-migration-to-python.md)). Che
 | Continuous integration for the Python code | VERIFIED: [run 51117090457](https://github.com/harshavardhansu/studio-automation/actions/runs/51117090457) on 2026-12-22, backend 820 and worker 50 passed, none skipped |
 | Performance compared with Java | UNKNOWN: not measured |
 
-## Phase 5 — Enterprise Connectors and Integration Platform: in progress
+## Phase 5 — Enterprise Connectors and Integration Platform: built, not yet reviewed by the client
 
-Started 2026-12-22. Design: [ADR-0011](adr/0011-connector-framework.md). Evidence and open points: [progress report](reports/phase-5-progress.md).
+Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.md). Evidence and open points: [Phase 5 report](reports/phase-5-report.md). The exit criterion is met against test servers.
 
 | Item | State |
 |---|---|
 | Connector framework, connections, tests and monitoring, Connections page | VERIFIED: `test_connections.py`, `test_connector_contract.py` and live |
-| SQL connector | VERIFIED for PostgreSQL and MySQL 8.4 (MySQL in CI only). MariaDB: UNVERIFIED |
+| SQL connector | VERIFIED for PostgreSQL, SQL Server 2022 and MySQL 8.4 (MySQL in CI only). MariaDB: UNVERIFIED |
 | Email connector (SMTP, IMAP) | VERIFIED against a test server without encryption |
 | SFTP connector | VERIFIED against OpenSSH 10.3 and live. Design: [ADR-0013](adr/0013-sftp-connector.md) |
 | OAuth2 credentials (secret or certificate) and the Microsoft 365 connector | SIMULATED: tested against a stand-in only. Design: [ADR-0012](adr/0012-oauth2-and-microsoft-365.md); to finish: [setup guide and checklist](operations/microsoft-365.md) |

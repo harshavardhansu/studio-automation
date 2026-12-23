@@ -40,8 +40,8 @@ A **connection** is a tenant resource: one configured use of a connector, for ex
 
 ### 5. First connectors
 
-- **SQL database** (PostgreSQL, MySQL and MariaDB):
-  - `query` runs in a read-only transaction.
+- **SQL database** (PostgreSQL, MySQL, MariaDB and Microsoft SQL Server):
+  - `query` runs in a read-only transaction. SQL Server has none: there, words that change data are refused and nothing is ever committed. The database user's rights are the real protection.
   - `execute` and `executeMany` run in one transaction. With an expected number of rows, a different number rolls the change back.
   - The statement is fixed text in the workflow. Data goes in as bound parameters (`:name`), so it can never become SQL.
 - **Email** (SMTP and IMAP with user name and password): `send`, `search`, `markRead` and `move`. An optional list of recipient domains limits where mail may go. If one recipient is refused, nothing is sent.
@@ -51,4 +51,5 @@ A **connection** is a tenant resource: one configured use of a connector, for ex
 
 - Connectors are installed with the platform and the worker program. There is no store, and tenants cannot upload their own.
 - Not covered yet: OAuth2 and certificate sign-in. Microsoft 365 and Gmail generally require OAuth2 for mail, so they are not supported by the email connector.
-- SQL Server and Oracle need their own drivers and test databases and are not included.
+- **SQL Server** (added on 2026-12-23) uses python-tds, because Microsoft's own driver must be installed separately on every worker. Four parts of it are replaced: TLS, waiting without a limit, repeated connection attempts and redirects to other servers. Its version is therefore pinned. Only SQL sign-in is supported.
+- Oracle needs its own driver and test database and is not included.

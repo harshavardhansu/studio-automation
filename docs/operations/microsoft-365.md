@@ -51,7 +51,7 @@ Use `read` instead of `write` if the robot only reads files.
 
 ## 5. Checklist for the first real test
 
-The connector counts as complete only when all of these have passed with a real tenant. Record the date and the results in the [progress report](../reports/phase-5-progress.md).
+The connector counts as complete only when all of these have passed with a real tenant. Record the date and the results in the [Phase 5 report](../reports/phase-5-report.md).
 
 - [ ] The connection test names the inbox and the site.
 - [ ] A connection to another mailbox is refused with *AccessDenied*. The same for another site.
