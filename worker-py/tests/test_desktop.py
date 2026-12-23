@@ -121,6 +121,30 @@ def test_the_last_step_may_close_the_application() -> None:
 
 
 @needs_desktop
+def test_a_window_that_is_still_closing_does_not_spoil_a_finished_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The picture is taken while the last step's window disappears, or cannot be taken at all."""
+    take, attempts = desktop._visible_frame, []
+
+    def closing(window: int, failures: int) -> tuple[int, int, int, int]:
+        attempts.append(window)
+        if len(attempts) <= failures:
+            raise StepFailed("DesktopActionFailed", "the window was closed.")
+        return take(window)
+
+    for failures, evidence in ((2, ["final"]), (99, [])):
+        attempts.clear()
+        monkeypatch.setattr(desktop, "_visible_frame", lambda w, failures=failures: closing(w, failures))
+        result = run(step("fill", "id=txtName", "done"), step("extractText", "id=txtName", name="name"))
+        assert result.succeeded and result.outputs["extracted"] == {"name": "done"}, (result.error_message, result.log)
+        assert [e.name for e in result.evidence] == evidence
+        assert any("no final screenshot: the window was closed." in line for line in result.log) is (not evidence)
+        # A picture that was asked for is a step like any other.
+        attempts.clear()
+        asked = run(step("screenshot", name="proof"))
+        assert (asked.succeeded, asked.error_code) == (False, "DesktopActionFailed")
+
+
+@needs_desktop
 def test_failures_are_explained_and_kept_as_screenshots() -> None:
     wrong = run(step("expectText", "id=lblResult", "SUP-"), timeout=2)
     assert wrong.error_code == "ExpectationFailed" and '"Nothing saved"' in wrong.error_message

@@ -185,12 +185,8 @@ class _Task:
                 current = f"step {index} ({' '.join(str(step[k]) for k in ('action', 'selector') if step.get(k))})"
                 self._note(current)
                 self._perform(step)
-            current = "final screenshot"
-            if not win32gui.IsWindow(self._window):  # the last step may have closed its window
-                self._window, self._shown = next(iter(self._own_windows()), 0), time.monotonic()
-            if self._window and (not steps or steps[-1].get("action") != "screenshot"):
-                self._screenshot("final")
             self._note(f"finished {len(steps)} steps")
+            self._final_screenshot(wanted=not steps or steps[-1].get("action") != "screenshot")
             return Result({"extracted": self._extracted,
                            "window": win32gui.GetWindowText(self._window) if self._window else ""},
                           evidence=self._evidence, log=self._log)
@@ -339,6 +335,22 @@ class _Task:
         self._evidence.append(Evidence("SCREENSHOT", name, image.getvalue()))
 
     # End
+
+    def _final_screenshot(self, wanted: bool) -> None:
+        """Every step is done, so a missing picture is only noted: reporting a failure here could make
+        the work happen twice. The last step often closes a window, which takes a moment."""
+        problem = ""
+        for _ in range(4):
+            if not win32gui.IsWindow(self._window):
+                self._window, self._shown = next(iter(self._own_windows()), 0), time.monotonic()
+            if not self._window or not wanted:
+                return
+            try:
+                return self._screenshot("final")
+            except (StepFailed, pywintypes.error, OSError) as e:
+                problem = str(e)
+                time.sleep(0.25)
+        self._note(f"no final screenshot: {problem}")
 
     def _failure(self, code: str, message: str, screenshot: bool = False) -> Result:
         self._note(f"failed: {message}")
