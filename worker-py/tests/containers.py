@@ -1,6 +1,6 @@
 """Real servers for the connector tests, in containers. Set STUDIO_CONNECTOR_TESTS=all (as CI does) to
-make every one of them mandatory; otherwise tests are skipped where Docker is missing, and the large
-MySQL image is not downloaded."""
+make every one of them mandatory. Otherwise tests are skipped where Docker is missing, and large images
+are downloaded only when they are named, for example STUDIO_CONNECTOR_TESTS=mysql,sqlserver."""
 
 import datetime
 import ipaddress
@@ -14,11 +14,18 @@ import docker
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 from testcontainers.core.container import DockerContainer
 
-ALL = os.environ.get("STUDIO_CONNECTOR_TESTS") == "all"
+_CHOSEN = os.environ.get("STUDIO_CONNECTOR_TESTS", "").split(",")
+ALL = "all" in _CHOSEN
+
+
+def need_large_image(name: str) -> None:
+    if not ALL and name not in _CHOSEN:
+        pytest.skip(f"the {name} image is downloaded only with STUDIO_CONNECTOR_TESTS={name} or all")
+    need_docker()
 
 
 def need_docker() -> None:
@@ -56,9 +63,9 @@ def server(container: DockerContainer, ready: Callable[[DockerContainer], Any]) 
         container.stop()
 
 
-def certificate() -> tuple[str, str]:
+def certificate(use_rsa: bool = False) -> tuple[str, str]:
     """A self-made authority's certificate for localhost, and its key, as PEM."""
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = rsa.generate_private_key(65537, 2048) if use_rsa else ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Connector test")])
     now = datetime.datetime.now(datetime.UTC)
     made = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())

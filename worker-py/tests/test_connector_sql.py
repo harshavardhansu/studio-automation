@@ -1,14 +1,17 @@
-"""The SQL connector against real PostgreSQL and MySQL servers."""
+"""The SQL connector against real PostgreSQL, MySQL and SQL Server servers."""
 
 import io
+import os
+import socket
 import tarfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import psycopg
 import pymysql
+import pytds
 import pytest
 from testcontainers.core.container import DockerContainer
 
@@ -16,8 +19,9 @@ from studio_worker.connectors import CONNECTORS
 from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.connectors.sdk import ConnectorError, Session
 from studio_worker.connectors.sql import SqlConnector, _MySql, _PostgreSql, _prepare
+from studio_worker.connectors.sqlserver import SqlServer
 from studio_worker.results import Context, Credential, Result
-from tests.containers import ALL, certificate, need_docker, server
+from tests.containers import certificate, need_docker, need_large_image, server
 
 PASSWORD = "p@ss 'word\" %s"
 SETUP = ("create table supplier (id int primary key, name varchar(50) not null unique, credit decimal(20,4), "
@@ -25,8 +29,10 @@ SETUP = ("create table supplier (id int primary key, name varchar(50) not null u
 
 
 class Db:
-    def __init__(self, kind: str, port: int, authority: str = "") -> None:
-        self.kind, self.port, self.authority = kind, port, authority
+    def __init__(self, kind: str, port: int, authority: str = "", slow: str = "",
+                 cut: Callable[[], object] | None = None) -> None:
+        """``slow``: a condition that takes many seconds. ``cut``: ends the connector's sessions."""
+        self.kind, self.port, self.authority, self.slow, self.cut = kind, port, authority, slow, cut
 
     def payload(self, operation: str, config: dict[str, Any], **inputs: Any) -> dict[str, Any]:
         return {"connector": "sql", "version": 1, "operation": operation, "timeoutSeconds": 10, "credential": {},
@@ -78,15 +84,18 @@ def postgresql() -> Iterator[Db]:
                 connection.execute("alter system set ssl = on")
                 connection.execute("select pg_reload_conf()")
 
+    def cut() -> None:
+        with psycopg.connect(host="localhost", port=int(container.get_exposed_port(5432)), user="robot",
+                             dbname="erp", password=PASSWORD) as c:
+            c.execute("select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'studio-worker'")
+
     with server(container, ready) as c:
-        yield Db("postgresql", int(c.get_exposed_port(5432)), public)
+        yield Db("postgresql", int(c.get_exposed_port(5432)), public, "pg_sleep(20) is not null", cut)
 
 
 @pytest.fixture(scope="module")
 def mysql() -> Iterator[Db]:
-    if not ALL:
-        pytest.skip("the MySQL image is downloaded only with STUDIO_CONNECTOR_TESTS=all")
-    need_docker()
+    need_large_image("mysql")
     container = (DockerContainer("mysql:8.4").with_env("MYSQL_USER", "robot").with_env("MYSQL_DATABASE", "erp")
                  .with_env("MYSQL_PASSWORD", "first-password").with_env("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
                  .with_exposed_ports(3306))
@@ -99,19 +108,63 @@ def mysql() -> Iterator[Db]:
             cursor.execute("alter user user() identified by %s", (PASSWORD,))
 
     with server(container, ready) as c:
-        yield Db("mysql", int(c.get_exposed_port(3306)))
+        yield Db("mysql", int(c.get_exposed_port(3306)), slow="sleep(20) = 0")
 
 
-def test_a_large_table_is_not_read_to_the_end(mysql: Db) -> None:
+@pytest.fixture(scope="module")
+def sqlserver(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Db]:
+    """The Developer edition, which may be used only for development and tests. The project's owner
+    accepted Microsoft's licence terms for that on 2026-12-23."""
+    need_large_image("sqlserver")
+    folder, (public, private) = tmp_path_factory.mktemp("certificate"), certificate(use_rsa=True)
+    (folder / "server.crt").write_text(public)
+    (folder / "server.key").write_text(private)
+    (folder / "mssql.conf").write_text("[network]\ntlscert = /certificate/server.crt\ntlsprotocols = 1.2\n"
+                                       "tlskey = /certificate/server.key\nforceencryption = 0\n")
+    for entry in (folder, *folder.iterdir()):
+        os.chmod(entry, 0o755)  # read by another account in the container
+    admin = "Admin-pass-1"
+    container = (DockerContainer("mcr.microsoft.com/mssql/server:2022-latest").with_env("ACCEPT_EULA", "Y")
+                 .with_env("MSSQL_PID", "Developer").with_env("MSSQL_SA_PASSWORD", admin)
+                 .with_volume_mapping(str(folder), "/certificate", "ro")
+                 .with_volume_mapping(str(folder / "mssql.conf"), "/var/opt/mssql/mssql.conf", "ro")
+                 .with_exposed_ports(1433))
+
+    def sql(text: str) -> None:
+        code, output = container.exec(["/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa",
+                                       "-P", admin, "-b", "-Q", text])
+        assert code == 0, output
+
+    def ready(_: DockerContainer) -> None:
+        quoted = PASSWORD.replace("'", "''")
+        table = SETUP.format(bytes="varbinary(50)", json="nvarchar(max)").replace("timestamp", "datetime2").replace(
+            "name varchar(50)", "name nvarchar(60)")
+        sql("if db_id('erp') is null create database erp")
+        sql(f"if suser_id('robot') is null create login robot with password = '{quoted}', check_policy = off")
+        sql(f"use erp; if object_id('supplier') is null exec('{table}'); if user_id('robot') is null begin "
+            "create user robot for login robot; grant select, insert, update, delete to robot end")
+
+    with server(container, ready) as c:
+        yield Db("sqlserver", int(c.get_exposed_port(1433)), public,
+                 # A plain count would not do: the server only looks for the first row then.
+                 "(select max(checksum(a.name, b.name, c.name)) from sys.all_objects a, sys.all_objects b, "
+                 "sys.all_objects c) is not null",
+                 lambda: sql("declare @s nvarchar(max) = ''; select @s += concat('kill ', session_id, ';') from "
+                             "sys.dm_exec_sessions where program_name = 'studio-worker'; exec(@s)"))
+
+
+@pytest.mark.parametrize("name", ["mysql", "sqlserver"])
+def test_a_large_table_is_not_read_to_the_end(name: str, request: pytest.FixtureRequest) -> None:
+    db: Db = request.getfixturevalue(name)
     ten = "(select 0 n union select 1 union select 2 union select 3 union select 4 union select 5 union select 6 " \
           "union select 7 union select 8 union select 9)"
     joined = ", ".join(f"{ten} t{i}" for i in range(9))  # a thousand million rows
     begin = time.monotonic()
-    found = mysql.ok("query", statement=f"select t0.n as a, t8.n as b from {joined}", maxRows=3)
+    found = db.ok("query", statement=f"select t0.n as a, t8.n as b from {joined}", maxRows=3)
     assert (found["rowCount"], found["truncated"]) == (3, True) and time.monotonic() - begin < 5
 
 
-@pytest.fixture(params=["postgresql", "mysql"])
+@pytest.fixture(params=["postgresql", "mysql", "sqlserver"])
 def db(request: pytest.FixtureRequest) -> Db:
     database: Db = request.getfixturevalue(request.param)
     database.ok("execute", statement="delete from supplier")
@@ -146,6 +199,12 @@ def test_reading_is_limited_and_cannot_change_data(db: Db) -> None:
     if db.kind == "postgresql":  # a change hidden in a WITH is stopped by the read-only transaction
         hidden = db.run("query", statement="with d as (delete from supplier returning id) select * from d")
         assert hidden.error_code == "SqlError"
+    if db.kind == "sqlserver":  # which SQL Server does not have
+        for statement in ("with d as (select id from supplier) delete from d", "select * into copy from supplier",
+                          "with d as (select id from supplier) delete d output deleted.id"):
+            assert db.run("query", statement=statement).error_code == "InvalidInput", statement
+        assert db.ok("query", statement="select 'delete' as [into], id as [update] from supplier where id = 0 "
+                                        "-- insert")["rows"] == [{"into": "delete", "update": 0}]
     assert db.count() == 5
 
 
@@ -162,28 +221,27 @@ def test_a_failed_change_leaves_nothing_behind(db: Db) -> None:
 
 
 def test_slow_statements_are_stopped(db: Db) -> None:
-    sleep = "select pg_sleep(20)" if db.kind == "postgresql" else "select sleep(20) as s"
-    payload = {**db.payload("query", {}, statement=sleep), "timeoutSeconds": 1}
+    db.ok("execute", statement=INSERT, parameters={"id": 1, "name": "one", "credit": 1})
     credential = Credential("BASIC", None, ["localhost"], {"username": "robot", "password": PASSWORD})
-    begin = time.monotonic()
-    result = ConnectorRunner(CONNECTORS).run(payload, Context(lambda: False, lambda: credential))
-    assert result.error_code == "OperationTimeout", result.error_message
-    assert time.monotonic() - begin < 8
+    for operation, statement in (("query", f"select id from supplier where {db.slow}"),
+                                 ("execute", f"update supplier set credit = 9 where {db.slow}")):
+        payload = {**db.payload(operation, {}, statement=statement), "timeoutSeconds": 2}
+        begin = time.monotonic()
+        result = ConnectorRunner(CONNECTORS).run(payload, Context(lambda: False, lambda: credential))
+        assert (result.error_code, result.unknown) == ("OperationTimeout", False), result.error_message
+        assert time.monotonic() - begin < 9
+    assert db.ok("query", statement="select credit from supplier")["rows"] == [{"credit": 1}]
 
 
 def test_a_connection_lost_before_the_commit_changes_nothing(db: Db) -> None:
-    if db.kind == "mysql":
+    if db.cut is None:
         pytest.skip("the test user may not end its own sessions in MySQL")
     db.ok("execute", statement=INSERT, parameters={"id": 1, "name": "one", "credit": 1})
-
-    def cut() -> None:
-        time.sleep(1)
-        with psycopg.connect(host="localhost", port=db.port, user="robot", dbname="erp", password=PASSWORD) as c:
-            c.execute("select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'studio-worker'")
-
-    threading.Thread(target=cut).start()
-    slow = db.run("execute", statement="update supplier set credit = 9 where pg_sleep(4) is not null")
-    assert (slow.error_code, slow.unknown) == ("SqlError", False)
+    timer = threading.Timer(1.5, db.cut)
+    timer.start()
+    slow = db.run("execute", statement=f"update supplier set credit = 9 where {db.slow}")
+    timer.join()
+    assert (slow.error_code, slow.unknown) == ("SqlError", False), slow.error_message
     assert db.ok("query", statement="select credit from supplier")["rows"] == [{"credit": 1}]
 
 
@@ -197,6 +255,18 @@ def test_a_connection_lost_during_the_commit_is_unknown(postgresql: Db, monkeypa
     assert (result.error_code, result.unknown, result.body()["status"]) == ("ConnectionFailed", True, "UNKNOWN")
 
 
+def test_a_lost_answer_to_the_commit_of_sql_server_is_unknown(sqlserver: Db, monkeypatch: pytest.MonkeyPatch) -> None:
+    commit = pytds.connection.NonMarsConnection.commit
+    for problem in (ConnectionResetError("reset"), TimeoutError("timed out"), pytds.InterfaceError("closed")):
+        def lose(self: Any, problem: Exception = problem) -> None:
+            commit(self)
+            raise problem
+
+        monkeypatch.setattr(pytds.connection.NonMarsConnection, "commit", lose)
+        result = sqlserver.run("execute", statement="update supplier set credit = 1")
+        assert (result.error_code, result.body()["status"]) == ("ConnectionFailed", "UNKNOWN"), problem
+
+
 def test_connection_tests(db: Db) -> None:
     works, message = db.check()
     assert works and message.startswith("Signed in. Server:")
@@ -206,12 +276,25 @@ def test_connection_tests(db: Db) -> None:
     assert not db.check(port=1)[0]
 
 
-def test_certificates_are_checked(postgresql: Db) -> None:
-    assert postgresql.check(tls="verify", caCertificate=postgresql.authority)[0]
-    refused, why = postgresql.check(tls="verify")
+@pytest.mark.parametrize("name", ["postgresql", "sqlserver"])
+def test_certificates_are_checked(name: str, request: pytest.FixtureRequest) -> None:
+    db: Db = request.getfixturevalue(name)
+    assert db.check(tls="verify", caCertificate=db.authority) == db.check(tls="encrypt")
+    assert db.check(tls="encrypt")[0]
+    refused, why = db.check(tls="verify")
     assert not refused and "certificate verify failed" in why
-    assert postgresql.check(tls="encrypt")[0]
-    assert "not valid PEM" in postgresql.check(tls="verify", caCertificate="nonsense")[1]
+    assert "not valid PEM" in db.check(tls="verify", caCertificate="nonsense")[1]
+
+
+def test_the_name_in_the_certificate_of_sql_server_is_checked(sqlserver: Db, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same server under a name that its certificate does not have."""
+    lookup = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: lookup(
+        "127.0.0.1" if host == "erp.example.com" else host, *a, **k))
+    credential = Credential("BASIC", None, ["erp.example.com"], {"username": "robot", "password": PASSWORD})
+    payload = sqlserver.payload("", {"host": "erp.example.com", "tls": "verify", "caCertificate": sqlserver.authority})
+    works, why = ConnectorRunner(CONNECTORS).check(payload, lambda: credential)
+    assert not works and "erp.example.com" in why and "certificate verify failed" in why
 
 
 def test_mysql_certificates_are_checked(mysql: Db) -> None:
@@ -228,6 +311,11 @@ def test_mysql_certificates_are_checked(mysql: Db) -> None:
     (r"select '\', :a", r"select '\', %(a)s")])
 def test_parameters_are_found_only_outside_strings_and_comments(statement: str, expected: str) -> None:
     assert _prepare(statement, {"a": 1}, ("select",), _PostgreSql())[0] == expected
+
+
+def test_sql_server_strings_and_names() -> None:
+    assert _prepare("select [a:b]]:c], 'it''s :d', \"e:f\", geography::Parse(:g) -- :h", {"g": 1}, ("select",),
+                    SqlServer())[0] == "select [a:b]]:c], 'it''s :d', \"e:f\", geography::Parse(%(g)s) -- :h"
 
 
 def test_mysql_strings_and_bad_statements() -> None:

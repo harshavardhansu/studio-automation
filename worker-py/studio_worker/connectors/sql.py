@@ -1,4 +1,4 @@
-"""PostgreSQL, MySQL and MariaDB.
+"""PostgreSQL, MySQL, MariaDB and SQL Server.
 
 The statement is fixed text from the workflow; data is always bound as parameters. Changes run in
 one transaction, so every failure before the commit leaves the database as it was. Only a
@@ -27,6 +27,7 @@ from psycopg.types.json import Jsonb
 from pymysql.constants import CLIENT
 
 from studio_worker.connectors.sdk import Connector, ConnectorError, Session
+from studio_worker.connectors.sqlserver import SqlServer
 
 MAX_ITEMS = 10_000
 MAX_RESULT_CHARACTERS = 1_500_000
@@ -43,9 +44,12 @@ _MYSQL = re.compile(r"""(?P<skip>'(?:[^'\\]|''|\\.)*'|"(?:[^"\\]|""|\\.)*"|`[^`]
 
 
 class _Database(Protocol):
-    """What the two databases do differently."""
+    """What the databases do differently."""
 
     tokens: re.Pattern[str]
+    errors: tuple[type[Exception], ...]
+    version_query: str
+    refused_in_queries: frozenset[str]  # words that a query may not contain
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]: ...
@@ -71,8 +75,8 @@ class SqlConnector(Connector):
     def test(self, session: Session) -> str:
         database = self._database(session)
         with database.connect(session, True) as connection, connection.cursor() as cursor:
-            cursor.execute("select version()")
-            return f"Signed in. Server: {str(cursor.fetchone()[0])[:200]}"
+            cursor.execute(database.version_query)
+            return f"Signed in. Server: {' '.join(str(cursor.fetchone()[0]).split())[:200]}"
 
     def query(self, session: Session, statement: str, parameters: dict[str, Any] | None = None,
               maxRows: int = 1000) -> dict[str, Any]:
@@ -88,7 +92,7 @@ class SqlConnector(Connector):
                     names = _columns(cursor)
             except ConnectorError:
                 raise
-            except (psycopg.Error, pymysql.Error) as e:
+            except database.errors as e:
                 raise database.error(e) from None
         rows = _rows(names, found[:maxRows])
         session.note(f"Rows: {len(rows)}{', more were left out' if len(found) > maxRows else ''}")
@@ -123,18 +127,18 @@ class SqlConnector(Connector):
                         if cursor.description and len(items) == 1:
                             rows = _rows(_columns(cursor), cursor.fetchmany(MAX_ITEMS))
             except ConnectorError:
-                _roll_back(connection)
+                _roll_back(database, connection)
                 raise
-            except (psycopg.Error, pymysql.Error) as e:
-                _roll_back(connection)
+            except database.errors as e:
+                _roll_back(database, connection)
                 raise database.error(e) from None
             if expected is not None and affected != expected:
-                _roll_back(connection)
+                _roll_back(database, connection)
                 raise ConnectorError("UnexpectedRowCount", f"The statement would have changed {affected} row(s), "
                                      f"expected {expected}. Nothing was changed.")
             try:
                 connection.commit()
-            except (psycopg.Error, pymysql.Error) as e:
+            except database.errors as e:
                 if database.lost(connection, e):
                     raise ConnectorError("ConnectionFailed", "The connection was lost while the change was being "
                                          "confirmed.", unknown=True) from None
@@ -143,11 +147,18 @@ class SqlConnector(Connector):
         return affected, rows
 
     def _database(self, session: Session) -> _Database:
-        return self._databases[session.config["database"]]
+        kind = str(session.config.get("database"))
+        if kind not in self._databases:
+            raise ConnectorError("InvalidInput", f"This worker does not know the database type '{kind}'. Update the "
+                                 "worker program.")
+        return self._databases[kind]
 
 
 class _PostgreSql:
     tokens = _POSTGRESQL
+    errors: tuple[type[Exception], ...] = (psycopg.Error,)
+    version_query = "select version()"
+    refused_in_queries: frozenset[str] = frozenset()  # the transaction is read-only
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]:
@@ -198,6 +209,9 @@ class _PostgreSql:
 
 class _MySql:
     tokens = _MYSQL
+    errors: tuple[type[Exception], ...] = (pymysql.Error,)
+    version_query = "select version()"
+    refused_in_queries: frozenset[str] = frozenset()  # the transaction is read-only
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]:
@@ -246,7 +260,7 @@ class _MySql:
             not connection.open or bool(e.args and e.args[0] in (0, 2006, 2013, 2014)))
 
 
-SqlConnector._databases = {"postgresql": _PostgreSql(), "mysql": _MySql()}
+SqlConnector._databases = {"postgresql": _PostgreSql(), "mysql": _MySql(), "sqlserver": SqlServer()}
 
 
 def _prepare(statement: str, parameters: dict[str, Any], allowed: tuple[str, ...], database: _Database
@@ -272,6 +286,11 @@ def _prepare(statement: str, parameters: dict[str, Any], allowed: tuple[str, ...
     word = re.match(r"(?:\s|--[^\n]*\n|/\*.*?\*/|\()*([A-Za-z]+)", text, re.DOTALL)
     if not word or word[1].lower() not in allowed:
         raise ConnectorError("InvalidInput", f"The statement must start with {', '.join(w.upper() for w in allowed)}.")
+    if allowed is _READS and database.refused_in_queries:
+        bare = database.tokens.sub(lambda m: " " if m["skip"] else m[0], text)
+        if refused := database.refused_in_queries & {w.lower() for w in re.findall(r"[A-Za-z_@#$][\w@#$]*", bare)}:
+            raise ConnectorError("InvalidInput", f"A query may not contain {sorted(refused)[0].upper()}. Use 'Change "
+                                 "data' to change data; put a column with that name in [brackets].")
     if unused := set(parameters) - set(used):
         raise ConnectorError("InvalidInput", f"The statement does not use the parameter '{sorted(unused)[0]}'.")
     return sql, used
@@ -321,8 +340,8 @@ def _json(value: Any) -> Any:
     return str(value)
 
 
-def _roll_back(connection: Any) -> None:
-    with suppress(psycopg.Error, pymysql.Error):  # a broken connection is rolled back by the server
+def _roll_back(database: _Database, connection: Any) -> None:
+    with suppress(*database.errors):  # a broken connection is rolled back by the server
         connection.rollback()
 
 

@@ -1,10 +1,10 @@
 [project]
 name = "studio-automation-worker"
-version = "0.6.0"
+version = "0.7.0"
 description = "STUDIO AUTOMATION worker program (ADR-0007, ADR-0009)"
 requires-python = ">=3.12"
 dependencies = ["httpx>=0.28,<1", "playwright>=1.50,<2",
-    "psycopg[binary]>=3.2,<4", "pymysql[rsa]>=1.1,<2", "pyjwt[crypto]>=2.10,<3", "paramiko>=5,<6",
+    "psycopg[binary]>=3.2,<4", "pymysql[rsa]>=1.1,<2", "python-tds>=1.17.1,<1.18", "pyjwt[crypto]>=2.10,<3", "paramiko>=5,<6",
     "pywinauto>=0.6.9,<0.7; sys_platform == 'win32'", "pywin32>=308; sys_platform == 'win32'",
     "pillow>=11; sys_platform == 'win32'"]
 
@@ -43,7 +43,7 @@ strict = true
 packages = ["studio_worker"]
 
 [[tool.mypy.overrides]]
-module = ["comtypes", "comtypes.*", "pywinauto.*", "pywintypes", "win32api", "win32con", "win32gui", "win32job", "win32process",
+module = ["comtypes", "comtypes.*", "pywinauto.*", "pywintypes", "win32api", "win32con", "win32gui", "win32job", "pytds", "pytds.*", "win32process",
           "win32service", "win32ts"]
 ignore_missing_imports = true
 follow_imports = "skip"

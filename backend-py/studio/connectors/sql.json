@@ -1,8 +1,8 @@
 {
   "key": "sql",
   "name": "SQL database",
-  "version": "1.0",
-  "description": "Reads and changes data in PostgreSQL, MySQL and MariaDB databases.",
+  "version": "1.1",
+  "description": "Reads and changes data in PostgreSQL, MySQL, MariaDB and Microsoft SQL Server databases.",
   "credentialTypes": [
     "BASIC"
   ],
@@ -19,10 +19,11 @@
       "required": true,
       "options": [
         "postgresql",
-        "mysql"
+        "mysql",
+        "sqlserver"
       ],
       "default": "postgresql",
-      "help": "mysql also covers MariaDB."
+      "help": "mysql also covers MariaDB. sqlserver needs an SQL Server login; signing in with a Windows account is not supported."
     },
     {
       "name": "host",
@@ -37,7 +38,7 @@
       "required": false,
       "min": 1,
       "max": 65535,
-      "help": "Empty: 5432 for PostgreSQL, 3306 for MySQL."
+      "help": "Empty: 5432 for PostgreSQL, 3306 for MySQL, 1433 for SQL Server. For a named SQL Server instance, enter its own port."
     },
     {
       "name": "name",
