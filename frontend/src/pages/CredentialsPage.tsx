@@ -18,6 +18,13 @@ const TYPES: Record<CredentialType, { label: string; fields: { name: string; lab
       { name: 'password', label: 'Password', secret: true },
     ],
   },
+  SSH_KEY: {
+    label: 'User name and SSH key',
+    fields: [
+      { name: 'username', label: 'User name', secret: false },
+      { name: 'privateKey', label: 'Private key (without a passphrase)', secret: true, multiline: true },
+    ],
+  },
   OAUTH2_SECRET: {
     label: 'OAuth2 app with a client secret',
     fields: [

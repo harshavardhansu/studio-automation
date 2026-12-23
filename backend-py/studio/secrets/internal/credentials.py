@@ -23,7 +23,8 @@ from studio.shared.models import ApiModel, Timestamp
 
 FIELDS = {"BEARER_TOKEN": ("token",), "API_KEY": ("key",), "BASIC": ("username", "password"),
           "OAUTH2_SECRET": ("clientId", "clientSecret"),
-          "OAUTH2_CERTIFICATE": ("clientId", "privateKey", "certificate")}
+          "OAUTH2_CERTIFICATE": ("clientId", "privateKey", "certificate"),
+          "SSH_KEY": ("username", "privateKey")}
 _PEM = {"privateKey": "PRIVATE KEY", "certificate": "CERTIFICATE"}
 MAX_VALUE_LENGTH = 8192
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
@@ -300,8 +301,10 @@ def _values(kind: str, given: dict[str, str]) -> dict[str, str]:
         if not value.strip():
             raise bad_request(f"A {kind} credential needs a value for '{name}'.")
         if marker := _PEM.get(name):
-            if len(value) > 2 * MAX_VALUE_LENGTH or f"-----BEGIN {marker}-----" not in value or "\0" in value:
-                raise bad_request(f"'{name}' must be PEM text with -----BEGIN {marker}-----, without a password.")
+            begins = re.search(rf"-----BEGIN (?:[A-Z]+ )?{marker}-----", value)
+            if len(value) > 2 * MAX_VALUE_LENGTH or not begins or "\0" in value:
+                raise bad_request(f"'{name}' must be text that starts with -----BEGIN … {marker}-----, without a "
+                                  "password.")
         elif len(value) > MAX_VALUE_LENGTH or any(c in value for c in "\r\n\0"):
             raise bad_request(f"'{name}' must be a single line of at most {MAX_VALUE_LENGTH} characters.")
     if ":" in given.get("username", ""):

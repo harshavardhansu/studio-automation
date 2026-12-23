@@ -449,7 +449,7 @@ export type Evidence = {
   createdAt: string
 }
 
-export type CredentialType = 'BEARER_TOKEN' | 'API_KEY' | 'BASIC' | 'OAUTH2_SECRET' | 'OAUTH2_CERTIFICATE'
+export type CredentialType = 'BEARER_TOKEN' | 'API_KEY' | 'BASIC' | 'OAUTH2_SECRET' | 'OAUTH2_CERTIFICATE' | 'SSH_KEY'
 
 /** Metadata only: the server never returns a value. */
 export type Credential = {

@@ -1,7 +1,7 @@
 # STUDIO AUTOMATION: Phase 5 progress
 
-- **Date:** 2026-12-22
-- **Status:** in progress. The connector framework, the SQL and email connectors and OAuth2 are built. The Microsoft 365 connector is built but not yet tested with Microsoft.
+- **Date:** 2026-12-23
+- **Status:** in progress. The connector framework, the SQL, email and SFTP connectors and OAuth2 are built. The Microsoft 365 connector is built but not yet tested with Microsoft.
 - **Design:** [ADR-0011](../adr/0011-connector-framework.md). **How to add a connector:** [connectors.md](../engineering/connectors.md)
 
 Evidence classes are as in the [build report](build-report.md).
@@ -23,6 +23,7 @@ The database and mail server were set up for this check. No system of the client
 | SQL, MariaDB | nothing | UNVERIFIED |
 | Email | GreenMail 2.1.3 (SMTP and IMAP test server) without encryption; refused recipients and lost confirmations against a scripted server | VERIFIED |
 | Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED |
+| SFTP | OpenSSH 10.3, with password and Ed25519, ECDSA and RSA keys; an impostor server; connections cut during transfers. Live: files listed, read, answered and archived; a changed server key was refused | VERIFIED. Servers of other makes: UNVERIFIED |
 | Microsoft 365 | a stand-in written from Microsoft's documentation, in tests and in one live workflow (find, save, reply, file) | **SIMULATED.** To finish: the checklist in the [setup guide](../operations/microsoft-365.md) with a real tenant |
 | OAuth2 with secret and certificate | the same stand-in, which checks signatures and claims | SIMULATED for Microsoft |
 
@@ -31,7 +32,7 @@ The database and mail server were set up for this check. No system of the client
 | Section | State |
 |---|---|
 | A. Framework | Manifests, SDK, contract test, sign-in, settings, inputs and outputs, validation, error codes, retries, rate limits across workers, evidence, versions, health checks: built |
-| B. Integrations | REST (API request, Phase 4), SQL databases (PostgreSQL, MySQL) and email: built. Microsoft 365, Outlook and SharePoint: built, SIMULATED. The others: not started |
+| B. Integrations | REST (API request, Phase 4), SQL databases (PostgreSQL, MySQL), email and SFTP: built. Microsoft 365, Outlook and SharePoint: built, SIMULATED. The others: not started |
 | C. Security | Credential references, rotation, allowed hosts, permissions, connection tests, audit, OAuth2 client credentials with secret or certificate: built. Signing in on behalf of a person: not built |
 | D. Lifecycle | Configuration, versions, compatibility checks, diagnostics, monitoring: built. Connectors are installed with the product; there is no separate installation or update |
 

@@ -29,6 +29,7 @@ const CREDENTIAL_TYPES: Record<CredentialType, string> = {
   BEARER_TOKEN: 'bearer token',
   API_KEY: 'API key',
   BASIC: 'user name and password',
+  SSH_KEY: 'user name and SSH key',
   OAUTH2_SECRET: 'OAuth2 app with a client secret',
   OAUTH2_CERTIFICATE: 'OAuth2 app with a certificate',
 }
@@ -103,7 +104,9 @@ function History({ connection, onClose }: { connection: Connection | null; onClo
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Text size="sm">{c.message}</Text>
+                      <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                        {c.message}
+                      </Text>
                     </Table.Td>
                   </Table.Tr>
                 ))}
@@ -260,7 +263,7 @@ export function ConnectionsPage() {
                       </Table.Td>
                       <Table.Td maw={320}>
                         <StatusBadge value={c.checking ? 'TESTING' : c.health} />
-                        <Text size="xs" c={c.health === 'FAILED' ? 'red' : 'dimmed'}>
+                        <Text size="xs" c={c.health === 'FAILED' ? 'red' : 'dimmed'} style={{ overflowWrap: 'anywhere' }}>
                           {c.healthMessage || (c.health === 'UNKNOWN' ? 'Not tested with these settings' : '')}
                         </Text>
                       </Table.Td>

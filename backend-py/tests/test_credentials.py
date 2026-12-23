@@ -147,6 +147,15 @@ def test_invalid_credentials_are_refused(studio: Studio, store: VaultSecretStore
     assert studio.get("/credentials") == []
 
 
+def test_ssh_keys(studio: Studio, store: VaultSecretStore) -> None:
+    for kind in ("OPENSSH ", "RSA ", "EC ", ""):
+        values = {"username": "robot", "privateKey": f"-----BEGIN {kind}PRIVATE KEY-----\nAA==\n-----END-----\n"}
+        created = studio.post("/credentials", body(name=f"k_{kind.strip()}", type="SSH_KEY", values=values))
+        assert reveal(studio, created["id"]) == values
+    for bad in ("PuTTY-User-Key-File-3: ssh-ed25519", "-----BEGIN PUBLIC KEY-----\nAA=="):
+        studio.post("/credentials", body(type="SSH_KEY", values={"username": "robot", "privateKey": bad}), 400)
+
+
 OAUTH2 = {"type": "OAUTH2_SECRET", "tokenUrl": "https://login.example.com/t/token", "scope": "api/.default",
           "allowedHosts": ["login.example.com", "api.example.com"],
           "values": {"clientId": "app", "clientSecret": VALUE}}

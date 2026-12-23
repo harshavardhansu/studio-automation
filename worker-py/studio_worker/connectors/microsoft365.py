@@ -7,7 +7,6 @@ it has sent.
 """
 
 import base64
-import binascii
 import re
 import ssl
 import time
@@ -20,7 +19,7 @@ import httpx
 
 from studio_worker import __version__
 from studio_worker.connectors.mail import _ADDRESS, _FILE_NAME, _html_to_text, check_domains
-from studio_worker.connectors.sdk import Connector, ConnectorError, Session
+from studio_worker.connectors.sdk import Connector, ConnectorError, Session, decode_base64
 from studio_worker.oauth2 import SignInError, TokenSource
 
 MAX_RECIPIENTS = 100
@@ -206,7 +205,7 @@ class Microsoft365Connector(Connector):
 
     def writeFile(self, session: Session, path: str, content: str, isBase64: bool = False,
                   overwrite: bool = False) -> dict[str, Any]:
-        data = _decoded(content, path) if isBase64 else content.encode()
+        data = decode_base64(content, path) if isBase64 else content.encode()
         if len(data) > MAX_FILE_BYTES:
             raise ConnectorError("InvalidInput", "The content is larger than 1 MB.")
         with self._graph(session) as graph:
@@ -425,17 +424,10 @@ def _attachments(items: list[Any]) -> list[dict[str, Any]]:
                 isinstance(text, str) == isinstance(encoded, str)):
             raise ConnectorError("InvalidInput", "Each attachment needs a file name and either content or "
                                  "contentBase64.")
-        data = text.encode() if isinstance(text, str) else _decoded(str(encoded), name)
+        data = text.encode() if isinstance(text, str) else decode_base64(str(encoded), name)
         size += len(data)
         files.append({"@odata.type": "#microsoft.graph.fileAttachment", "name": name,
                       "contentBytes": base64.b64encode(data).decode()})
     if size > MAX_ATTACHMENT_BYTES:
         raise ConnectorError("InvalidInput", "The attachments are larger than 2 MB together.")
     return files
-
-
-def _decoded(text: str, name: str) -> bytes:
-    try:
-        return base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError):
-        raise ConnectorError("InvalidInput", f"The content of '{name}' is not valid Base64.") from None

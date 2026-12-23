@@ -6,6 +6,8 @@ compares the two. To add a connector: write the manifest, subclass ``Connector``
 ``connectors/__init__.py``, and test it against the real system or an identified test environment.
 """
 
+import base64
+import binascii
 import ssl
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -66,6 +68,13 @@ class Session:
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
         return context
+
+
+def decode_base64(text: str, name: str) -> bytes:
+    try:
+        return base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError):
+        raise ConnectorError("InvalidInput", f"The content of '{name}' is not valid Base64.") from None
 
 
 class Connector(ABC):
