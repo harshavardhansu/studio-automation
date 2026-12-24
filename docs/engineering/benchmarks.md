@@ -10,6 +10,8 @@ cd backend-py
 .venv/Scripts/python -m benchmarks soak --minutes 60    # endurance
 ```
 
+On a Linux machine with four processors: on GitHub, **Actions > Measure > Run workflow**, or push a branch whose name begins with `measure`.
+
 | Scenario | Question |
 |---|---|
 | `api` | How fast are the pages, with 1 to 200 callers at the same time? |

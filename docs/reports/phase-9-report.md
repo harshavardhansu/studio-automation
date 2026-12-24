@@ -63,7 +63,7 @@ The example: somebody orders from a new supplier. A robot registers the supplier
 | Part | State |
 |---|---|
 | A. Marketplace | Built. "Activity packages" are connectors with their operations; other kinds of new activities need a change of the platform |
-| B. Performance | Measured and improved. Processor use is not reported separately; memory is |
+| B. Performance | Measured and improved |
 | C. Reliability | Built, **except high availability**: database, sign-in and Vault exist once. If the host is lost, it has to be restored |
 | D. Security validation | Done, **except the penetration test**, which needs an independent specialist |
 | E. Testing | All kinds of the list exist, see section 5 |
@@ -110,7 +110,7 @@ Most of these showed only when the whole product ran together:
 | The production servers did not start on Linux: they could not read the folder for extensions | Rights corrected; an unreadable folder no longer stops the platform |
 | Excel reports had their columns in a changed order | Queries now also give the order |
 | A damaged package caused an internal error | It is refused with a reason |
-| Every request wrote to the database without need; long lists were counted completely | Two times as many requests per second, see the [performance report](performance-report.md#what-the-measurements-improved) |
+| Every request wrote to the database without need; long lists were counted completely | 40 % more requests per second, and twice as many starts, see the [performance report](performance-report.md#what-the-measurements-improved) |
 | The gateway image had known weaknesses | Built from corrected parts |
 
 ## 7. Not checked, or only partly
@@ -149,7 +149,7 @@ Most of these showed only when the whole product ran together:
 
 ## 10. Performance and security
 
-- **Performance:** with 200 people at work, half of the answers came within 41 ms and 95 % within 293 ms. One target was missed on this laptop: of 500 schedules due in the same second, 95 % had started after 13.5 instead of 10 seconds. [Report](performance-report.md)
+- **Performance:** with 200 people at work, half of the answers came within 17 ms and 95 % within 48 ms. Of 500 schedules due in the same second, 95 % had started after 8.3 seconds. The proposed targets are met on one laptop. [Report](performance-report.md)
 - **Security:** no known weakness of the levels high or critical in our images and libraries, with one documented exception that does not concern us. All 219 endpoints of a tenant refuse strangers. [Report](security-report.md)
 
 ## 11. Remaining risks
@@ -159,7 +159,7 @@ Most of these showed only when the whole product ran together:
 | Only the developers have tested | Others will find what they did not think of. That is what the pilot is for |
 | Everything on one host | Its loss means hours without the platform, and up to a day of lost data with daily backups |
 | Real processes differ from examples | Converted bots need work by hand. How much is UNKNOWN until some have been tried |
-| The audit history is written one entry after the other | About 35 starts per second and tenant on this laptop. Enough for more than two million a day, but bursts wait |
+| The audit history is written one entry after the other | About 35 starts per second and tenant on this laptop, so about 100,000 an hour (calculated). Larger bursts wait |
 | Whoever owns the database or a worker's machine | can change what is stored or reported there ([threat model](../security/threat-model.md)) |
 
 ## 12. Needed from the client
