@@ -55,7 +55,8 @@ class FilesConnector(Connector):
         with _file_errors(folder):
             if not place.is_dir():
                 raise ConnectorError("NotFound", f"There is no folder '{folder}'.")
-            found = sorted((p for p in place.iterdir() if fnmatch.fnmatch(p.name, pattern or "*")),
+            wanted = (pattern or "*").casefold()  # the same on every operating system
+            found = sorted((p for p in place.iterdir() if fnmatch.fnmatchcase(p.name.casefold(), wanted)),
                            key=lambda p: p.name)
             items = [_describe(p, base) for p in found[:MAX_ITEMS]]
         session.note(f"Folder '{folder}': {len(found)} item(s) match")
