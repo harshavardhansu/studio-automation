@@ -74,7 +74,7 @@ jobs:
         with:
           path: .models
           key: qwen2.5-1.5b-instruct-q4_k_m-6a1a2eb6
-      - run: pytest -rs tests/test_connector_*.py tests/test_oauth2.py
+      - run: pytest -rs tests/test_connector_*.py tests/test_oauth2.py tests/test_config.py
 
   frontend:
     name: Frontend
@@ -139,7 +139,7 @@ jobs:
       - if: success() || failure()
         run: >
           docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:latest
-          git /src --config /src/.gitleaks.toml --redact --no-banner
+          git /src --config /src/.gitleaks.toml --redact --no-banner --verbose
       - run: docker build -t studio-automation/backend:ci backend-py
         if: success() || failure()
       - run: docker build -f frontend/Dockerfile -t studio-automation/gateway:ci .

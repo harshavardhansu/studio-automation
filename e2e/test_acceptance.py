@@ -20,7 +20,20 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, expect
 
-from conftest import ADMIN, ROOT, STATE, STUDIO, Installation, Orders, Person, one_time_code, run, write
+from conftest import (
+    ADMIN,
+    FAILED,
+    PICTURES,
+    ROOT,
+    STATE,
+    STUDIO,
+    Installation,
+    Orders,
+    Person,
+    one_time_code,
+    run,
+    write,
+)
 
 BOSS, DEVELOPER, VIEWER, STRANGER = (f"{n}@example.test" for n in ("boss", "developer", "viewer", "stranger"))
 PASSWORD = STATE.setdefault("password", "Test-Only-" + uuid.uuid4().hex[:12])
@@ -48,10 +61,15 @@ def world() -> World:
 
 
 @pytest.fixture(autouse=True)
-def remembered(installation: Installation) -> Iterator[None]:
-    """After every step, so that a later run can go on from here (E2E_ATTACH)."""
+def remembered(installation: Installation, world: World, request: pytest.FixtureRequest) -> Iterator[None]:
+    """After every step, so that a later run can go on from here (E2E_ATTACH). After a failure also what everybody
+    has on the screen."""
     yield
     write(installation.folder / "state.json", STATE)
+    if request.node.stash.get(FAILED, False):
+        PICTURES.mkdir(exist_ok=True)
+        for name, someone in world.people.items():
+            someone.page.screenshot(path=PICTURES / f"{request.node.name[:40]}-{name.split('@')[0]}.png")
 
 
 @pytest.fixture(scope="module")
@@ -183,7 +201,7 @@ def order(shop: str) -> dict[str, Any]:
         "description": "Registers a supplier and stores the order",
         "arguments": [
             {"name": "vendor", "direction": "IN", "type": "STRING", "required": True},
-            {"name": "amount", "direction": "IN", "type": "NUMBER", "required": True, "constraint": "amount > 0.0"},
+            {"name": "amount", "direction": "IN", "type": "NUMBER", "required": True, "constraint": "value > 0.0"},
             {"name": "reference", "direction": "OUT", "type": "STRING", "required": True},
         ],
         "variables": [{"name": "page", "type": "OBJECT", "initialValue": "{}"}],
@@ -257,9 +275,9 @@ def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, sh
     developer.click("Register automation")
     developer.choose("Workspace", "Accounting")
     developer.choose("Project", "Orders")
-    page.get_by_role("textbox", name="Name", exact=True).fill("Order to supplier")
+    name = f"Order to supplier {uuid.uuid4().hex[:4]}"
+    page.get_by_role("textbox", name="Name", exact=True).fill(name)
     page.get_by_role("dialog").get_by_role("button", name="Save").click()
-    developer.click("Order to supplier", role="link")
     developer.click("Open in Studio", role="link")
     page.get_by_test_id("palette-log").wait_for()
     # First by hand: an activity from the list, which has to be connected before it can be published.

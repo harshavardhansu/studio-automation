@@ -1,8 +1,11 @@
 """Protects the worker secret at rest (ADR-0007): encrypted by Windows (DPAPI) for the current
-Windows account, so a copied settings file is useless elsewhere."""
+Windows account, so a copied settings file is useless elsewhere. Other systems have nothing like it that works
+without somebody signed in; there only the worker's own user may read the file (``config``)."""
 
 import base64
 import sys
+
+PROTECTION = "dpapi-current-user" if sys.platform == "win32" else "file-rights"
 
 if sys.platform == "win32":
     import ctypes
@@ -30,7 +33,7 @@ if sys.platform == "win32":
             _kernel32.LocalFree(ctypes.cast(target.data, ctypes.c_void_p))
 else:
     def _call(function: str, data: bytes) -> bytes:
-        raise OSError("Protecting the worker secret is implemented for Windows (DPAPI) only.")
+        return data
 
 
 def protect(secret: str) -> str:

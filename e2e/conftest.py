@@ -46,6 +46,8 @@ PROJECT: str = STATE.get("project") or f"studio-e2e-{os.getpid()}"
 PORTS: list[int] = STATE.get("ports") or [free_port(), free_port()]
 STUDIO, AUTH = (f"localhost:{port}" for port in PORTS)
 ADMIN = "admin@example.test"
+FAILED = pytest.StashKey[bool]()
+PICTURES = Path(os.environ.get("E2E_PICTURES") or tempfile.gettempdir()) / "studio-e2e-pictures"
 BASH = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash" if sys.platform == "win32" else "bash"
 OVERRIDE = f"""
 name: {PROJECT}
@@ -53,6 +55,14 @@ services:
   gateway:
     ports: !override ["127.0.0.1:{PORTS[0]}:{PORTS[0]}", "127.0.0.1:{PORTS[1]}:{PORTS[1]}"]
 """
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item) -> Any:
+    report = yield
+    if report.when == "call":
+        item.stash[FAILED] = report.failed
+    return report
 
 
 def run(*command: str, folder: Path = ROOT, text: str | None = None, data: bytes | None = None) -> str:
@@ -217,7 +227,8 @@ class Person:
         self.page.get_by_role(role, name=name, exact=exact).first.click()
 
     def choose(self, field: str, option: str) -> None:
-        self.page.get_by_role("combobox", name=field).last.click()
+        """In the open dialog."""
+        self.page.get_by_role("dialog").get_by_role("combobox", name=field).click()
         self.page.get_by_role("option", name=option).first.click()
 
     def sees(self, text: str, seconds: float = 20) -> None:
