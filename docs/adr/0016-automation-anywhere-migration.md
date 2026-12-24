@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
-- **Builds on:** [ADR-0005](0005-workflow-definition.md) (workflow definitions), [ADR-0007](0007-workers-and-browser-runtime.md) (workers), [ADR-0011](0011-connector-framework.md) (connectors)
+- **Builds on:** [ADR-0005](0005-workflow-definition-and-expressions.md) (workflow definitions), [ADR-0007](0007-workers-and-browser-runtime.md) (workers), [ADR-0011](0011-connector-framework.md) (connectors)
 
 ## Context
 

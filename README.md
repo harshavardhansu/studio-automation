@@ -16,7 +16,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 | `infra/` | Local PostgreSQL init script and Keycloak development realm |
 | `scripts/` | API smoke test, database backup and restore check |
 | `docs/adr/` | Architecture decision records |
-| `docs/operations/` | Backup and recovery, connecting Microsoft 365, connecting an AI model |
+| `docs/operations/` | Backup and recovery, connecting Microsoft 365, connecting an AI model, moving bots from Automation Anywhere |
 | `docs/engineering/` | Coding standards, API conventions, writing a connector |
 | `docs/reports/` | Phase build reports |
 | `.github/workflows/` | Continuous integration |
@@ -57,6 +57,9 @@ cd worker-py && STUDIO_CONNECTOR_TESTS=all .venv/Scripts/python -m pytest tests/
 
 # Worker: let workflows start a desktop application on this machine (ADR-0010)
 cd worker-py && .venv/Scripts/studio-worker allow-app invoice-client "C:\Program Files\Invoices\client.exe"
+
+# Worker: let workflows use a folder on this machine (ADR-0016); --read-only forbids changes
+cd worker-py && .venv/Scripts/studio-worker allow-folder invoices "D:\Invoices"
 
 # Frontend: install, type-check, lint, test, build
 cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build

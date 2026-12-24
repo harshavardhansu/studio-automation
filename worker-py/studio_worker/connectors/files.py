@@ -81,7 +81,7 @@ class FilesConnector(Connector):
                 if b"\x00" in content:
                     raise ConnectorError("InvalidInput", f"'{path}' is not text. Read it as Base64 instead.") from None
                 text = content.decode("cp1252", "replace")
-        return {"name": Path(path).name, "content": text, "sizeBytes": len(content)}
+        return {"name": PureWindowsPath(path).name, "content": text, "sizeBytes": len(content)}
 
     def writeFile(self, session: Session, path: str, content: str, isBase64: bool = False, overwrite: bool = False,
                   append: bool = False) -> dict[str, Any]:

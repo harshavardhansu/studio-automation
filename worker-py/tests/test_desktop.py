@@ -40,11 +40,11 @@ def run(*steps: dict[str, Any], app: str = "form", window: str = "studio test: s
         {"type": "desktop", "application": app, "window": window, "steps": list(steps)}, context)
 
 
-def open_form() -> tuple["subprocess.Popen[bytes]", int]:
+def open_form(patience: float = 15) -> tuple["subprocess.Popen[bytes]", int]:
     """The same form, opened by the user."""
     before = set(_visible_windows())
     process = subprocess.Popen([POWERSHELL, *ARGUMENTS], stdin=subprocess.DEVNULL)
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + patience
     while time.monotonic() < deadline:
         for w in set(_visible_windows()) - before:
             if desktop._process_of(w) == process.pid:
@@ -52,6 +52,13 @@ def open_form() -> tuple["subprocess.Popen[bytes]", int]:
         time.sleep(0.05)
     process.kill()
     raise AssertionError("the form did not open")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def first_start() -> None:
+    """On a fresh machine the first start of PowerShell can take longer than a step may."""
+    if session_ready():
+        open_form(90)[0].kill()
 
 
 @needs_desktop
