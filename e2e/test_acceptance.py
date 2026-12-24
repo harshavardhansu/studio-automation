@@ -4,6 +4,7 @@ The numbers in the names are those of the twelve points. Steps build on each oth
 """
 
 import base64
+import contextlib
 import hashlib
 import io
 import itertools
@@ -11,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import uuid
 import zipfile
@@ -18,6 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from playwright.sync_api import Browser, expect
@@ -312,6 +315,17 @@ def run_it(
     return ended(someone, world, e["id"])
 
 
+def started(someone: Person, world: World, name: str, definition: dict[str, Any]) -> dict[str, Any]:
+    """Publishes a new workflow without inputs and starts it."""
+    made = someone.api("POST", world.path(f"/projects/{world.ids['project']}/automations"),
+                       {"name": company(name), "criticality": "LOW"}, 201)
+    saved = someone.api("PUT", world.path(f"/automations/{made['id']}/workflow"), {"definition": definition})
+    someone.api("POST", world.path(f"/automations/{made['id']}/versions"), {"draftVersion": saved["version"]}, 201)
+    e: dict[str, Any] = someone.api("POST", world.path("/executions"), {
+        "automationId": made["id"], "environmentId": world.ids["Test"], "inputs": {}}, 201)
+    return e
+
+
 def ended(someone: Person, world: World, execution: str, seconds: float = 90) -> dict[str, Any]:
     limit = time.monotonic() + seconds
     while time.monotonic() < limit:
@@ -399,18 +413,7 @@ def test_7_nothing_is_done_twice(
         ],
         "layout": {},
     }
-    made = developer.api(
-        "POST", world.path(f"/projects/{world.ids['project']}/automations"),
-        {"name": company("Slow"), "criticality": "LOW"}, 201
-    )
-    saved = developer.api("PUT", world.path(f"/automations/{made['id']}/workflow"), {"definition": slow})
-    developer.api("POST", world.path(f"/automations/{made['id']}/versions"), {"draftVersion": saved["version"]}, 201)
-    e = developer.api(
-        "POST",
-        world.path("/executions"),
-        {"automationId": made["id"], "environmentId": world.ids["Test"], "inputs": {}},
-        201,
-    )
+    e = started(developer, world, "Slow", slow)
     for _ in range(60):
         tasks = developer.api("GET", world.path(f"/executions/{e['id']}/worker-tasks"))
         if tasks and tasks[0]["status"] == "RUNNING":
@@ -734,3 +737,72 @@ def test_after_the_disaster_work_goes_on(
     done = run_it(person(DEVELOPER), world, "Production", {"vendor": "After Ltd", "amount": 3})
     assert done["status"] == "SUCCEEDED", json.dumps(done["error"])
     assert len(orders.sql("select 1 from orders where vendor = 'After Ltd'")) == 1
+
+
+def test_an_update_keeps_everything_and_can_be_taken_back(
+    installation: Installation, world: World, person: Any, worker: Any, shop: str, orders: Orders, version: str,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """As the guide for the deployment says it. The next version here is this one with one more change of the
+    database."""
+    developer, newer = person(DEVELOPER), f"{version}-next"
+    (tmp_path / "V99__next.sql").write_text("ALTER TABLE automation ADD COLUMN of_the_next_version text;")
+    (tmp_path / "Dockerfile").write_text(
+        f"FROM studio-automation/backend:{version}\n"
+        "COPY V99__next.sql /opt/studio/lib/python3.12/site-packages/studio/migrations/\n")
+    run("docker", "build", "-q", "-t", f"studio-automation/backend:{newer}", str(tmp_path))
+    run("docker", "tag", f"studio-automation/gateway:{version}", f"studio-automation/gateway:{newer}")
+
+    def change_to(target: str) -> float:
+        """Returns for how many seconds the platform did not answer."""
+        settings, stop, silent = installation.folder / ".env", threading.Event(), list[float]()
+        lines = [f"STUDIO_VERSION={target}" if line.startswith("STUDIO_VERSION=") else line
+                 for line in settings.read_text(encoding="utf-8").splitlines()]
+        settings.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+        def watch() -> None:
+            with httpx.Client(verify=False, timeout=2) as client:
+                while not stop.wait(0.2):
+                    try:
+                        good = client.get(f"https://{STUDIO}/actuator/health/readiness").status_code == 200
+                    except httpx.HTTPError:
+                        good = False
+                    if not good:
+                        silent.append(time.monotonic())
+
+        watching = threading.Thread(target=watch)
+        watching.start()
+        installation.start()
+        installation.ready()
+        time.sleep(3)
+        stop.set()
+        watching.join()
+        images = installation.compose("ps", "--format", "{{.Image}}", "backend").split()
+        assert images == [f"studio-automation/backend:{target}"] * 2
+        return silent[-1] - silent[0] if silent else 0
+
+    try:
+        waiting = started(developer, world, "Waiting", {
+            "schemaVersion": "1.0", "arguments": [], "variables": [], "parameters": [], "layout": {}, "nodes": [
+                {"id": "start", "type": "start", "label": "Start", "config": {}},
+                {"id": "wait", "type": "delay", "label": "Wait", "config": {"seconds": "20"}},
+                {"id": "end", "type": "end", "label": "End", "config": {"outputs": {}}}],
+            "connections": [{"source": "start", "sourcePort": "next", "target": "wait"},
+                            {"source": "wait", "sourcePort": "next", "target": "end"}]})
+        there = change_to(newer)
+        assert installation.sql("select max(version::int) from flyway_schema_history") == ["99"]
+        assert ended(developer, world, waiting["id"])["status"] == "SUCCEEDED"
+        done = run_it(developer, world, "Production", {"vendor": company("Updated"), "amount": 5})
+        assert done["status"] == "SUCCEEDED", done["error"]
+        # The servers of this version again, on the database of the next one.
+        back = change_to(version)
+        assert installation.sql("select max(version::int) from flyway_schema_history") == ["99"]
+        done = run_it(developer, world, "Production", {"vendor": company("Taken back"), "amount": 6})
+        assert done["status"] == "SUCCEEDED", done["error"]
+        assert person(BOSS).api("GET", world.path("/audit-events/verification"))["valid"]
+    finally:
+        with contextlib.suppress(AssertionError):
+            run("docker", "image", "rm", f"studio-automation/backend:{newer}", f"studio-automation/gateway:{newer}")
+    with capsys.disabled():
+        print(f"\n[measured] an update: the platform did not answer for {there:.0f} s, and for {back:.0f} s on the way "
+              "back")
