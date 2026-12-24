@@ -114,4 +114,6 @@ Workflows travel as [signed packages](marketplace.md#pass-on-your-own-work), the
 
 ## What was tested
 
-See the [performance and recovery report](../reports/performance-report.md) and the [Phase 9 report](../reports/phase-9-report.md). **Not tested:** a public certificate from Let's Encrypt, a real company network, several hosts, a directory such as Entra ID, and an automatic key service for Vault.
+Installation, backup, recovery, an update, the way back, and an update to a version that does not start are tested with every change, on Linux and with these scripts ([`e2e/`](../../e2e/README.md)). Results: [performance and recovery report](../reports/performance-report.md), [Phase 9 report](../reports/phase-9-report.md).
+
+**Not tested:** a public certificate from Let's Encrypt, a real company network, several hosts, a directory such as Entra ID, and an automatic key service for Vault.

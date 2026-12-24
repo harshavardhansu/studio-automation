@@ -5,6 +5,8 @@
 #   ADMIN_NETWORK            who may open the administration of Keycloak, for example 10.0.0.0/8
 {
 	admin off
+	# When it is replaced, it ends after two seconds, even if workers still wait for a task. They ask again.
+	grace_period 2s
 	servers {
 		timeouts {
 			read_header 10s

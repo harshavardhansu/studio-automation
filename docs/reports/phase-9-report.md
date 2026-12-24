@@ -39,7 +39,7 @@ The example: somebody orders from a new supplier. A robot registers the supplier
 | 9 | Audit and evidence | Screenshots of the execution, the evidence package with matching checksums, and the check of the audit history | VERIFIED in the browser |
 | 10 | A legacy automation is migrated | A public example bot of Automation Anywhere: imported, converted, run, and compared with an agreed result. **None of the client's own bots yet** | VERIFIED for this bot |
 | 11 | Claims have evidence | [Performance and recovery](performance-report.md), [security](security-report.md) | VERIFIED on a laptop and on a small Linux machine |
-| 12 | Deployment and recovery are documented | The test uses the scripts of the guide. It destroys the installation and builds a new one from the encrypted backup: people, history, credentials and the worker's identity are back, and work goes on | VERIFIED |
+| 12 | Deployment and recovery are documented | The test uses the scripts of the guide. It destroys the installation and builds a new one from the encrypted backup: people, history, credentials and the worker's identity are back, and work goes on. Then it updates to a next version while an execution runs, and goes back | VERIFIED |
 
 ## 3. What was built and how it works
 
@@ -54,6 +54,7 @@ The example: somebody orders from a new supplier. A robot registers the supplier
 | Limit for open executions | 10,000 per tenant. After that, starts are refused or wait |
 | Production installation | One Linux host: gateway with TLS, two servers, PostgreSQL, sign-in with a second factor, Vault with five keys |
 | Backup and restore | One encrypted file with both databases and Vault. The host itself cannot read it |
+| Updates and the way back | New servers start beside the old ones, and only when they answer do the old ones leave. If they do not start, nothing changes |
 | Measuring tool | Load, bursts, killed servers, database outages, endurance ([how](../engineering/benchmarks.md)) |
 | Security scans | Libraries, images, secrets and program code, on every push |
 | Documents | Guides for users, administrators and developers, runbooks, plan for pilot and training ([all](../README.md)) |
@@ -112,6 +113,8 @@ Most of these showed only when the whole product ran together:
 | A damaged package caused an internal error | It is refused with a reason |
 | Every request wrote to the database without need; long lists were counted completely | 40 % more requests per second, and twice as many starts, see the [performance report](performance-report.md#what-the-measurements-improved) |
 | The gateway image had known weaknesses | Built from corrected parts |
+| An update made the platform unreachable for 35 seconds, and longer if the new version did not start | See section 3 |
+| The installation scripts were not marked as executable, and one command of the recovery guide failed | Corrected; the test uses them as the guide says |
 
 ## 7. Not checked, or only partly
 

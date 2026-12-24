@@ -27,6 +27,7 @@ from playwright.sync_api import Browser, expect
 
 from conftest import (
     ADMIN,
+    BASH,
     FAILED,
     PICTURES,
     ROOT,
@@ -701,10 +702,9 @@ def test_12_everything_comes_back_from_a_backup(
         "backup/restore.sh", (backup / Path(file).name).as_posix(), (backup / "backup-private-key.pem").as_posix()
     )
     assert "are restored" in said
-    # The platform's access to Vault and the databases' passwords belong to the old installation's secrets.
-    for name in ("vault_approle",):
-        (second.folder / "secrets" / name).chmod(0o644)
-        (second.folder / "secrets" / name).write_text((installation.folder / "secrets" / name).read_text())
+    # The platform's access to Vault belongs to the old installation. The command is that of the guide.
+    access = (installation.folder / "secrets" / "vault_approle").as_posix()
+    run(BASH, "-c", f"install -m 444 '{access}' secrets/", folder=second.folder)
     second.script("vault-unseal.sh", text="\n".join(installation.keys[2:5]) + "\n")
     second.start()
     second.ready()

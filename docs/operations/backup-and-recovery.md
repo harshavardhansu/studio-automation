@@ -40,7 +40,7 @@ On a new host with the same names:
 ./setup.sh                                                  # creates new secrets
 docker compose up -d --wait postgres && docker compose up -d vault
 ./backup/restore.sh /mnt/backups/studio-<time>.tar.cms /media/key/backup-private-key.pem
-cp /media/key/vault_approle secrets/vault_approle           # the old access to Vault
+install -m 444 /media/key/vault_approle secrets/            # the old access to Vault
 ./vault-unseal.sh                                           # three of the OLD five keys
 docker compose up -d
 ```
