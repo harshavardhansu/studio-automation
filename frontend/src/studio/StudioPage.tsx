@@ -181,7 +181,12 @@ function Editor({
   const [draftVersion, setDraftVersion] = useState<number | null>(seedDraft.version)
   const [savedHash, setSavedHash] = useState(seedDraft.definitionHash)
   const [issues, setIssues] = useState<ValidationIssue[]>(version?.issues ?? seedDraft.issues)
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  // Other pages link to a single activity, for example from the report of a migration.
+  const [search] = useSearchParams()
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(() => {
+    const wanted = search.get('activity')
+    return definition.nodes.some((n) => n.id === wanted) ? wanted : null
+  })
   const [breakpoints, setBreakpoints] = useState<Set<string>>(new Set())
   const [run, setRun] = useState<DebugRun | null>(null)
   const [bottomTab, setBottomTab] = useState<string | null>('problems')

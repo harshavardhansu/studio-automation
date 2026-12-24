@@ -160,8 +160,13 @@ def test_from_the_export_to_production_and_back(migration: Migration) -> None:
     assert m.accept(sub, 1)["bot"]["status"] == "ACCEPTED"
     assert m.start(automation, "PRODUCTION", amount=5)["outputs"] == {"net": 5.0}
     letter = m.test(main, "Default", {}, {"status": "SUCCEEDED", "outputs": {"letter": "Dear Ann, your price is 90."}})
-    m.agree(letter)
-    assert m.run(main)["Default"]["passed"]
+    part = m.test(main, "Bob", {"customer": "Bob"}, {"status": "SUCCEEDED", "contains": {"letter": "Dear Bob"}})
+    wrong = m.test(main, "Cid", {"customer": "Cid"}, {"status": "SUCCEEDED", "contains": {"letter": "Dear Bob"}})
+    m.agree(letter, part)
+    results = m.run(main)
+    assert [results[k]["passed"] for k in ("Default", "Bob", "Cid")] == [True, True, False] and wrong
+    assert results["Cid"]["differences"] == [
+        {"what": "output letter", "expected": "… Dear Bob …", "actual": "Dear Cid, your price is 90."}]
     m.accept(main, 1)
     offer_automation = parent["bot"]["automationId"]
     assert m.start(offer_automation, "PRODUCTION")["outputs"] == {"letter": "Dear Ann, your price is 90."}

@@ -92,6 +92,13 @@ const statusColors: Record<string, string> = {
   ACCEPTED: 'green',
   UNRELIABLE: 'orange',
   DONE: 'green',
+  // Migration
+  IMPORTED: 'blue',
+  CONVERTED: 'indigo',
+  LIVE: 'green',
+  ROLLED_BACK: 'orange',
+  EXCLUDED: 'gray',
+  CLOSED: 'gray',
   // Steps, waits and work items
   COMPLETED: 'green',
   SKIPPED: 'gray',

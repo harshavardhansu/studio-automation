@@ -180,8 +180,8 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
   useEffect(() => {
     if (!nodesInitialized || fitted.current) return
     fitted.current = true
-    void flow.fitView({ padding: 0.2, maxZoom: 1 })
-  }, [nodesInitialized, flow])
+    void flow.fitView({ padding: 0.2, maxZoom: 1, nodes: selectedNodeId ? [{ id: selectedNodeId }] : undefined })
+  }, [nodesInitialized, flow, selectedNodeId])
 
   // Bring React Flow's nodes in line with the definition (added, removed or moved from outside).
   useEffect(() => {

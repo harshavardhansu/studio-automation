@@ -30,10 +30,13 @@ Origin = Literal["ORIGINAL_RUN", "SPECIFICATION", "GENERATED"]
 
 
 class Expected(ApiModel):
-    """What the bot does. ``error``: text its error message contains. ``max_seconds``: longer is a difference."""
+    """What the bot does. ``outputs`` have to be equal; of those in ``contains``, only this part of the text is
+    fixed, for example when it includes the time. ``error``: text its error message contains. ``max_seconds``:
+    longer is a difference."""
 
     status: Literal["SUCCEEDED", "FAILED"]
     outputs: Annotated[dict[str, Any], Field(default_factory=dict)]
+    contains: Annotated[dict[str, str], Field(default_factory=dict)]
     error: str = ""
     max_seconds: float | None = None
 
@@ -95,10 +98,16 @@ def compare(expected: Expected, result: ExecutionResult) -> list[Difference]:
         )
     elif expected.error and expected.error.lower() not in message.lower():
         found.append(Difference(what="error message", expected=expected.error, actual=message))
+    outputs = result.outputs or {}
     if status == "SUCCEEDED":
-        outputs = result.outputs or {}
         found += [Difference(what=f"output {name}", expected=value, actual=outputs.get(name))
                   for name, value in expected.outputs.items() if not same(value, outputs.get(name))]
+    if status == "SUCCEEDED":
+        found += [
+            Difference(what=f"output {name}", expected=f"… {part} …", actual=outputs.get(name))
+            for name, part in expected.contains.items()
+            if part not in str(outputs.get(name))
+        ]
     if expected.max_seconds is not None and result.seconds is not None and result.seconds > expected.max_seconds:
         found.append(
             Difference(what="duration in seconds", expected=expected.max_seconds, actual=round(result.seconds, 1))
@@ -303,7 +312,7 @@ class EquivalenceService:
     @staticmethod
     def _checked(row: Row, case: CaseInput) -> dict[str, Any]:
         interface = row["interface"]
-        given, outputs = case.inputs, case.expected.outputs if case.expected else {}
+        given, outputs = case.inputs, {**case.expected.outputs, **case.expected.contains} if case.expected else {}
         for what, names, known in (("input", given, interface["inputs"]), ("output", outputs, interface["outputs"])):
             for name, value in names.items():
                 if name not in known:
@@ -426,6 +435,7 @@ def _recorded(line: dict[str, Any], types: dict[str, str], number: int) -> CaseI
     return CaseInput(
         name=str(line.get("name") or f"Recorded run {number}"), origin="ORIGINAL_RUN",
         inputs={c.removeprefix("in."): read(c) for c in types if c in line and c.startswith("in.")},
-        expected=Expected(status="FAILED" if failed else "SUCCEEDED", error=str(line.get("error") or ""),
+        expected=Expected(
+            contains={},status="FAILED" if failed else "SUCCEEDED", error=str(line.get("error") or ""),
                           outputs={} if failed else {c.removeprefix("out."): read(c) for c in types
                                                      if c in line and c.startswith("out.")}))

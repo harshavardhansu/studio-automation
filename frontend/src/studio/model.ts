@@ -289,12 +289,15 @@ export function nodeSummary(node: WorkflowNode): string {
       return shorten(c.title)
     case 'browserActions': {
       const steps = Array.isArray(c.steps) ? c.steps.length : 0
-      return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.startUrl ?? '')}`)
+      const place = c.startUrl || (c.session ? `in ${String(c.session)}` : '')
+      return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(place)}`)
     }
     case 'desktopActions': {
       const steps = Array.isArray(c.steps) ? c.steps.length : 0
       return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.application ?? '')}`)
     }
+    case 'openPoint':
+      return shorten(c.note)
     case 'processDocument':
       return shorten([c.documentType ?? 'any type', c.document].filter(Boolean).join(' · '))
     case 'aiAgent': {
@@ -356,6 +359,9 @@ export const STEP_ACTIONS: Record<'BROWSER_STEPS' | 'DESKTOP_STEPS', Record<stri
     fillSecret: { selector: true, name: 'secret' },
     upload: { selector: true, value: true, name: 'file' },
     download: { selector: true, name: 'result' },
+    type: { value: true },
+    isVisible: { selector: true, value: true, name: 'result' },
+    close: {},
   },
   DESKTOP_STEPS: { ...SHARED_STEPS, press: { value: true }, window: { value: true } },
 }

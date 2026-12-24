@@ -22,6 +22,9 @@ import { DocumentPage } from './pages/DocumentPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { EnvironmentsPage } from './pages/EnvironmentsPage'
 import { HomePage } from './pages/HomePage'
+import { MigrationBotPage } from './pages/MigrationBotPage'
+import { MigrationPage } from './pages/MigrationPage'
+import { MigrationProjectPage } from './pages/MigrationProjectPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { PlatformPage } from './pages/PlatformPage'
 import { ReviewPage } from './pages/ReviewPage'
@@ -59,6 +62,9 @@ export const router = createBrowserRouter([
           { path: 'documents', element: <DocumentsPage /> },
           { path: 'documents/:documentId', element: <DocumentPage /> },
           { path: 'ai', element: <AiPage /> },
+          { path: 'migration', element: <MigrationPage /> },
+          { path: 'migration/:migrationId', element: <MigrationProjectPage /> },
+          { path: 'migration/:migrationId/bots/:botId', element: <MigrationBotPage /> },
           { path: 'queues', element: <QueuesPage /> },
           { path: 'queues/:queueId', element: <QueueDetailPage /> },
           { path: 'workers', element: <WorkersPage /> },
