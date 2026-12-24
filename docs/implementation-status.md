@@ -187,6 +187,18 @@ Built 2026-12-23 to 2026-12-24. Design: [ADR-0014](adr/0014-ai-models-agents-ass
 | Assistants | VERIFIED: `test_assistants.py`; failure analyst also live. Quality of drafts and reviews: UNVERIFIED |
 | Documents: reading, review, history, comparison, accuracy | VERIFIED: `test_documents.py` and live, with generated documents in English |
 
-## Phases 7–9
+## Phase 7 — Automation Anywhere Migration Platform: built, not yet reviewed by the client
 
-Not started.
+Built 2026-12-24. Design: [ADR-0016](adr/0016-automation-anywhere-migration.md). Evidence and open points: [Phase 7 report](reports/phase-7-report.md). The exit criterion is met with public example bots; none of the client's bots has been migrated yet.
+
+| Item | State |
+|---|---|
+| Import, inventory, compatibility, conversion | VERIFIED: `test_migration_conversion.py` with the vendor's own example bots, and live |
+| Tests, acceptance, cutover, rollback | VERIFIED: `test_migration.py` and live |
+| Migrated bots on a real worker | VERIFIED live: a form filled in with 70 of 70 fields right, an Excel file with all 390 rows |
+| Side-by-side run with the original in a Control Room | UNVERIFIED: no access to one |
+| Files and Excel connector, browsers that stay open | VERIFIED: `test_connector_files.py`, `test_browser.py` and live |
+
+## Phase 8 — Governance, Observability and Business Insights: in progress
+
+## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: not started
