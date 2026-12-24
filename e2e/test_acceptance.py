@@ -152,7 +152,7 @@ def worker(
     boss.page.get_by_role("textbox", name="Name", exact=True).fill(f"Robot {uuid.uuid4().hex[:6]}")
     boss.click("Create and show key")
     key = boss.page.locator("text=/^wrk_reg_/").first.inner_text()
-    env = {**os.environ, "SSL_CERT_FILE": str(installation.certificate())}
+    env = {**os.environ, "SSL_CERT_FILE": str(installation.certificate())}  # it trusts nobody else
     program = [sys.executable, "-m", "studio_worker.main"]
     folder = ROOT / "worker-py"
     subprocess.run([*program, "register", "--home", str(home), "--server", f"https://{STUDIO}", "--key", "-"],
@@ -160,6 +160,7 @@ def worker(
     log = (home / "worker-output.log").open("wb")
 
     def start() -> subprocess.Popen[bytes]:
+        env["SSL_CERT_FILE"] = str(installation.certificate())  # another one after the restore
         return subprocess.Popen([*program, "run", "--home", str(home), "--slots", "2", "--session", "unattended"],
                                 cwd=folder, env=env, stdout=log, stderr=log)
 
@@ -665,8 +666,6 @@ def test_after_the_disaster_work_goes_on(
 ) -> None:
     """The worker still has its old identity; it only has to trust the new certificate."""
     worker.kill()
-    installation.certificate()
-    os.environ["SSL_CERT_FILE"] = str(installation.folder / "authority.crt")
     worker.again()
     done = run_it(person(DEVELOPER), world, "Production", {"vendor": "After Ltd", "amount": 3})
     assert done["status"] == "SUCCEEDED", json.dumps(done["error"])

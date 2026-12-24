@@ -1,5 +1,6 @@
 """The SQL connector against real PostgreSQL, MySQL and SQL Server servers."""
 
+import contextlib
 import io
 import os
 import socket
@@ -96,7 +97,18 @@ def postgresql() -> Iterator[Db]:
 @pytest.fixture(scope="module")
 def mysql() -> Iterator[Db]:
     need_large_image("mysql")
-    container = (DockerContainer("mysql:8.4").with_env("MYSQL_USER", "robot").with_env("MYSQL_DATABASE", "erp")
+    yield from _mysql("mysql:8.4", "alter user user() identified by %s")
+
+
+@pytest.fixture(scope="module")
+def mariadb() -> Iterator[Db]:
+    """With the connector's setting for MySQL, as the page of the connection says."""
+    need_large_image("mariadb")
+    yield from _mysql("mariadb:11.8", "set password = password(%s)")
+
+
+def _mysql(image: str, new_password: str) -> Iterator[Db]:
+    container = (DockerContainer(image).with_env("MYSQL_USER", "robot").with_env("MYSQL_DATABASE", "erp")
                  .with_env("MYSQL_PASSWORD", "first-password").with_env("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
                  .with_exposed_ports(3306))
 
@@ -105,7 +117,7 @@ def mysql() -> Iterator[Db]:
         with pymysql.connect(host="127.0.0.1", port=int(c.get_exposed_port(3306)), user="robot", database="erp",
                              password="first-password", autocommit=True) as connection, connection.cursor() as cursor:
             cursor.execute(SETUP.format(bytes="varbinary(50)", json="json").replace("table", "table if not exists"))
-            cursor.execute("alter user user() identified by %s", (PASSWORD,))
+            cursor.execute(new_password, (PASSWORD,))
 
     with server(container, ready) as c:
         yield Db("mysql", int(c.get_exposed_port(3306)), slow="sleep(20) = 0")
@@ -153,7 +165,7 @@ def sqlserver(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Db]:
                              "sys.dm_exec_sessions where program_name = 'studio-worker'; exec(@s)"))
 
 
-@pytest.mark.parametrize("name", ["mysql", "sqlserver"])
+@pytest.mark.parametrize("name", ["mysql", "mariadb", "sqlserver"])
 def test_a_large_table_is_not_read_to_the_end(name: str, request: pytest.FixtureRequest) -> None:
     db: Db = request.getfixturevalue(name)
     ten = "(select 0 n union select 1 union select 2 union select 3 union select 4 union select 5 union select 6 " \
@@ -164,7 +176,7 @@ def test_a_large_table_is_not_read_to_the_end(name: str, request: pytest.Fixture
     assert (found["rowCount"], found["truncated"]) == (3, True) and time.monotonic() - begin < 5
 
 
-@pytest.fixture(params=["postgresql", "mysql", "sqlserver"])
+@pytest.fixture(params=["postgresql", "mysql", "mariadb", "sqlserver"])
 def db(request: pytest.FixtureRequest) -> Db:
     database: Db = request.getfixturevalue(request.param)
     database.ok("execute", statement="delete from supplier")
@@ -235,7 +247,7 @@ def test_slow_statements_are_stopped(db: Db) -> None:
 
 def test_a_connection_lost_before_the_commit_changes_nothing(db: Db) -> None:
     if db.cut is None:
-        pytest.skip("the test user may not end its own sessions in MySQL")
+        pytest.skip("the test user may not end its own sessions in MySQL and MariaDB")
     db.ok("execute", statement=INSERT, parameters={"id": 1, "name": "one", "credit": 1})
     timer = threading.Timer(1.5, db.cut)
     timer.start()
@@ -297,10 +309,12 @@ def test_the_name_in_the_certificate_of_sql_server_is_checked(sqlserver: Db, mon
     assert not works and "erp.example.com" in why and "certificate verify failed" in why
 
 
-def test_mysql_certificates_are_checked(mysql: Db) -> None:
-    refused, why = mysql.check(tls="verify")
+@pytest.mark.parametrize("name", ["mysql", "mariadb"])
+def test_mysql_certificates_are_checked(name: str, request: pytest.FixtureRequest) -> None:
+    db: Db = request.getfixturevalue(name)
+    refused, why = db.check(tls="verify")
     assert not refused and "certificate" in why.lower()
-    assert mysql.check(tls="encrypt")[0]
+    assert db.check(tls="encrypt")[0]
 
 
 @pytest.mark.parametrize("statement, expected", [
@@ -316,6 +330,20 @@ def test_parameters_are_found_only_outside_strings_and_comments(statement: str, 
 def test_sql_server_strings_and_names() -> None:
     assert _prepare("select [a:b]]:c], 'it''s :d', \"e:f\", geography::Parse(:g) -- :h", {"g": 1}, ("select",),
                     SqlServer())[0] == "select [a:b]]:c], 'it''s :d', \"e:f\", geography::Parse(%(g)s) -- :h"
+
+
+@pytest.mark.parametrize("statement", [
+    "/*" + "*//*" * 10_000, "/**/" * 10_000 + "!", "/*" * 20_000, "--\n" * 15_000 + "-", "select '" + "''" * 20_000,
+    "select " + "".join(f"$a{n}$" for n in range(7_000)), "select " + ";" * 40_000 + "x", " " * 49_000 + "!"])
+def test_no_statement_keeps_the_worker_busy(statement: str) -> None:
+    """Found by CodeQL: the time grew exponentially with some comments."""
+    begin = time.monotonic()
+    for database in (_PostgreSql(), _MySql(), SqlServer()):
+        with contextlib.suppress(ConnectorError):
+            _prepare(statement, {}, ("select",), database)
+    assert time.monotonic() - begin < 5
+    with pytest.raises(ConnectorError, match="longer than 50,000"):
+        _prepare("select 1" + " " * 50_000, {}, ("select",), _PostgreSql())
 
 
 def test_mysql_strings_and_bad_statements() -> None:

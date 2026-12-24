@@ -126,7 +126,7 @@ class SqlServer:
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]:
-        config, context = session.config, session.tls("tls", "host")
+        config, context = session.config, session.tls_of_database()
         if context:
             context.maximum_version = ssl.TLSVersion.TLSv1_2  # the protocol wraps TLS in its own packets up to 1.2
         limit, port = min(session.timeout, 15), config.get("port", 1433)

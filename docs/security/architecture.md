@@ -52,7 +52,7 @@ Four layers, each of which holds alone:
 | Way | Protection |
 |---|---|
 | Browser and worker to the platform | TLS at the gateway (deploy/Caddyfile) |
-| Worker to other systems | TLS with a check of the certificate; without only on the worker's own machine |
+| Worker to other systems | TLS with a check of the certificate; without only on the worker's own machine. **Databases** can also be set to encrypt without this check, because many have a certificate that they made themselves. Then nobody knows for certain which server answers; better give the connection the company's own authority |
 | Between the containers on one host | not encrypted; the network has no way in or out except through the gateway |
 | Database and Vault on the disk | Vault encrypts its data. **The database's disk has to be encrypted by whoever runs the host** |
 | Backups | encrypted for one key, which does not lie on the host |

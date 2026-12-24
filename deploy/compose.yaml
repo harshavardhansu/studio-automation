@@ -93,7 +93,7 @@ services:
 
   keycloak:
     <<: *hardened
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4
     entrypoint: [/bin/bash, -c]
     command:
       - >-
@@ -117,7 +117,7 @@ services:
 
   vault:
     <<: *hardened
-    image: hashicorp/vault:2.2.2
+    image: hashicorp/vault:2.2.3
     command: [vault, server, -config=/vault/config/vault.hcl]
     environment: { SKIP_SETCAP: "true", SKIP_CHOWN: "true", VAULT_ADDR: "http://127.0.0.1:8200" }
     user: "100:1000"

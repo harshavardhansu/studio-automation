@@ -22,7 +22,7 @@ _SETTINGS = {"STRING", "INTEGER", "HOST", "DECIMAL"}
 _CREDENTIALS = {"BEARER_TOKEN", "API_KEY", "BASIC", "OAUTH2_SECRET", "OAUTH2_CERTIFICATE", "SSH_KEY"}
 
 
-def trusted(folder: Path) -> dict[str, str]:
+def accepted_publishers(folder: Path) -> dict[str, str]:
     """The publishers this installation trusts: name by fingerprint."""
     file = folder / TRUSTED
     return dict(json.loads(file.read_text(encoding="utf-8"))) if file.is_file() else {}
@@ -72,7 +72,7 @@ def load(folder: Path, platform_version: str) -> list[str]:
     cannot stop the platform; the reason goes to the log. Returns the keys that were added."""
     found = dict[str, tuple[Package, dict[str, Any]]]()
     try:
-        publishers, files = trusted(folder), sorted(folder.glob("*.studiopkg"))
+        publishers, files = accepted_publishers(folder), sorted(folder.glob("*.studiopkg"))
     except (OSError, ValueError) as e:
         log.error("No extensions were loaded, because their folder %s cannot be read: %s", folder, e)
         return []

@@ -27,7 +27,7 @@ They run on GitHub. If one of them finds something, the build is red.
 | Libraries of the web pages | npm audit | 0. VERIFIED |
 | Passwords and keys in the whole history | gitleaks 8.30 | nothing found. Values that exist only in tests are allowed by name (`.gitleaks.toml`). VERIFIED |
 | Images of the platform and the gateway | Trivy 0.77 | 0 of the levels high and critical that can be corrected. VERIFIED |
-| Program code | CodeQL, extended rules for security | <!-- codeql --> |
+| Program code of platform, worker, pages and builds | CodeQL, extended rules for security | <!-- codeql --> |
 
 **The exception:** CVE-2026-137940 is in a part of the picture library Pillow (`ImageMath`) that the worker does not use. There was no corrected version on 2026-12-25. The exception stands in `ci.yml` with its reason and has to be removed when there is one.
 
@@ -74,6 +74,8 @@ Checked on the production installation, which the acceptance test sets up from n
 | A damaged package led to an internal error instead of a refusal | test with changed bytes at every place | It is refused with a reason, on the platform and on the worker |
 | Asking for the tasks of a worker that does not exist gave an empty list instead of "not found" | endpoint test | "not found" |
 | On Linux the worker could not protect its secret | first run on Linux | It lies in a file that only its user can read. The worker refuses to start if others can |
+| An SQL statement with specially made comments could keep a worker busy for ever. Only people who build workflows can write one | CodeQL | The search no longer tries the same text in many ways, and a statement has at most 50,000 characters |
+| The part that checks certificates had a way around the check that every connector could have used, not only databases | CodeQL | Only databases have it, and there it must be chosen |
 
 ## 6. Review of the threat model
 

@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import ssl
 from pathlib import Path
 from typing import Any
 
@@ -104,3 +105,12 @@ def test_unencrypted_connections_stay_on_this_machine() -> None:
     with pytest.raises(ConnectorError, match="only to this machine"):
         session.tls("tls", "host")
     assert Session({"tls": "off", "host": "localhost"}, None, 5).tls("tls", "host") is None
+
+
+def test_only_databases_may_skip_the_check_of_the_server() -> None:
+    session = Session({"tls": "encrypt", "host": "db.example.com"}, None, 5)
+    always, database = session.tls("tls", "host"), session.tls_of_database()
+    assert always and always.verify_mode == ssl.CERT_REQUIRED and always.check_hostname
+    assert database and database.verify_mode == ssl.CERT_NONE
+    checked = Session({"tls": "verify", "host": "db.example.com"}, None, 5).tls_of_database()
+    assert checked and checked.verify_mode == ssl.CERT_REQUIRED and checked.check_hostname
