@@ -1,0 +1,7 @@
+*
+!frontend
+!deploy/Caddyfile
+frontend/node_modules
+frontend/dist
+**/*.test.ts
+**/*.test.tsx

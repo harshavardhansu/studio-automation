@@ -437,6 +437,8 @@ class WorkerTasks:
 
     def for_worker(self, worker_id: UUID, limit: int) -> list[WorkerTaskView]:
         self._access.require(Permission.WORKER_READ)
+        if self._workers.state(worker_id) is None:
+            raise not_found("Worker")
         return [_view(r, {}) for r in self._db.all(
             _VIEW + " and worker_id = :w order by created_at desc limit :l", t=TenantContext.require(), w=worker_id,
             l=min(max(limit, 1), 500))]

@@ -94,3 +94,35 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # secrets are searched in the whole history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # Known weaknesses in the libraries that the images and workers install.
+      - run: pip install pip-audit
+      - run: pip-audit --require-hashes --disable-pip -r backend-py/requirements.lock
+      - run: pip-audit --require-hashes --disable-pip -r worker-py/requirements.lock
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend
+      # Passwords and keys, also in commits of the past. .gitleaks.toml names the known test values.
+      - run: >
+          docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:latest
+          git /src --config /src/.gitleaks.toml --redact --no-banner
+      - run: docker build -t studio-automation/backend:ci backend-py
+      - run: docker build -f frontend/Dockerfile -t studio-automation/gateway:ci .
+      # Weaknesses in the images for which there is a correction.
+      - run: |
+          for image in backend gateway; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "studio-automation/$image:ci"
+          done

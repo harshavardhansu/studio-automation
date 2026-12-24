@@ -91,7 +91,7 @@ export function AutomationsPage() {
     <>
       <PageHeader
         title="Automations"
-        description="Inventory of automations and their metadata. Workflow design arrives with Studio (Phase 2)."
+        description="Every automation with its owner and purpose. Open one to run it or to change its workflow in the Studio."
         actions={manageableWorkspaces.length > 0 && <Button onClick={() => setCreating(true)}>Register automation</Button>}
       />
       <Group mb="md" gap="sm" wrap="wrap">

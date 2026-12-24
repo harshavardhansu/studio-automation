@@ -7,6 +7,7 @@ from pathlib import Path
 
 _REPOSITORY = Path(__file__).resolve().parents[3]
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
+_SECRETS = ("STUDIO_DB_APP_PASSWORD", "STUDIO_DB_MIGRATION_PASSWORD", "STUDIO_VAULT_SECRET_ID")
 
 
 @dataclass(frozen=True)
@@ -67,10 +68,13 @@ class Settings:
     # Migrations run as the schema owner with separate credentials.
     db_app_username: str = "studio_app_user"
     db_app_password: str = ""
+    # Without this password, the server does not change the schema but insists that it is current.
     db_migration_username: str = "studio"
     db_migration_password: str = ""
     db_pool_size: int = 10
     oidc_issuer: str = "http://localhost:8180/realms/studio-automation"
+    # Where to ask for the issuer's keys, if that is another address than its name. Empty: the issuer.
+    oidc_discovery: str = ""
     # Tokens must be issued for this API, not merely by the trusted issuer.
     oidc_audience: str = "studio-api"
     bootstrap_platform_admin_email: str = ""
@@ -90,6 +94,9 @@ class Settings:
     def from_env(environ: Mapping[str, str] | None = None) -> "Settings":
         """Reads the environment. With STUDIO_PROFILE=local, the repository's .env supplies missing values."""
         env = dict(os.environ if environ is None else environ)
+        for name in _SECRETS:  # a file, as container platforms provide secrets, keeps them out of the environment
+            if file := env.get(f"{name}_FILE"):
+                env[name] = Path(file).read_text(encoding="utf-8").strip()
         profile = env.get("STUDIO_PROFILE", "")
         if profile == "local":
             env = {**read_env_file(_REPOSITORY / ".env"), **env}
@@ -102,6 +109,7 @@ class Settings:
             db_migration_password=env.get("STUDIO_DB_MIGRATION_PASSWORD", ""),
             db_pool_size=int(env.get("STUDIO_DB_POOL_SIZE", str(default.db_pool_size))),
             oidc_issuer=env.get("STUDIO_OIDC_ISSUER_URI", default.oidc_issuer),
+            oidc_discovery=env.get("STUDIO_OIDC_DISCOVERY_URI", ""),
             oidc_audience=env.get("STUDIO_OIDC_AUDIENCE", default.oidc_audience),
             bootstrap_platform_admin_email=env.get("STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL", ""),
             api_docs=profile != "prod",

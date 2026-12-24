@@ -1,0 +1,87 @@
+# The only door to the platform. Set by the environment:
+#   STUDIO_HOST, AUTH_HOST   the two names, for example studio.example.com and auth.example.com
+#   STUDIO_TLS               an e-mail address (certificates from Let's Encrypt), "internal" (tests), or
+#                            "/certs/tls.crt /certs/tls.key" (your own certificate)
+#   ADMIN_NETWORK            who may open the administration of Keycloak, for example 10.0.0.0/8
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(shared) {
+	tls {$STUDIO_TLS}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		-Server
+	}
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+}
+
+{$STUDIO_HOST} {
+	import shared
+
+	@platform path /api/* /actuator/health /actuator/health/*
+	handle @platform {
+		request_body {
+			max_size 110MB
+		}
+		reverse_proxy {
+			# Every server that Docker knows by the name "backend". One that does not answer gets a break; a request
+			# that did not reach it goes to the next.
+			dynamic a backend 8080 {
+				refresh 5s
+			}
+			lb_policy least_conn
+			lb_try_duration 5s
+			fail_duration 10s
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /config.js {
+		header Content-Type "text/javascript; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond `window.studioConfig = {"authority": "https://{$AUTH_HOST}/realms/studio-automation"}`
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://{$AUTH_HOST}; frame-src https://{$AUTH_HOST}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; manifest-src 'self'; worker-src 'self' blob:"
+		header X-Frame-Options "DENY"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$AUTH_HOST} {
+	import shared
+	@administration {
+		path /admin /admin/* /realms/master /realms/master/*
+		not remote_ip {$ADMIN_NETWORK}
+	}
+	respond @administration 404
+	reverse_proxy keycloak:8080
+}

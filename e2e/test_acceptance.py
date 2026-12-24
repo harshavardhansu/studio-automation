@@ -1,0 +1,442 @@
+"""The final acceptance of the specification (Phase 9, G), one step after the other in one installation.
+
+The numbers in the names are those of the twelve points. Steps build on each other, so they run in this order.
+"""
+
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import ADMIN, ROOT, STUDIO, Installation, Orders, Person, one_time_code, run, write
+from playwright.sync_api import Browser, expect
+
+BOSS, DEVELOPER, VIEWER, STRANGER = (f"{n}@example.test" for n in ("boss", "developer", "viewer", "stranger"))
+PASSWORD = "Test-Only-" + uuid.uuid4().hex[:12]
+SAMPLES = ROOT / "backend-py" / "tests" / "data" / "automation_anywhere"
+
+
+class World:
+    """What the steps leave for those after them."""
+
+    def __init__(self) -> None:
+        self.people: dict[str, Person] = {}
+        self.ids: dict[str, str] = {}
+        self.tenant = ""
+
+    def path(self, suffix: str) -> str:
+        return f"/tenants/{self.tenant}{suffix}"
+
+
+@pytest.fixture(scope="module")
+def world() -> World:
+    return World()
+
+
+@pytest.fixture(scope="module")
+def person(installation: Installation, browser: Browser, world: World) -> Any:
+    def find(email: str) -> Person:
+        if email not in world.people:
+            installation.person(email, PASSWORD)
+            world.people[email] = Person(browser, email, PASSWORD).sign_in()
+            world.people[email].page.wait_for_url(f"https://{STUDIO}/**")
+            expect(world.people[email].page.get_by_text("STUDIO AUTOMATION").first).to_be_visible()
+        return world.people[email]
+
+    return find
+
+
+# Installation and people
+
+def test_the_first_administrator_signs_in_with_a_second_factor(installation: Installation, browser: Browser,
+                                                               world: World) -> None:
+    said = installation.script("first-admin.sh")
+    first = said.split("Password: ")[1].split()[0]
+    admin = Person(browser, ADMIN, first).sign_in()
+    page = admin.page
+    chosen = "Much-Longer-" + uuid.uuid4().hex
+    for _ in range(3):  # Keycloak decides about the order of its questions
+        page.wait_for_load_state()
+        if page.locator("#password-new").is_visible():
+            page.locator("#password-new").fill(chosen)
+            page.locator("#password-confirm").fill(chosen)
+            page.locator("[type=submit]").first.click()
+        elif page.locator("#mode-manual").is_visible():
+            page.locator("#mode-manual").click()
+            page.locator("#totp").fill(one_time_code(page.locator("#kc-totp-secret-key").inner_text()))
+            page.locator("[type=submit]").first.click()
+        elif page.locator("#firstName").is_visible():
+            page.locator("#firstName").fill("First")
+            page.locator("#lastName").fill("Administrator")
+            page.locator("[type=submit]").first.click()
+        else:
+            break
+    page.wait_for_url(f"https://{STUDIO}/**")
+    admin.sees("Platform administration")
+    world.people[ADMIN] = admin
+
+
+def test_a_platform_administrator_creates_a_tenant(world: World, person: Any) -> None:
+    admin = world.people[ADMIN]
+    organization = admin.api("POST", "/platform/organizations", {"name": "Example Ltd", "slug": "example"}, 201)
+    tenant = admin.api("POST", "/platform/tenants", {
+        "organizationId": organization["id"], "name": "Finance", "slug": "finance", "initialAdminEmail": BOSS,
+        "initialAdminDisplayName": "Boss"}, 201)
+    world.tenant = tenant["id"]
+    boss = person(BOSS)
+    boss.sees("Dashboard")
+    roles = {r["name"]: r["id"] for r in boss.api("GET", world.path("/roles"))}
+    for email, role in ((DEVELOPER, "Automation Developer"), (VIEWER, "Viewer")):
+        member = boss.api("POST", world.path("/members"), {"email": email, "displayName": email.split("@")[0]}, 201)
+        boss.api("POST", world.path("/role-assignments"), {"roleId": roles[role], "userId": member["userId"]}, 201)
+    workspace = boss.api("POST", world.path("/workspaces"), {"name": "Accounting"}, 201)["id"]
+    world.ids["workspace"] = workspace
+    world.ids["project"] = boss.api("POST", world.path(f"/workspaces/{workspace}/projects"), {"name": "Orders"}, 201)["id"]
+    for name, kind in (("Test", "TEST"), ("Production", "PRODUCTION")):
+        world.ids[name] = boss.api("POST", world.path("/environments"), {"name": name, "type": kind}, 201)["id"]
+
+
+# 3. An authenticated worker
+
+@pytest.fixture(scope="module")
+def worker(installation: Installation, world: World, person: Any, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
+    """The real worker program, which checks the certificate of the platform."""
+    boss, home = person(BOSS), tmp_path_factory.mktemp("worker")
+    boss.go(f"/t/{world.tenant}/workers")
+    boss.click("New worker")
+    boss.page.get_by_label("Name").fill("Robot 1")
+    boss.click("Create and show key")
+    key = boss.page.locator("text=/^wrk_reg_/").first.inner_text()
+    env = {**os.environ, "SSL_CERT_FILE": str(installation.certificate())}
+    program = [sys.executable, "-m", "studio_worker.main"]
+    folder = ROOT / "worker-py"
+    subprocess.run([*program, "register", "--home", str(home), "--server", f"https://{STUDIO}", "--key", "-"],
+                   input=key.encode(), cwd=folder, env=env, check=True, capture_output=True)
+    log = (home / "worker-output.log").open("wb")
+
+    def start() -> subprocess.Popen[bytes]:
+        return subprocess.Popen([*program, "run", "--home", str(home), "--slots", "2", "--session", "unattended"],
+                                cwd=folder, env=env, stdout=log, stderr=log)
+
+    class Running:
+        process = start()
+
+        def kill(self) -> None:
+            for p in _family(self.process.pid):
+                p.kill()
+
+        def again(self) -> None:
+            self.process = start()
+
+    running = Running()
+    yield running
+    running.kill()
+    log.close()
+
+
+def _family(pid: int) -> list[Any]:
+    import psutil
+    try:
+        parent = psutil.Process(pid)
+        return [*parent.children(recursive=True), parent]
+    except psutil.NoSuchProcess:
+        return []
+
+
+def order(shop: str) -> dict[str, Any]:
+    """Registers a supplier on a website and writes the order into a database."""
+    steps = [{"action": "fill", "selector": "#name", "value": "vendor"},
+             {"action": "select", "selector": "#country", "value": "'DE'"},
+             {"action": "fill", "selector": "#email", "value": "'orders@example.test'"},
+             {"action": "check", "selector": "#terms"}, {"action": "click", "selector": "#submit"},
+             {"action": "expectText", "selector": "#result", "value": "'Registered'"},
+             {"action": "extractText", "selector": "#reference", "name": "reference"}]
+    return {
+        "schemaVersion": "1.0", "description": "Registers a supplier and stores the order",
+        "arguments": [{"name": "vendor", "direction": "IN", "type": "STRING", "required": True},
+                      {"name": "amount", "direction": "IN", "type": "NUMBER", "required": True, "constraint": "amount > 0.0"},
+                      {"name": "reference", "direction": "OUT", "type": "STRING", "required": True}],
+        "variables": [{"name": "page", "type": "OBJECT", "initialValue": "{}"}], "parameters": [],
+        "nodes": [
+            {"id": "start", "type": "start", "label": "Start", "config": {}},
+            {"id": "register", "type": "browserActions", "label": "Register the supplier", "config": {
+                "startUrl": f"'{shop}'", "steps": steps, "browser": "chrome", "display": "headless", "resultVariable": "page"}},
+            {"id": "store", "type": "connectorOperation", "label": "Store the order", "config": {
+                "connector": "sql", "connectorVersion": 1, "operation": "execute", "connection": "orders", "inputs": {
+                    "statement": "insert into orders values (:reference, :amount, :vendor)", "expectedRows": "1",
+                    "parameters": "{'reference': page.extracted.reference, 'amount': amount, 'vendor': vendor}"}}},
+            {"id": "end", "type": "end", "label": "End", "config": {"outputs": {"reference": "string(page.extracted.reference)"}}}],
+        "connections": [{"source": a, "sourcePort": "next", "target": b}
+                        for a, b in (("start", "register"), ("register", "store"), ("store", "end"))],
+        "layout": {"start": {"x": 0, "y": 0}, "register": {"x": 260, "y": 0}, "store": {"x": 520, "y": 0}, "end": {"x": 780, "y": 0}}}
+
+
+def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, shop: str, orders: Orders,
+                                                   tmp_path: Path) -> None:
+    boss, developer = person(BOSS), person(DEVELOPER)
+    credential = boss.api("POST", world.path("/credentials"), {
+        "name": "orders", "type": "BASIC", "allowedHosts": ["127.0.0.1"],
+        "values": {"username": "postgres", "password": Orders.PASSWORD}}, 201)["id"]
+    boss.api("POST", world.path("/connections"), {
+        "name": "orders", "connector": "sql", "credentialId": credential, "config": {
+            "database": "postgresql", "host": "127.0.0.1", "port": orders.port, "name": "postgres", "tls": "off"}}, 201)
+
+    page = developer.page
+    developer.go(f"/t/{world.tenant}/automations")
+    developer.click("Register automation")
+    developer.choose("Workspace", "Accounting")
+    developer.choose("Project", "Orders")
+    page.get_by_label("Name", exact=True).fill("Order to supplier")
+    page.get_by_role("dialog").get_by_role("button", name="Register").click()
+    developer.click("Order to supplier", role="link")
+    developer.click("Open in Studio", role="link")
+    page.get_by_test_id("palette-log").wait_for()
+    # First by hand: an activity from the list, which has to be connected before it can be published.
+    page.get_by_test_id("palette-log").dblclick()
+    page.get_by_role("button", name="Publish").wait_for()
+    expect(page.get_by_role("button", name="Publish")).to_be_disabled()
+    # Then the whole workflow from a file.
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_test_id("import-file").set_input_files(write(tmp_path / "order.json", order(shop)))
+    expect(page.get_by_test_id("node-register")).to_be_visible()
+    developer.click("Save")
+    expect(page.get_by_role("button", name="Publish")).to_be_enabled()
+    developer.click("Publish")
+    page.get_by_role("dialog").get_by_role("button", name="Publish").click()
+    developer.sees("v1")
+    world.ids["order"] = page.url.split("/automations/")[1].split("/")[0]
+
+
+def run_it(someone: Person, world: World, environment: str, inputs: dict[str, Any], automation: str = "order") -> dict[str, Any]:
+    e = someone.api("POST", world.path("/executions"), {
+        "automationId": world.ids[automation], "environmentId": world.ids.get(environment), "inputs": inputs}, 201)
+    return ended(someone, world, e["id"])
+
+
+def ended(someone: Person, world: World, execution: str, seconds: float = 90) -> dict[str, Any]:
+    limit = time.monotonic() + seconds
+    while time.monotonic() < limit:
+        found: dict[str, Any] = someone.api("GET", world.path(f"/executions/{execution}"))["execution"]
+        if found["endedAt"]:
+            return found
+        time.sleep(0.5)
+    raise AssertionError(someone.api("GET", world.path(f"/executions/{execution}")))
+
+
+def test_2_to_5_a_worker_does_the_work_and_the_result_is_right(world: World, person: Any, worker: Any, orders: Orders) -> None:
+    """Started in the browser; the result is looked up in the company's database, not in the platform."""
+    developer = person(DEVELOPER)
+    page = developer.page
+    developer.go(f"/t/{world.tenant}/automations/{world.ids['order']}")
+    developer.click("Run")
+    developer.choose("Environment", "Test")
+    page.get_by_label("Inputs").fill('{"vendor": "Müller & Söhne", "amount": 119.5}')
+    page.get_by_role("dialog").get_by_role("button", name="Run").click()
+    page.wait_for_url("**/executions/*")
+    world.ids["first"] = page.url.rsplit("/", 1)[1].split("?")[0]
+    developer.sees("SUCCEEDED", 90)
+    [(reference, amount, vendor)] = orders.sql("select reference, amount, vendor from orders")
+    assert (float(amount), vendor) == (119.5, "Müller & Söhne") and reference.startswith("VEN-")
+    found = developer.api("GET", world.path(f"/executions/{world.ids['first']}"))
+    assert found["execution"]["outputs"] == {"reference": reference}
+    assert [t["toStatus"] for t in found["transitions"]][-1] == "SUCCEEDED"
+
+
+def test_6_errors_are_handled_safely(world: World, person: Any, orders: Orders) -> None:
+    developer = person(DEVELOPER)
+    refused = run_it(developer, world, "Test", {"vendor": "X", "amount": -5})
+    assert refused["status"] == "FAILED" and "amount" in refused["error"]["message"]
+    # The same reference again: the database refuses it, nothing is changed, and the reason is told.
+    failed = run_it(developer, world, "Test", {"vendor": "Müller & Söhne", "amount": 7})
+    assert (failed["status"], failed["error"]["code"]) == ("FAILED", "SqlError")
+    assert len(orders.sql("select 1 from orders")) == 1
+    developer.go(f"/t/{world.tenant}/executions/{failed['id']}")
+    developer.sees("SqlError")
+
+
+def test_7_nothing_is_done_twice(world: World, person: Any, worker: Any, installation: Installation, orders: Orders) -> None:
+    developer = person(DEVELOPER)
+    body = {"automationId": world.ids["order"], "environmentId": world.ids["Test"], "inputs": {"vendor": "Twice Ltd", "amount": 1}}
+    key = str(uuid.uuid4())
+    once = developer.api("POST", world.path("/executions"), body, 201, **{"Idempotency-Key": key})
+    again = developer.api("POST", world.path("/executions"), body, 200, **{"Idempotency-Key": key})
+    assert once["id"] == again["id"] and ended(developer, world, once["id"])["status"] == "SUCCEEDED"
+    assert len(orders.sql("select 1 from orders where vendor = 'Twice Ltd'")) == 1
+
+    # A worker that dies in the middle: nobody knows what it did, so nobody repeats it.
+    slow = {"schemaVersion": "1.0", "arguments": [], "variables": [], "parameters": [], "nodes": [
+        {"id": "start", "type": "start", "label": "Start", "config": {}},
+        {"id": "slow", "type": "connectorOperation", "label": "Slow work", "config": {
+            "connector": "sql", "connectorVersion": 1, "operation": "execute", "connection": "orders", "operationTimeoutSeconds": 60,
+            "inputs": {"statement": "insert into orders select 'SLOW', 1, pg_sleep(20)::text"}}},
+        {"id": "end", "type": "end", "label": "End", "config": {"outputs": {}}}],
+        "connections": [{"source": "start", "sourcePort": "next", "target": "slow"}, {"source": "slow", "sourcePort": "next", "target": "end"}], "layout": {}}
+    made = developer.api("POST", world.path(f"/projects/{world.ids['project']}/automations"), {"name": "Slow", "criticality": "LOW"}, 201)
+    saved = developer.api("PUT", world.path(f"/automations/{made['id']}/workflow"), {"definition": slow})
+    developer.api("POST", world.path(f"/automations/{made['id']}/versions"), {"draftVersion": saved["version"]}, 201)
+    e = developer.api("POST", world.path("/executions"), {"automationId": made["id"], "environmentId": world.ids["Test"], "inputs": {}}, 201)
+    for _ in range(60):
+        tasks = developer.api("GET", world.path(f"/executions/{e['id']}/worker-tasks"))
+        if tasks and tasks[0]["status"] == "RUNNING":
+            break
+        time.sleep(0.5)
+    time.sleep(2)
+    worker.kill()
+    worker.again()
+    unclear = ended(developer, world, e["id"], 120)
+    assert (unclear["status"], unclear["error"]["code"]) == ("UNKNOWN", "WorkerLost")
+    assert len(developer.api("GET", world.path(f"/executions/{e['id']}/worker-tasks"))) == 1
+
+
+def test_8_only_who_may_can(world: World, person: Any) -> None:
+    developer, boss, viewer = person(DEVELOPER), person(BOSS), person(VIEWER)
+    # Production wants a release, and the developer cannot approve it.
+    early = run_it(developer, world, "Production", {"vendor": "Early", "amount": 1})
+    assert early["status"] == "FAILED" and "not released" in early["error"]["message"]
+    release = developer.api("POST", world.path("/releases"), {
+        "automationId": world.ids["order"], "versionNumber": 1, "environmentId": world.ids["Production"],
+        "notes": "Tested with three orders", "moveTriggers": True}, 201)
+    developer.api("POST", world.path(f"/releases/{release['id']}/decision"), {"approved": True, "comment": ""}, 403)
+    boss.go(f"/t/{world.tenant}/releases")
+    boss.page.get_by_text("Order to supplier").first.click()
+    boss.click("Approve")
+    boss.sees("Released")
+    done = run_it(developer, world, "Production", {"vendor": "Real Ltd", "amount": 42})
+    assert done["status"] == "SUCCEEDED"
+    world.ids["production"] = done["id"]
+    # Somebody who may only look.
+    viewer.go(f"/t/{world.tenant}/automations/{world.ids['order']}")
+    viewer.sees("View workflow")
+    assert viewer.page.get_by_role("button", name="Run").count() == 0
+    viewer.api("POST", world.path("/executions"), {"automationId": world.ids["order"], "inputs": {}}, 403)
+    # Somebody from outside, with a valid account of the company but without access.
+    stranger = person(STRANGER)
+    stranger.sees("has not been provisioned")
+    stranger.api("GET", world.path("/automations"), expected=403)
+
+
+def test_9_administrators_see_audit_and_evidence(world: World, person: Any) -> None:
+    boss = person(BOSS)
+    boss.go(f"/t/{world.tenant}/executions/{world.ids['production']}")
+    boss.sees("Real Ltd")
+    boss.page.get_by_role("tab", name="Evidence").click()
+    expect(boss.page.locator("img[src^='blob:']").first).to_be_visible()
+    with boss.page.expect_download() as download:
+        boss.click("More")
+        boss.page.get_by_role("menuitem", name="Download everything as evidence").click()
+    package = zipfile.ZipFile(io.BytesIO(Path(download.value.path()).read_bytes()))
+    sums = dict(reversed(line.split("  ", 1)) for line in package.read("SHA256SUMS").decode().splitlines())
+    assert len(sums) >= 4 and all(hashlib.sha256(package.read(n)).hexdigest() == s for n, s in sums.items())
+    boss.go(f"/t/{world.tenant}/audit")
+    boss.click("Verify integrity")
+    boss.sees("every hash matches")
+
+
+def test_10_a_bot_is_migrated_and_compared(world: World, person: Any) -> None:
+    """A bot that the vendor of Automation Anywhere publishes as an example, unchanged."""
+    boss = person(BOSS)
+    project = boss.api("POST", world.path("/migration-projects"), {
+        "name": "First bots", "targetProjectId": world.ids["project"], "timeZone": "UTC"}, 201)["id"]
+    r = boss.context.request.post(f"https://{STUDIO}/api/v1{world.path(f'/migration-projects/{project}/exports?name=DateResolver')}",
+                                  data=(SAMPLES / "DateResolver.json").read_bytes(),
+                                  headers={"Authorization": f"Bearer {boss.token}", "Content-Type": "application/octet-stream"})
+    assert r.status == 201, r.text()
+    [bot] = boss.api("GET", world.path(f"/migration-projects/{project}"))["bots"]
+    converted = boss.api("POST", world.path(f"/migration-bots/{bot['id']}/conversion"), {"replaceChanges": False})
+    assert converted["openPoints"] == 0 and converted["draftErrors"] == []
+    automation = converted["bot"]["automationId"]
+    draft = boss.api("GET", world.path(f"/automations/{automation}/workflow"))
+    boss.api("POST", world.path(f"/automations/{automation}/versions"), {"draftVersion": draft["version"]}, 201)
+    world.ids["migrated"] = automation
+    first = run_it(boss, world, "Test", {}, "migrated")
+    assert first["status"] == "SUCCEEDED", first["error"]
+    boss.api("POST", world.path(f"/migration-bots/{bot['id']}/tests"), {"name": "today", "inputs": {}, "expected": first["outputs"]})
+    [case] = boss.api("GET", world.path(f"/migration-bots/{bot['id']}/tests"))
+    boss.api("PUT", world.path("/migration-tests/agreement"), {"caseIds": [case["id"]], "agreed": True}, 204)
+    boss.api("POST", world.path(f"/migration-bots/{bot['id']}/test-runs"), {"environmentId": world.ids["Test"]})
+    for _ in range(60):
+        [case] = boss.api("GET", world.path(f"/migration-bots/{bot['id']}/tests"))
+        if case["lastRun"] and case["lastRun"]["result"] not in (None, "RUNNING"):
+            break
+        time.sleep(0.5)
+    assert case["lastRun"]["result"] == "PASSED", case
+
+
+def test_11_the_pages_are_guarded(installation: Installation, world: World, person: Any) -> None:
+    """The gateway's part of the security claims. The rest is measured elsewhere: see the reports."""
+    headers = {k.lower(): v for k, v in person(BOSS).context.request.get(f"https://{STUDIO}/").headers.items()}
+    assert "script-src 'self';" in headers["content-security-policy"] and "frame-ancestors 'none'" in headers["content-security-policy"]
+    assert headers["strict-transport-security"] and headers["x-content-type-options"] == "nosniff" and "server" not in headers
+    for someone in world.people.values():
+        blocked = [p for p in someone.problems if "Content Security Policy" in p or "Refused to" in p]
+        assert blocked == [], blocked
+    # The servers run without rights, on a disk they cannot write to, and without the owner's password.
+    for check, expected in (("id -u", "10001"), ("touch /opt/studio/x 2>&1 || true", "Read-only file system"),
+                            ("ls /run/secrets", "db_app\nvault_approle")):
+        assert expected in installation.compose("exec", "-T", "backend", "sh", "-c", check)
+    # Values of credentials are nowhere in the database, in the logs of the containers, or in the settings.
+    dump = run("docker", "compose", "exec", "-T", "postgres", "pg_dump", "-U", "studio", "-d", "studio_automation", folder=installation.folder)
+    logs = installation.compose("logs", "--no-color")
+    inspected = run("docker", "inspect", *installation.compose("ps", "-q").split())
+    for secret in (Orders.PASSWORD, PASSWORD, *(p.read_text().strip() for p in (installation.folder / "secrets").iterdir() if p.is_file() and p.stat().st_size)):
+        assert secret not in dump and secret not in logs and secret not in inspected
+
+
+def test_12_everything_comes_back_from_a_backup(installation: Installation, world: World, person: Any, version: str,
+                                                tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]) -> None:
+    """The host is lost. A new installation gets the backup, the keys of Vault come from their holders."""
+    boss = person(BOSS)
+    before = installation.sql("select count(*) from execution"), installation.sql("select max(chain_seq), count(*) from audit_event")
+    file = installation.script("backup/backup.sh").split()[0]
+    backup = tmp_path_factory.mktemp("elsewhere")
+    for name in (file, "backup-private-key.pem"):
+        (backup / Path(name).name).write_bytes((installation.folder / name).read_bytes())
+    assert b"Order to supplier" not in (backup / Path(file).name).read_bytes(), "a backup must be encrypted"
+    installation.remove()
+
+    begin = time.monotonic()
+    second = Installation(tmp_path_factory.mktemp("second") / "deploy", version)
+    second.compose("up", "-d", "--no-build", "--wait", "postgres")
+    second.compose("up", "-d", "--no-build", "vault")
+    said = second.script("backup/restore.sh", (backup / Path(file).name).as_posix(), (backup / "backup-private-key.pem").as_posix())
+    assert "are restored" in said
+    # The platform's access to Vault and the databases' passwords belong to the old installation's secrets.
+    for name in ("vault_approle",):
+        (second.folder / "secrets" / name).chmod(0o644)
+        (second.folder / "secrets" / name).write_text((installation.folder / "secrets" / name).read_text())
+    second.script("vault-unseal.sh", text="\n".join(installation.keys[2:5]) + "\n")
+    second.start()
+    second.ready()
+    took = time.monotonic() - begin
+    installation.folder, installation.keys = second.folder, installation.keys  # for removing it afterwards
+    with capsys.disabled():
+        print(f"\n[measured] a new installation answers {took:.0f} s after it was started, with everything from the backup")
+    assert (second.sql("select count(*) from execution"), second.sql("select max(chain_seq), count(*) from audit_event")) == before
+    # People sign in as before, the history is intact, and credentials work again.
+    boss.context.clear_cookies()
+    boss.page.evaluate("sessionStorage.clear()")
+    boss.sign_in()
+    boss.sees("Dashboard")
+    assert boss.api("GET", world.path("/audit-events/verification"))["valid"]
+    assert boss.api("GET", world.path(f"/executions/{world.ids['production']}"))["execution"]["status"] == "SUCCEEDED"
+
+
+def test_after_the_disaster_work_goes_on(world: World, person: Any, worker: Any, installation: Installation, orders: Orders,
+                                         record_property: Any) -> None:
+    """The worker still has its old identity; it only has to trust the new certificate."""
+    worker.kill()
+    installation.certificate()
+    os.environ["SSL_CERT_FILE"] = str(installation.folder / "authority.crt")
+    worker.again()
+    done = run_it(person(DEVELOPER), world, "Production", {"vendor": "After Ltd", "amount": 3})
+    assert done["status"] == "SUCCEEDED", json.dumps(done["error"])
+    assert len(orders.sql("select 1 from orders where vendor = 'After Ltd'")) == 1

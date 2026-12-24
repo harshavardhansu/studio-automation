@@ -107,7 +107,7 @@ class Platform:
         # Signing in happens before any endpoint opens a transaction (see Database).
         platform_api = APIRouter(prefix="/api/v1", dependencies=[Depends(self._sign_in)])
         tenant_api = APIRouter(prefix="/api/v1/tenants/{tenantId}",
-                               dependencies=[Depends(TenantGate(db, user, publisher))])
+                               dependencies=[Depends(TenantGate(user, publisher))])
 
         identity_web.platform_routes(platform_api, db, user,
                                      TenantAdministration(db, access, user, publisher, events))
@@ -222,7 +222,8 @@ class Platform:
         web.include_router(worker_api)
         web.add_middleware(LimitMiddleware, per_minute=settings.limits.per_minute, burst=settings.limits.burst)
         web.add_middleware(AuthenticationMiddleware,
-                           verifier=verifier or TokenVerifier(settings.oidc_issuer, settings.oidc_audience))
+                           verifier=verifier or TokenVerifier(
+                               settings.oidc_issuer, settings.oidc_audience, discovery=settings.oidc_discovery))
 
     def _history_of_execution(self, execution_id: UUID) -> list[dict[str, Any]] | None:
         if not self.access.has(Permission.AUDIT_READ):
@@ -238,10 +239,12 @@ class Platform:
 
     def start(self) -> None:
         s = self.settings
-        applied = migrate(conninfo(s.db_url, s.db_migration_username, s.db_migration_password), s.migrations_dir)
-        log.info("Database schema is current (%d migrations applied now)", applied)
         self.db.schema_version = max(load(s.migrations_dir), key=lambda m: m.order).version
+        if s.db_migration_password:
+            applied = migrate(conninfo(s.db_url, s.db_migration_username, s.db_migration_password), s.migrations_dir)
+            log.info("Database schema is current (%d migrations applied now)", applied)
         self.db.open()
+        self.db.verify_schema()
         self.db.verify_restricted_role()
         bootstrap_platform_admin(self.db, self.audit, s.bootstrap_platform_admin_email)
         self.engine.start()

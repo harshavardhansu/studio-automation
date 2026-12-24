@@ -1,0 +1,9 @@
+# Everything that belongs to one installation
+/.env
+/secrets/*
+!/secrets/.gitkeep
+/certs/
+/extensions/
+/backups/
+/backup-recipient.pem
+/backup-private-key.pem

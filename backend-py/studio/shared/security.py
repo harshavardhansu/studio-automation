@@ -41,8 +41,9 @@ class SigningKeys:
     FRESH, MOST, PAUSE = 300, 900, 10
 
     def __init__(self, issuer: str, fetch: Callable[[], dict[str, Any]] | None = None,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic, discovery: str = "") -> None:
         self._issuer = issuer
+        self._discovery = (discovery or issuer).rstrip("/")
         self._fetch = fetch or self._published
         self._clock = clock
         self._keys: dict[str, Any] = {}
@@ -83,7 +84,7 @@ class SigningKeys:
 
     def _published(self) -> dict[str, Any]:
         # The issuer is contacted on first use, so the platform starts even if it is still down.
-        metadata = httpx.get(f"{self._issuer.rstrip('/')}/.well-known/openid-configuration", timeout=5)
+        metadata = httpx.get(f"{self._discovery}/.well-known/openid-configuration", timeout=5)
         metadata.raise_for_status()
         if metadata.json().get("issuer") != self._issuer:
             raise RuntimeError("The identity provider reports a different issuer than configured")
@@ -96,11 +97,12 @@ class SigningKeys:
 class TokenVerifier:
     """Checks signature, issuer, audience and validity period of an access token."""
 
-    def __init__(self, issuer: str, audience: str, signing_key: Callable[[str], Any] | None = None) -> None:
+    def __init__(self, issuer: str, audience: str, signing_key: Callable[[str], Any] | None = None,
+                 discovery: str = "") -> None:
         self._issuer = issuer
         self._audience = audience
         self._signing_key = signing_key or self._published_key
-        self._keys = SigningKeys(issuer)
+        self._keys = SigningKeys(issuer, discovery=discovery)
 
     def _published_key(self, token: str) -> Any:
         return self._keys.get(str(jwt.get_unverified_header(token).get("kid")))

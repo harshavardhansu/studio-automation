@@ -1,0 +1,5 @@
+*
+!pyproject.toml
+!requirements.lock
+!studio
+**/__pycache__

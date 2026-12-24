@@ -831,7 +831,7 @@ export function WorkflowProperties({
             <Textarea label="Description" autosize minRows={2} value={definition.description ?? ''} readOnly={readOnly} onChange={(e) => onChange({ description: e.currentTarget.value })} />
             <NumberInput
               label="Workflow timeout (seconds)"
-              description="Enforced by the execution engine (Phase 3). Debug runs stop after 10 seconds."
+              description="An execution that takes longer is stopped. Debug runs stop after 10 seconds."
               value={definition.settings?.timeoutSeconds ?? ''}
               min={1}
               allowDecimal={false}
@@ -841,7 +841,7 @@ export function WorkflowProperties({
             {roles ? (
               <MultiSelect
                 label="Roles that may run this workflow"
-                description="Validated now; enforced when executions arrive (Phase 3). Empty means anyone with run permission."
+                description="Empty means anyone with the permission to run automations."
                 data={roles}
                 value={definition.permissions?.runnerRoleIds ?? []}
                 readOnly={readOnly}

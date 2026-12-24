@@ -12,7 +12,14 @@ from studio.documents import DocumentDirectory
 from studio.identity import MemberDirectory, Permission, RoleDirectory
 from studio.orchestration.api import ExecutionStatus
 from studio.orchestration.internal.environment import EngineEnvironment
-from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycle, error_info, jsonb
+from studio.orchestration.internal.lifecycle import (
+    EXECUTION_COLUMNS,
+    Execution,
+    ExecutionLifecycle,
+    error_info,
+    jsonb,
+    to_execution,
+)
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.secrets import CredentialDirectory
 from studio.shared import telemetry
@@ -101,7 +108,7 @@ class ExecutionFactory:
         if automation is None or version is None:
             raise LookupError(f"Automation {r.automation_id} has no version {r.version_number} with a workflow")
         tenant_id = TenantContext.require()
-        execution_id = self._db.scalar("""
+        created = self._db.optional(f"""
             insert into execution (tenant_id, workspace_id, automation_id, automation_version_id, version_number,
                                    definition_hash, environment_id, status, trigger_type, trigger_id, trigger_key,
                                    work_item_id, rerun_of, chain_depth, priority, inputs, run_as_user_id, created_by,
@@ -109,18 +116,18 @@ class ExecutionFactory:
             values (:t, :ws, :a, :v, :n, :h, :env, 'CREATED', :tt, :tid, :tkey, :wi, :rerun, :depth, :p,
                     cast(:in as jsonb), :run_as, :by, :now, :now, :trace)
             on conflict (tenant_id, trigger_key) do nothing
-            returning id""", t=tenant_id, ws=automation.workspace_id, a=automation.id, v=version.id,
+            returning {EXECUTION_COLUMNS}""", t=tenant_id, ws=automation.workspace_id, a=automation.id, v=version.id,
                                        n=version.version_number, h=version.definition_hash, env=r.environment_id,
                                        tt=r.trigger_type, tid=r.trigger_id, tkey=r.trigger_key, wi=r.work_item_id,
                                        rerun=r.rerun_of, depth=r.chain_depth, p=min(max(r.priority, 0), 100),
                                        run_as=r.run_as_user_id, by=r.created_by, now=self._lifecycle.now(),
                                        trace=telemetry.trace_parent(),
                                        **{"in": jsonb(plain_json(r.inputs, "The inputs"))})
-        if execution_id is None:
+        if created is None:
             existing = self._db.scalar("select id from execution where tenant_id = :t and trigger_key = :k",
                                        t=tenant_id, k=r.trigger_key)
             return self._lifecycle.get(existing), False
-        e = self._lifecycle.get(execution_id)
+        e = to_execution(created)
         self._lifecycle.note(e, f"Created ({r.trigger_type.lower().replace('_', ' ')})", r.actor)
         self._audit.record(r.actor, "EXECUTION_CREATED", "execution", e.id, {
             "automationId": str(automation.id), "versionNumber": version.version_number, "triggerType": r.trigger_type,
