@@ -15,7 +15,7 @@ docker compose exec -T postgres pg_dump -U studio -d keycloak --format=custom --
 for file in platform keycloak; do  # a file that cannot be read shows now, not when it is needed
   docker compose exec -T postgres pg_restore --list < "$work/$file.dump" > /dev/null
 done
-docker compose exec -T -e VAULT_TOKEN="$(cat secrets/vault_backup)" vault sh -c \
+VAULT_TOKEN="$(cat secrets/vault_backup)" docker compose exec -T -e VAULT_TOKEN vault sh -c \
   'vault token renew >/dev/null; vault operator raft snapshot save /tmp/s >/dev/null && cat /tmp/s && rm /tmp/s' > "$work/vault.snapshot"
 [ -s "$work/vault.snapshot" ] || { echo "Vault gave no snapshot" >&2; exit 1; }
 cp .env "$work/settings.env"

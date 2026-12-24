@@ -18,9 +18,10 @@ docker compose exec -T postgres pg_restore -U studio -d studio_automation --exit
 docker compose exec -T postgres pg_restore -U studio -d keycloak --exit-on-error < "$work/keycloak.dump"
 
 # A new Vault needs to be opened once before it takes a snapshot; its keys are thrown away with its content.
-vault() { docker compose exec -T -e VAULT_TOKEN="${TOKEN:-}" vault vault "$@"; }
+# Secrets go through the environment or a pipe: others on this computer can see what stands on a command line.
+vault() { VAULT_TOKEN="${TOKEN:-}" docker compose exec -T -e VAULT_TOKEN vault vault "$@"; }
 made=$(vault operator init -key-shares=1 -key-threshold=1 -format=json | tr -d '\n ')
-vault operator unseal "$(printf '%s' "$made" | sed 's/.*"unseal_keys_b64":\["\([^"]*\)".*/\1/')" >/dev/null
+printf '%s' "$made" | sed 's/.*"unseal_keys_b64":\["\([^"]*\)".*/\1/' | vault write sys/unseal key=- >/dev/null
 TOKEN=$(printf '%s' "$made" | sed 's/.*"root_token":"\([^"]*\)".*/\1/')
 until vault secrets list >/dev/null 2>&1; do sleep 1; done
 docker compose exec -T vault sh -c 'cat > /tmp/s' < "$work/vault.snapshot"
