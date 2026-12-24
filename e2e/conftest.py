@@ -28,16 +28,27 @@ import psycopg
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
 
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        found: int = s.getsockname()[1]
+        return found
+
+
 ROOT = Path(__file__).resolve().parents[1]
-STUDIO, AUTH = "localhost:8443", "localhost:9443"
+# Every run has a name and ports of its own, so it meets nothing that runs already.
+PROJECT = f"studio-e2e-{os.getpid()}"
+PORTS = free_port(), free_port()
+STUDIO, AUTH = (f"localhost:{port}" for port in PORTS)
 ADMIN = "admin@example.test"
-PROJECT = "studio-e2e"
 BASH = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash" if sys.platform == "win32" else "bash"
 OVERRIDE = f"""
 name: {PROJECT}
 services:
   gateway:
-    ports: !override ["127.0.0.1:8443:8443", "127.0.0.1:9443:9443"]
+    ports: !override ["127.0.0.1:{PORTS[0]}:{PORTS[0]}", "127.0.0.1:{PORTS[1]}:{PORTS[1]}"]
 """
 
 
@@ -229,10 +240,8 @@ class Orders:
     PASSWORD = "orders-test-1"
 
     def __init__(self) -> None:
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            self.port = s.getsockname()[1]
-        run("docker", "run", "-d", "--rm", "--name", "studio-e2e-orders", "-p", f"127.0.0.1:{self.port}:5432", "-e",
+        self.port = free_port()
+        run("docker", "run", "-d", "--rm", "--name", f"{PROJECT}-orders", "-p", f"127.0.0.1:{self.port}:5432", "-e",
             f"POSTGRES_PASSWORD={self.PASSWORD}", "postgres:18.7")
         for _ in range(120):
             try:
@@ -251,9 +260,8 @@ class Orders:
 
 @pytest.fixture(scope="session")
 def orders() -> Iterator[Orders]:
-    subprocess.run(["docker", "rm", "-f", "studio-e2e-orders"], capture_output=True, check=False)
     yield Orders()
-    subprocess.run(["docker", "rm", "-f", "studio-e2e-orders"], capture_output=True, check=False)
+    subprocess.run(["docker", "stop", f"{PROJECT}-orders"], capture_output=True, check=False)
 
 
 def write(file: Path, value: Any) -> Path:

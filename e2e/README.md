@@ -7,7 +7,7 @@ They install the **production composition** of `deploy/` on this machine with th
 cd worker-py && .venv/Scripts/python -m pytest -s ../e2e
 ```
 
-- About 5 minutes, and 10 at the first time, when the images are built. Ports 8443 and 9443 have to be free.
-- `E2E_KEEP=1` leaves the installation running: <https://localhost:8443>. Remove it with `docker compose -p studio-e2e down --volumes`.
+- About 8 minutes, and some more at the first time, when the images are built. Every run has a name and ports of its own.
+- `E2E_KEEP=1` leaves the installation running. `docker compose ls` shows its name (`studio-e2e-…`).
 - `E2E_HEADED=1` shows the browser.
 - The certificates are made on the spot by the gateway. The browser accepts them; the worker checks them against that authority.

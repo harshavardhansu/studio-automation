@@ -77,7 +77,7 @@ services:
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     shm_size: 256m
-    command: [postgres, -c, shared_buffers=${DB_SHARED_BUFFERS:-512MB}, -c, max_connections=200, -c, log_min_duration_statement=1000]
+    command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, max_connections=200, -c, log_min_duration_statement=1000]
     environment:
       POSTGRES_DB: studio_automation
       POSTGRES_USER: studio
@@ -86,7 +86,7 @@ services:
     volumes: [postgres-data:/var/lib/postgresql, ./postgres-init.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro]
     networks: [inside]
     healthcheck:
-      test: [CMD-SHELL, pg_isready -U studio -d studio_automation]
+      test: [CMD-SHELL, "pg_isready -U studio -d studio_automation"]
       interval: 5s
       timeout: 3s
       retries: 30
