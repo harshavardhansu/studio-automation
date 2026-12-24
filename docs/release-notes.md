@@ -15,5 +15,7 @@ The first version. Everything in the nine phases of the [specification](product/
 - After 5 failures in a row a connection rests, and its tasks wait instead of failing ([ADR-0020](adr/0020-resilience.md)).
 - A tenant can have at most 10,000 open executions.
 - Lists of executions count up to 10,000 entries. Use the filters to find older ones.
+- A production installation uses Vault 2.2.3 and Keycloak 26.8.4.
+- Update a production installation with `deploy/update.sh`, which starts the new servers beside the old ones.
 
 **Going back to an earlier version** is possible as long as nothing uses packages.

@@ -22,7 +22,7 @@ Section 9 lists everything that stands between a pilot and production.
 
 ## 2. The twelve points of the final acceptance
 
-An automatic test installs the product from nothing, in the form that is meant for production, and goes through the points: in a real browser, with a second factor, with the real worker program ([`e2e/test_acceptance.py`](../../e2e/test_acceptance.py)). On Linux machines of GitHub it passes in **Chrome, Edge and Firefox** ([run](https://github.com/harshavardhansu/studio-automation/actions/runs/51664006874)). On the Windows computer of the developers every step has passed too, but not all of them in one run.
+An automatic test installs the product from nothing, in the form that is meant for production, and goes through the points: in a real browser, with a second factor, with the real worker program ([`e2e/test_acceptance.py`](../../e2e/test_acceptance.py)). On Linux machines of GitHub it passes in **Chrome, Edge and Firefox** ([run](https://github.com/harshavardhansu/studio-automation/actions/runs/51672806160)). On the Windows computer of the developers every step has passed too, but not all of them in one run.
 
 The example: somebody orders from a new supplier. A robot registers the supplier on a website and writes the order into the database of the company. Website and database belong to the test.
 
@@ -75,14 +75,14 @@ The example: somebody orders from a new supplier. A robot registers the supplier
 
 | Suite | Passed | Failed | Skipped |
 |---|---|---|---|
-| Server, with real PostgreSQL and Vault | 1269 | 0 | 0 |
+| Server, with real PostgreSQL and Vault | 1270 | 0 | 0 |
 | Worker, on Windows | 200 | 0 | 55: 54 need Docker and run in the next suite, one is for Linux |
 | Connectors, on Linux against real servers | 132 | 0 | 3: one is for Windows, two are not possible with MySQL and MariaDB |
 | Pages | 50 | 0 | 0 |
-| Whole product, in three browsers | 14 steps each | 0 | 0 |
+| Whole product, in three browsers | 15 steps each | 0 | 0 |
 | Scans of libraries, images, secrets and program code | nothing open | | |
 
-These are the numbers of [GitHub run 51664006874](https://github.com/harshavardhansu/studio-automation/actions/runs/51664006874), commit `5948047`.
+These are the numbers of [GitHub run 51672806160](https://github.com/harshavardhansu/studio-automation/actions/runs/51672806160), commit `20f8a20`.
 
 **Earlier runs failed.** Among the reasons were faults of the product; they are in section 6. Others were mistakes in the tests themselves.
 
