@@ -9,6 +9,7 @@ compares the two. To add a connector: write the manifest, subclass ``Connector``
 import base64
 import binascii
 import ssl
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -33,13 +34,18 @@ class ConnectorError(Exception):
 @dataclass
 class Session:
     """One use of a connection. ``summary`` becomes the task's evidence: say what was done, but do
-    not write values of inputs or results into it."""
+    not write values of inputs or results into it. ``usage``: what was billed for, such as the tokens of
+    a language model; it is recorded even when the operation fails."""
 
     config: dict[str, Any]
     credential: Credential | None
     timeout: float
     cancelled: Callable[[], bool] = lambda: False
     summary: list[str] = field(default_factory=list)
+    usage: list[dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.deadline = time.monotonic() + self.timeout
 
     def secret(self, name: str) -> str:
         if self.credential is None or name not in self.credential.values:

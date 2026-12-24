@@ -3,11 +3,14 @@ make every one of them mandatory. Otherwise tests are skipped where Docker is mi
 are downloaded only when they are named, for example STUDIO_CONNECTOR_TESTS=mysql,sqlserver."""
 
 import datetime
+import hashlib
 import ipaddress
 import os
 import time
+import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import docker
@@ -78,3 +81,42 @@ def certificate(use_rsa: bool = False) -> tuple[str, str]:
     return (made.public_bytes(serialization.Encoding.PEM).decode(),
             key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                               serialization.NoEncryption()).decode())
+
+
+# An open model (Qwen2.5 1.5B Instruct, Apache License 2.0) on the server of the llama.cpp project (MIT
+# License). Everything runs on this machine. The model file is kept in .models, outside version control.
+_MODEL = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+_MODEL_SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+_MODEL_URL = ("https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/"
+              f"91cad51170dc346986eccefdc2dd33a9da36ead9/{_MODEL}")
+_MODEL_SERVER = "ghcr.io/ggml-org/llama.cpp:server"
+MODEL_KEY = "model-key-123"
+
+
+def _model_file() -> Path:
+    file = Path(os.environ.get("STUDIO_MODEL_DIR") or Path(__file__).parents[2] / ".models") / _MODEL
+    if not file.exists():
+        file.parent.mkdir(exist_ok=True)
+        part = file.with_suffix(".part")
+        urllib.request.urlretrieve(_MODEL_URL, part)
+        with part.open("rb") as content:
+            assert hashlib.file_digest(content, "sha256").hexdigest() == _MODEL_SHA256, "not the expected model"
+        part.replace(file)
+    return file
+
+
+@contextmanager
+def local_model() -> Iterator[tuple[int, str]]:
+    """The port and name of a real model that answers the same way every time."""
+    need_large_image("ai")
+    container = (DockerContainer(_MODEL_SERVER).with_volume_mapping(str(_model_file().parent), "/models", "ro")
+                 .with_command(f"-m /models/{_MODEL} --alias qwen2.5-1.5b --host 0.0.0.0 --port 8080 --jinja "
+                               f"--api-key {MODEL_KEY} --ctx-size 8192 --parallel 1 --temp 0 --seed 1")
+                 .with_exposed_ports(8080))
+
+    def ready(c: DockerContainer) -> None:
+        with urllib.request.urlopen(f"http://localhost:{c.get_exposed_port(8080)}/health", timeout=2) as answer:
+            assert answer.status == 200
+
+    with server(container, ready) as c:
+        yield int(c.get_exposed_port(8080)), "qwen2.5-1.5b"

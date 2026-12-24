@@ -2,11 +2,12 @@
 
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from studio.connections.api import CheckAssignment, ConnectionFailed
+from studio.connections.api import CheckAssignment, ConnectionFailed, ModelUsage, UsageSource
 from studio.connectors import CONNECTORS, Connector
 from studio.controlcenter import AutomationDirectory
 from studio.identity import AccessControl, CurrentUser, CurrentUserProvider, Permission
@@ -84,6 +85,21 @@ class CheckResult(ApiModel):
     status: Literal["OK", "FAILED"]
     message: str = ""
     duration_ms: int = 0
+
+
+class UsageRow(ApiModel):
+    """``cost``: the sum of the answers whose price is known; None when no price is known."""
+
+    month: str
+    connection_id: UUID
+    connection_name: str
+    model: str
+    purpose: str
+    answers: int
+    input_tokens: int
+    output_tokens: int
+    cost: str | None
+    answers_without_price: int
 
 
 _SELECT = """
@@ -233,10 +249,21 @@ class ConnectionService:
         row = self._db.optional(_SELECT + """
              and c.name = :n and (c.environment_id is null or c.environment_id = cast(:e as uuid))
              order by c.environment_id nulls last limit 1""", t=TenantContext.require(), n=name, e=environment_id)
+        return self._usable(row)
+
+    def _usable(self, row: Row | None) -> dict[str, Any] | None:
         if row is None or not row["enabled"]:
             return None
         return {"id": str(row["id"]), "name": row["name"], "pool": row["pool"],
                 "operationsPerMinute": row["operations_per_minute"], **self._target(row)}
+
+    def by_id(self, connection_id: UUID) -> dict[str, Any] | None:
+        return self._usable(self._db.optional(_SELECT + " and c.id = :id", t=TenantContext.require(),
+                                              id=connection_id))
+
+    def available(self) -> list[dict[str, Any]]:
+        return self._db.all("select id::text as id, name, connector from connection where tenant_id = :t and enabled "
+                            "order by name", t=TenantContext.require())
 
     def enabled(self, connection_id: UUID) -> bool:
         return self._db.scalar("select enabled from connection where tenant_id = :t and id = :id",
@@ -247,6 +274,49 @@ class ConnectionService:
         binding = self._credentials.binding(row["credential_id"]) if row["credential_id"] else None
         return {"connector": row["connector"], "version": row["connector_version"], "config": row["config"],
                 "credential": binding and _reference(binding)}
+
+    # Language models
+
+    def record_usage(self, source: UsageSource, usage: list[ModelUsage], first: int = 1) -> None:
+        self._db.execute_many("""
+            insert into model_usage (tenant_id, connection_id, connection_name, model, purpose, source_id, position,
+                                     execution_id, input_tokens, output_tokens, cost, created_at)
+            values (:t, :c, :name, :model, :purpose, :source, :position, :e, :input, :output, :cost, :now)
+            on conflict (source_id, position) do nothing""", [
+            {"t": TenantContext.require(), "c": source.connection_id, "name": source.connection_name,
+             "model": u.model, "purpose": source.purpose, "source": source.id, "position": i,
+             "e": source.execution_id, "input": u.input_tokens, "output": u.output_tokens,
+             "cost": _cost(source.config, u), "now": self._now()} for i, u in enumerate(usage, first)])
+
+    def budget_problem(self, connection_id: UUID) -> str | None:
+        t = TenantContext.require()
+        row = self._db.optional("select name, config->>'monthlyBudget' as budget from connection where tenant_id = :t "
+                                "and id = :id", t=t, id=connection_id)
+        if row is None or not row["budget"]:
+            return None
+        spent = self._db.scalar("""
+            select coalesce(sum(cost), 0) from model_usage
+             where tenant_id = :t and connection_id = :c and created_at >= :since""", t=t, c=connection_id,
+                                since=_month(self._now()))
+        if spent < Decimal(row["budget"]):
+            return None
+        return (f"The monthly budget of the connection '{row['name']}' ({row['budget']}) is used up. It starts again "
+                "on the first of next month (UTC).")
+
+    def usage(self, months: int) -> list[UsageRow]:
+        """Per month, connection, model and purpose; newest month first."""
+        self._access.require(Permission.CONNECTION_READ)
+        since = _month(self._now())
+        for _ in range(min(max(months, 1), 24) - 1):
+            since = _month(since - timedelta(days=1))
+        return [UsageRow(**r) for r in self._db.all("""
+            select to_char(created_at at time zone 'UTC', 'YYYY-MM') as month, connection_id,
+                   max(connection_name) as connection_name, model, purpose, count(*) as answers,
+                   sum(input_tokens)::bigint as input_tokens, sum(output_tokens)::bigint as output_tokens,
+                   sum(cost)::text as cost, count(*) filter (where cost is null) as answers_without_price
+              from model_usage where tenant_id = :t and created_at >= :since
+             group by 1, connection_id, model, purpose order by 1 desc, 3, model, purpose limit 1000""",
+                                                    t=TenantContext.require(), since=since)]
 
     # Tests and monitoring
 
@@ -370,6 +440,20 @@ class ConnectionService:
             views.append(ConnectionView(**{k: v for k, v in r.items() if k != "updated_by"},
                                         environment_name=names.get(r["environment_id"])))
         return views
+
+
+def _month(at: datetime) -> datetime:
+    return at.astimezone(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _cost(config: dict[str, Any], u: ModelUsage) -> Decimal | None:
+    """None when the connection has no price for the model that was asked for."""
+    names = {config.get("fallbackModel"): ("fallbackInputPrice", "fallbackOutputPrice"),
+             config.get("model"): ("inputPrice", "outputPrice")}
+    prices = [config.get(name) for name in names.get(u.requested, ())]
+    if len(prices) != 2 or None in prices:
+        return None
+    return (u.input_tokens * Decimal(str(prices[0])) + u.output_tokens * Decimal(str(prices[1]))) / 1_000_000
 
 
 def _reference(c: CredentialBinding) -> dict[str, Any]:

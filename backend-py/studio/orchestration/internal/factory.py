@@ -8,6 +8,7 @@ from uuid import UUID
 from studio.configuration import ConfigurationLookup
 from studio.connections import ConnectionDirectory
 from studio.controlcenter import AutomationDirectory, AutomationRef, WorkflowVersion
+from studio.documents import DocumentDirectory
 from studio.identity import MemberDirectory, Permission, RoleDirectory
 from studio.orchestration.api import ExecutionStatus
 from studio.orchestration.internal.environment import EngineEnvironment
@@ -71,7 +72,8 @@ class ExecutionFactory:
 
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, directory: AutomationDirectory,
                  configuration: ConfigurationLookup, roles: RoleDirectory, members: MemberDirectory,
-                 credentials: CredentialDirectory, connections: ConnectionDirectory, audit: AuditPublisher) -> None:
+                 credentials: CredentialDirectory, connections: ConnectionDirectory, documents: DocumentDirectory,
+                 audit: AuditPublisher) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._tasks = tasks
@@ -81,11 +83,13 @@ class ExecutionFactory:
         self._members = members
         self._credentials = credentials
         self._connections = connections
+        self._documents = documents
         self._audit = audit
 
-    def environment(self, snapshot: dict[str, Any]) -> EngineEnvironment:
-        return EngineEnvironment(snapshot, self._directory, self._configuration, self._roles,
-                                 self._credentials, self._connections)
+    def environment(self, snapshot: dict[str, Any], execution: Execution | None = None) -> EngineEnvironment:
+        return EngineEnvironment(snapshot, self._directory, self._configuration, self._roles, self._credentials,
+                                 self._connections, self._documents,
+                                 (execution.workspace_id, execution.id) if execution else None)
 
     def create(self, r: Request) -> tuple[Execution, bool]:
         """The execution, and whether it is new (False: its trigger key was used before)."""
@@ -178,8 +182,19 @@ class ExecutionFactory:
                     problems.append(f"'{node.display_name}': there is no credential '{name}' for this environment.")
                 if node.type == "connectorOperation":
                     problems += ExecutionFactory._connection_problem(node, environment, environment_id)
-                if node.type == "invokeWorkflow":
-                    call = (UUID(node.text("automationId")), node.integer("version") or 0)
+                if node.type == "aiAgent":
+                    found = environment.connection(name := node.text("connection"), environment_id)
+                    if found is None or found["connector"] != "ai":
+                        problems.append(f"'{node.display_name}': there is no enabled connection '{name}' to an AI "
+                                        "model for this environment.")
+                kind = node.text("documentType").strip()
+                if node.type == "processDocument" and not environment.document_kinds(kind or None):
+                    problems.append(f"'{node.display_name}': there is no document type" + (f" '{kind}'." if kind else
+                                    "."))
+                calls = [node.config] if node.type == "invokeWorkflow" else \
+                    node.entries("tools") if node.type == "aiAgent" else []
+                for called in calls:
+                    call = (UUID(str(called.get("automationId"))), int(called.get("version") or 0))
                     if call not in seen:
                         seen.add(call)
                         if sub := environment.sub_workflow(*call):

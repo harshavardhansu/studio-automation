@@ -36,12 +36,15 @@ class Parameter:
 
 @dataclass(frozen=True)
 class Operation:
-    """``repeatable``: running it twice has the same effect as once."""
+    """``repeatable``: running it twice has the same effect as once. ``changes``: it may change something
+    in the other system. ``internal``: used by the platform itself, not offered in workflows."""
 
     name: str
     label: str
     description: str
     repeatable: bool
+    changes: bool
+    internal: bool
     inputs: dict[str, Parameter]
     outputs: dict[str, Parameter]
 
@@ -55,6 +58,7 @@ class Connector:
     credential_types: list[str]
     local_only: dict[str, list[str]]
     operations: dict[str, Operation]
+    timeout_seconds: int  # when a workflow names no limit
 
     @property
     def major(self) -> int:
@@ -102,6 +106,10 @@ def _check_value(p: Parameter, value: Any) -> Any:
                 raise ValueError(f"{p.label} must be a whole number")
             if (p.min is not None and value < p.min) or (p.max is not None and value > p.max):
                 raise ValueError(f"{p.label} must be from {p.min} to {p.max}")
+        case "DECIMAL":
+            value = str(value)
+            if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,6})?", value):
+                raise ValueError(f"{p.label} must be a number such as 4.50")
         case "HOST":
             value = str(value).lower()
             if not _HOST.fullmatch(value) or ".." in value:
@@ -126,5 +134,6 @@ def _parameters(items: list[dict[str, Any]]) -> dict[str, Parameter]:
 
 CONNECTORS: dict[str, Connector] = {m["key"]: Connector(
     m["key"], m["name"], m["version"], _parameters(m["config"]), m["credentialTypes"], m["localOnly"],
-    {o["name"]: Operation(o["name"], o["label"], o["description"], o["repeatable"], _parameters(o["inputs"]),
-                          _parameters(o["outputs"])) for o in m["operations"]}) for m in MANIFESTS}
+    {o["name"]: Operation(o["name"], o["label"], o["description"], o["repeatable"], o["changes"],
+                          o.get("internal", False), _parameters(o["inputs"]), _parameters(o["outputs"]))
+     for o in m["operations"]}, m.get("timeoutSeconds", 30)) for m in MANIFESTS}

@@ -40,7 +40,7 @@ class ConnectorRunner:
                 raise ConnectorError("Cancelled", "The task was cancelled.")
             outputs = operation(session, **inputs)
             session.note(f"Succeeded after {time.monotonic() - begin:.2f} s")
-            return Result(outputs, evidence=[_evidence(session)])
+            return Result(outputs, evidence=[_evidence(session)], usage=session.usage)
         except CredentialUnavailable as e:
             return Result(error_code="CredentialUnavailable", error_message=str(e))
         except ConnectorError as e:
@@ -93,7 +93,8 @@ def _failed(session: Session | None, code: str, message: str, unknown: bool) -> 
     if session:
         session.note(f"{'Outcome unknown' if unknown else 'Failed'}: {code}: {message}")
         evidence.append(_evidence(session))
-    return Result(error_code=code, error_message=message[:2000], unknown=unknown, evidence=evidence)
+    return Result(error_code=code, error_message=message[:2000], unknown=unknown, evidence=evidence,
+                  usage=session.usage if session else [])
 
 
 def _clean(session: Session | None, text: str) -> str:

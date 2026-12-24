@@ -8,7 +8,7 @@ from pydantic import Field
 
 from studio.controlcenter import AutomationDirectory
 from studio.identity import AccessControl, CurrentUserProvider, Permission
-from studio.orchestration.api import ExecutionStatus
+from studio.orchestration.api import ExecutionStatus, ExecutionStory
 from studio.orchestration.internal.factory import ExecutionFactory, Request, plain_json
 from studio.orchestration.internal.idempotency import Idempotency
 from studio.orchestration.internal.lifecycle import (
@@ -233,6 +233,18 @@ class ExecutionService:
                 select seq, depth, node_id, level, message, logged_at from execution_log
                  where tenant_id = :t and execution_id = :e order by seq, step_key""", t=e.tenant_id, e=e.id)
             return [LogView(**r) for r in rows]
+
+    def story(self, execution_id: UUID) -> ExecutionStory:
+        """Implements ``ExecutionReader``."""
+        with self._db.tx(readonly=True):
+            view = self.get(execution_id).execution
+            steps = [s for s in self.steps(execution_id) if s.status != "SKIPPED"][-60:]
+            return ExecutionStory(
+                view.workspace_id, view.ended_at is not None, view.automation_name, view.version_number, view.status,
+                view.error, [{"activity": s.node_id, "type": s.node_type, "label": s.label, "workflow": s.workflow,
+                              "status": s.status, "where": s.context, "detail": (s.detail or "")[:500],
+                              "error": s.error, "variables": sorted(s.variables)} for s in steps],
+                [{"level": entry.level, "message": entry.message[:500]} for entry in self.logs(execution_id)[-40:]])
 
     def summary(self) -> ExecutionSummary:
         scope = self._access.scope(Permission.EXECUTION_READ)

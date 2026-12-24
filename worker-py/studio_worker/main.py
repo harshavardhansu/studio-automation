@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 
-from studio_worker import __version__, applications, dpapi
+from studio_worker import __version__, applications, documents, dpapi
 from studio_worker.agent import Agent
 from studio_worker.api_request import ApiRequestRunner
 from studio_worker.browser import BrowserRunner
@@ -58,7 +58,7 @@ def describe(home: Path, slots: int, session: str | None) -> dict[str, Any]:
     attended = session == "attended" or (session is None and interactive())
     desktop = [f"desktop:{name}" for name in applications.load(home)] if attended and session_ready() else []
     return {
-        "capabilities": ["http", *(["browser"] if browsers else []), *(f"browser:{b}" for b in browsers),
+        "capabilities": ["http", "document:1", *(["browser"] if browsers else []), *(f"browser:{b}" for b in browsers),
                          *(c.capability for c in CONNECTORS.values()), *desktop],
         "agentVersion": __version__, "os": f"{platform.system()} {platform.version()} ({platform.machine()})",
         "hostName": socket.gethostname(), "slots": min(max(slots, 1), 16),
@@ -81,7 +81,7 @@ def run(home: Path, slots: int, session: str | None) -> None:
     connectors = ConnectorRunner(CONNECTORS)
     agent = Agent(ControlPlane(config.server, config.worker_id, dpapi.unprotect(config.protected_secret)),
                   lambda: describe(home, slots, session), {
-                      "connector": connectors.run,
+                      "connector": connectors.run, "document": documents.run,
                       "browser": BrowserRunner().run, "http": ApiRequestRunner().run,
                       "desktop": DesktopRunner(lambda: applications.load(home)).run},
                   checker=connectors.check)

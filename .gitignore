@@ -16,3 +16,6 @@
 
 # Database backups contain tenant data
 backups/
+
+# A language model for tests, downloaded on first use
+.models/

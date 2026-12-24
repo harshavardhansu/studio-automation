@@ -12,7 +12,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from studio.connectors import CONNECTORS
-from studio.workflow import catalog
+from studio.workflow import agents, catalog
 from studio.workflow.catalog import ActivitySpec, FieldSpec
 from studio.workflow.definition import Argument, Node, Variable, WorkflowDefinition
 from studio.workflow.expressions import ExpressionError, compile_expression
@@ -28,6 +28,7 @@ _REFUSED_HEADERS = frozenset(["authorization", "cookie", "proxy-authorization", 
 _DESKTOP_SELECTOR = re.compile(r"(?:id|name|type)=[^;=]+(?:;\s*(?:id|name|type)=[^;=]+)*")
 _FILE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9 ._-]{0,99}")
 _APPLICATION = re.compile(r"[a-z][a-z0-9-]{0,30}")
+_DOCUMENT_TYPE = re.compile(r"[a-z][a-z0-9-]{0,39}")
 _RESERVED = frozenset([
     "true", "false", "null", "in", "as", "break", "const", "continue", "else", "for", "function", "if", "import",
     "let", "loop", "package", "namespace", "return", "var", "void", "while", "params", "value", "int", "uint",
@@ -66,6 +67,13 @@ class WorkflowEnvironment(Protocol):
         """What a worker task needs to refer to a credential: ``{id, name, type, headerName,
         allowedHosts}``. Never its value."""
 
+    def document(self, key: str, reference: Any) -> dict[str, Any]:
+        """The document an activity works on: ``{id, name, mediaType, sha256}``. ``key`` names the step,
+        which gets the same document in every replay. ValueError when there is none."""
+
+    def document_kinds(self, key: str | None) -> list[dict[str, Any]]:
+        """One document type, or all: ``{key, name, version, definition}``."""
+
 
 class EmptyEnvironment:
     """An environment with nothing in it, for offline validation."""
@@ -87,6 +95,12 @@ class EmptyEnvironment:
 
     def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return None
+
+    def document(self, key: str, reference: Any) -> dict[str, Any]:
+        raise ValueError("There are no documents here")
+
+    def document_kinds(self, key: str | None) -> list[dict[str, Any]]:
+        return []
 
 
 @dataclass(frozen=True)
@@ -282,6 +296,12 @@ class _Validator:
                 self.check_desktop(node)
             case catalog.CONNECTOR:
                 self.check_connector(node, scope)
+            case catalog.PROCESS_DOCUMENT:
+                if (node.text("review") or "whenNeeded") != "never" and not node.text("reviewerRoleId").strip():
+                    self.error("required", f"'{node.display_name}': Reviewer role is required, unless nobody reviews.",
+                               node.id, "reviewerRoleId")
+            case catalog.AI_AGENT:
+                self.check_agent(node)
         region = self.graph.region_of(node.key)
         if node.type == catalog.END and region and any(
                 self.graph.nodes[r.container].type == catalog.PARALLEL for r in region.enclosing):
@@ -318,7 +338,7 @@ class _Validator:
                 self.check_variable_ref(node, field, value)
             case "INTEGER":
                 low, high = {"maxIterations": (1, 100_000), "branches": (2, catalog.MAX_PARALLEL_BRANCHES),
-                             "requestTimeoutSeconds": (1, 300),
+                             "requestTimeoutSeconds": (1, 300), "maxTurns": (1, agents.MAX_TURNS),
                              "operationTimeoutSeconds": (1, 300)}.get(
                     field.name, (1, 2**31 - 1))
                 number = node.integer(field.name)
@@ -336,6 +356,12 @@ class _Validator:
                 self.check_steps(node, field, value, scope, catalog.BROWSER_STEPS)
             case "DESKTOP_STEPS":
                 self.check_steps(node, field, value, scope, catalog.DESKTOP_STEPS)
+            case "AI_CONNECTION_REF":
+                if not isinstance(value, str) or not IDENTIFIER.fullmatch(value):
+                    error("invalid-name", f"{where} must be the name of a connection.")
+            case "DOCUMENT_TYPE_REF":
+                if not isinstance(value, str) or not _DOCUMENT_TYPE.fullmatch(value):
+                    error("invalid-reference", f"{where} must be the key of a document type.")
             case "AUTOMATION_REF":
                 if not parse_uuid(value):
                     error("invalid-reference", f"{where} must reference an automation.")
@@ -358,6 +384,7 @@ class _Validator:
         self.writes.setdefault(node.key, set()).add(value)
         required = {catalog.HTTP_REQUEST: DataType.OBJECT, catalog.BROWSER_ACTIONS: DataType.OBJECT,
                     catalog.DESKTOP_ACTIONS: DataType.OBJECT, catalog.CONNECTOR: DataType.OBJECT,
+                    catalog.PROCESS_DOCUMENT: DataType.OBJECT, catalog.AI_AGENT: DataType.OBJECT,
                     catalog.HUMAN_APPROVAL: DataType.STRING}.get(node.type or "")
         if required and self.variables[value].type not in (required, DataType.ANY):
             self.error("variable-type", f"{where}: variable '{value}' must be {required} or ANY.", node.id, field.name)
@@ -460,7 +487,7 @@ class _Validator:
         if (name := node.text("connection")).strip() and not IDENTIFIER.fullmatch(name):
             self.error("invalid-name", f"{where} Connection must be the name of a connection.", node.id, "connection")
         operation = connector.operations.get(node.text("operation"))
-        if operation is None:
+        if operation is None or operation.internal:
             if node.text("operation").strip():
                 self.error("unknown-operation", f"{where}: {connector.name} has no operation "
                            f"'{node.text('operation')}'.", node.id, "operation")
@@ -480,6 +507,40 @@ class _Validator:
         for name, parameter in operation.inputs.items():
             if parameter.required and not inputs.get(name, "").strip():
                 self.error("missing-input", f"{where}: {parameter.label} is required.", node.id, "inputs")
+
+    def check_agent(self, node: Node) -> None:
+        where = f"'{node.display_name}'"
+        answers, tools = node.entries("answer"), node.entries("tools")
+        def different(names: list[str], most: int) -> bool:
+            return len(set(names)) == len(names) <= most and all(IDENTIFIER.fullmatch(n) for n in names)
+
+        if not different([str(e.get("name") or "") for e in answers], agents.MAX_ANSWERS) or not all(
+                e.get("type") in agents.ANSWER_TYPES for e in answers):
+            self.error("invalid-answer", f"{where} Answer: give up to {agents.MAX_ANSWERS} values, each with a "
+                       f"different name and one of the types {', '.join(agents.ANSWER_TYPES)}.", node.id, "answer")
+        names = [str(e.get("name") or "") for e in tools]
+        if not different(names, agents.MAX_TOOLS):
+            self.error("invalid-tool", f"{where} Tools: give up to {agents.MAX_TOOLS} tools with different names of "
+                       "letters, digits and '_'.", node.id, "tools")
+        for tool, name in zip(tools, names, strict=True):
+            target, version = parse_uuid(tool.get("automationId")), tool.get("version")
+            sub = self.environment.sub_workflow(target, version) if target and isinstance(version, int) else None
+            if sub is None:
+                self.error("unknown-subworkflow", f"{where}: the workflow of the tool '{name}' is not published, is "
+                           "retired, or is not visible to you.", node.id, "tools")
+                continue
+            if not str(tool.get("description") or "").strip():
+                self.error("invalid-tool", f"{where}: say what the tool '{name}' does; the model chooses by it.",
+                           node.id, "tools")
+            if argument := agents.unusable_argument(sub.definition):
+                self.error("invalid-tool", f"{where}: the tool '{name}' needs '{argument}', a list or object. A model "
+                           "can fill in simple values only; give the argument a default.", node.id, "tools")
+            if not tool.get("approval") and (changing := agents.change(sub.definition, self.environment)):
+                self.error("needs-approval", f"{where}: the tool '{name}' may change something ('{changing}'), so a "
+                           "person has to approve it.", node.id, "tools")
+        if any(t.get("approval") for t in tools) and not node.text("approverRoleId").strip():
+            self.error("required", f"{where}: Approver role is required for tools that need approval.", node.id,
+                       "approverRoleId")
 
     def check_desktop(self, node: Node) -> None:
         if (name := node.text("application")).strip() and not _APPLICATION.fullmatch(name):

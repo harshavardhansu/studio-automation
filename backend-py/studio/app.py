@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
 from studio import __version__, audit, configuration, notification
+from studio.assistants import web as assistants_web
+from studio.assistants.internal.service import AssistantService
 from studio.connections import web as connections_web
 from studio.connections.internal.connections import ConnectionService
 from studio.controlcenter import web as controlcenter_web
@@ -18,6 +20,9 @@ from studio.controlcenter.internal.automations import AutomationService, Dashboa
 from studio.controlcenter.internal.directory import AutomationDirectoryService
 from studio.controlcenter.internal.studio import StudioService
 from studio.controlcenter.internal.workspaces import EnvironmentService, WorkspaceService
+from studio.documents import web as documents_web
+from studio.documents.internal.documents import DocumentService
+from studio.documents.internal.kinds import KindService
 from studio.identity import web as identity_web
 from studio.identity.internal.access import (
     AccessControlService,
@@ -34,6 +39,7 @@ from studio.orchestration.internal.approvals import ApprovalService
 from studio.orchestration.internal.engine import Engine, new_node_id
 from studio.orchestration.internal.executions import ExecutionService
 from studio.orchestration.internal.factory import ExecutionFactory
+from studio.orchestration.internal.host import Services
 from studio.orchestration.internal.lifecycle import Clock, ExecutionLifecycle, system_clock
 from studio.orchestration.internal.queues import QueueService
 from studio.orchestration.internal.tasks import EngineTasks
@@ -104,15 +110,17 @@ class Platform:
         secrets_web.tenant_routes(tenant_api, credentials)
         connections = ConnectionService(db, clock, access, user, publisher, events, automation_directory, credentials)
         connections_web.tenant_routes(tenant_api, connections)
+        documents = DocumentService(db, clock, access, user, publisher)
+        documents_web.tenant_routes(tenant_api, documents, KindService(db, clock, access, user, publisher))
         factory = ExecutionFactory(db, lifecycle, tasks, automation_directory, lookup, directory, directory,
-                                   credentials, connections, publisher)
+                                   credentials, connections, documents, publisher)
         queues = QueueService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks, events)
         triggers = TriggerService(db, access, user, directory, publisher, automation_directory, factory, lifecycle,
                                   tasks, events, settings.engine.misfire_grace)
         advancer = Advancer(db, lifecycle, factory, tasks, automation_directory, directory, events,
-                            settings.engine.max_attempts)
+                            Services(connections, documents), settings.engine.max_attempts)
         self.workers = workers = WorkerService(db, clock, access, user, publisher, settings.workforce)
-        worker_tasks = WorkerTasks(db, lifecycle, tasks, workers, credentials, connections, access,
+        worker_tasks = WorkerTasks(db, lifecycle, tasks, workers, credentials, connections, documents, access,
                                    settings.workforce.task_lease)
         # Half the connections stay free for requests.
         self.engine = Engine(db, tasks, clock, settings.engine, {
@@ -122,9 +130,15 @@ class Platform:
             "FIRE_TRIGGER": triggers.fire,
             "WORKER_LEASE": worker_tasks.check_lease,
         }, advancer.failed, node_id, max(1, settings.db_pool_size // 2))
+        executions = ExecutionService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks)
+        assistants = AssistantService(db, clock, access, user, publisher, connections, credentials,
+                                      automation_directory, executions, directory, documents)
+        worker_tasks.questions = assistants
+        assistants_web.tenant_routes(tenant_api, assistants)
         orchestration_web.tenant_routes(
-            tenant_api, ExecutionService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks),
-            ApprovalService(db, user, directory, automation_directory, lifecycle, tasks, publisher), queues, triggers)
+            tenant_api, executions,
+            ApprovalService(db, user, directory, automation_directory, lifecycle, tasks, documents, publisher), queues,
+            triggers)
 
         # Workers sign in with their own credentials; only registration works without.
         registration_api = APIRouter(prefix="/api/v1/worker")
@@ -134,6 +148,7 @@ class Platform:
         worker_web.worker_routes(worker_api, worker_tasks, workers)
         worker_web.tenant_routes(tenant_api, worker_tasks)
         connections_web.worker_routes(worker_api, connections, workers)
+        assistants_web.worker_routes(worker_api, assistants, workers)
 
         self.web = web = FastAPI(title="STUDIO AUTOMATION", version=__version__, lifespan=self._lifespan,
                                  openapi_url="/api/openapi.json" if settings.api_docs else None,

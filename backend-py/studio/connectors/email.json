@@ -100,6 +100,7 @@
       "label": "Send mail",
       "description": "Sends one message. If one recipient is refused, nothing is sent.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "to",
@@ -166,6 +167,7 @@
       "label": "Find mail",
       "description": "Returns matching messages, newest first. Does not mark them as read.",
       "repeatable": true,
+      "changes": false,
       "inputs": [
         {
           "name": "folder",
@@ -229,6 +231,7 @@
       "label": "Mark as read",
       "description": "Marks messages as read.",
       "repeatable": true,
+      "changes": true,
       "inputs": [
         {
           "name": "folder",
@@ -259,6 +262,7 @@
       "label": "Move to folder",
       "description": "Moves messages to another folder.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "folder",

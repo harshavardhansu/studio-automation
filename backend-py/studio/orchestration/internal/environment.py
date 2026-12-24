@@ -12,6 +12,7 @@ from uuid import UUID
 from studio.configuration import ConfigurationLookup
 from studio.connections import ConnectionDirectory
 from studio.controlcenter import AutomationDirectory
+from studio.documents import DocumentDirectory
 from studio.identity import RoleDirectory
 from studio.secrets import CredentialDirectory
 from studio.workflow import SubWorkflow, read_definition
@@ -21,8 +22,9 @@ class EngineEnvironment:
     """Implements ``WorkflowEnvironment``."""
 
     def __init__(self, snapshot: dict[str, Any], directory: AutomationDirectory, configuration: ConfigurationLookup,
-                 roles: RoleDirectory, credentials: CredentialDirectory,
-                 connections: ConnectionDirectory) -> None:
+                 roles: RoleDirectory, credentials: CredentialDirectory, connections: ConnectionDirectory,
+                 documents: DocumentDirectory, execution: tuple[UUID, UUID] | None = None) -> None:
+        """``execution``: its workspace and id. None while it is only validated."""
         self.snapshot = dict(snapshot)
         self.changed = False
         self._directory = directory
@@ -30,6 +32,8 @@ class EngineEnvironment:
         self._roles = roles
         self._credentials = credentials
         self._connections = connections
+        self._documents = documents
+        self._execution = execution
         self._parsed: dict[str, SubWorkflow | None] = {}
 
     def sub_workflow(self, automation_id: UUID, version_number: int) -> SubWorkflow | None:
@@ -73,6 +77,22 @@ class EngineEnvironment:
 
         found = self._remember(f"connection:{name}@{environment_id or 'null'}", reference)
         return found[0] if found else None
+
+    def document(self, key: str, reference: Any) -> dict[str, Any]:
+        def registered() -> tuple[dict[str, Any]]:
+            assert self._execution
+            return (self._documents.register(reference, *self._execution),)
+
+        found = self._remember(f"document:{key}", registered)
+        assert found
+        document: dict[str, Any] = found[0]
+        return document
+
+    def document_kinds(self, key: str | None) -> list[dict[str, Any]]:
+        found = self._remember(f"documentTypes:{key or '*'}", lambda: (self._documents.kinds(key),))
+        assert found
+        kinds: list[dict[str, Any]] = found[0]
+        return kinds
 
     def _remember(self, key: str, lookup: Callable[[], tuple[Any] | None]) -> tuple[Any] | None:
         if key not in self.snapshot:

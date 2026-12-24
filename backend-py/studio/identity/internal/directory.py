@@ -60,3 +60,6 @@ class DirectoryService:
 
     def role_exists(self, role_id: UUID) -> bool:
         return bool(self._db.scalar("select exists (select 1 from role where id = :id)", id=role_id))
+
+    def role_names(self) -> dict[str, UUID]:
+        return {r["name"]: r["id"] for r in self._db.all("select name, id from role order by tenant_id nulls first")}

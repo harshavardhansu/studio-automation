@@ -79,6 +79,11 @@ def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry
         response.headers["Cache-Control"] = "no-store"
         return tasks.credential(workers.current(), task_id).for_worker()
 
+    @router.get("/tasks/{task_id}/document")
+    def task_document(task_id: UUID) -> Response:
+        return Response(tasks.document(workers.current(), task_id), media_type="application/octet-stream",
+                        headers={"Cache-Control": "no-store"})
+
     @router.post("/tasks/{task_id}/result")
     def report_result(task_id: UUID, request: ResultRequest) -> ResultResponse:
         return tasks.result(workers.current(), task_id, request)

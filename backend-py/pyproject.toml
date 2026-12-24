@@ -72,9 +72,9 @@ name = "Module layers"
 type = "layers"
 layers = [
     "studio.app",
-    "studio.audit | studio.notification",
+    "studio.audit | studio.notification | studio.assistants",
     "studio.orchestration",
-    "studio.connections",
+    "studio.connections | studio.documents",
     "studio.workforce | studio.secrets",
     "studio.controlcenter",
     "studio.configuration",
@@ -119,3 +119,15 @@ name = "Connections internals are private"
 type = "protected"
 protected_modules = ["studio.connections.internal"]
 allowed_importers = ["studio.connections", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Documents internals are private"
+type = "protected"
+protected_modules = ["studio.documents.internal"]
+allowed_importers = ["studio.documents", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Assistants internals are private"
+type = "protected"
+protected_modules = ["studio.assistants.internal"]
+allowed_importers = ["studio.assistants", "studio.app"]

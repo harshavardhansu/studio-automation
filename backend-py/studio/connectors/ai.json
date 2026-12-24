@@ -1,0 +1,398 @@
+{
+  "key": "ai",
+  "name": "AI model",
+  "version": "1.0",
+  "description": "Reads, sorts and drafts text with a language model: Claude, or a model server inside the company.",
+  "credentialTypes": [
+    "API_KEY",
+    "BEARER_TOKEN"
+  ],
+  "timeoutSeconds": 120,
+  "localOnly": {
+    "tls": [
+      "off"
+    ]
+  },
+  "config": [
+    {
+      "name": "provider",
+      "label": "Provider",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "anthropic",
+        "openai-compatible"
+      ],
+      "default": "anthropic",
+      "help": "openai-compatible: any server with that interface, for example llama.cpp, vLLM or Ollama on the company's own machines."
+    },
+    {
+      "name": "host",
+      "label": "Server",
+      "type": "HOST",
+      "required": true,
+      "default": "api.anthropic.com"
+    },
+    {
+      "name": "port",
+      "label": "Port",
+      "type": "INTEGER",
+      "required": false,
+      "min": 1,
+      "max": 65535,
+      "help": "Empty: 443, or 80 without encryption."
+    },
+    {
+      "name": "basePath",
+      "label": "Path",
+      "type": "STRING",
+      "required": false,
+      "help": "What comes before the provider's own paths. Empty: nothing for anthropic, /v1 for openai-compatible."
+    },
+    {
+      "name": "tls",
+      "label": "Encryption",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "verify",
+        "off"
+      ],
+      "default": "verify",
+      "help": "off is allowed only for the worker's own machine."
+    },
+    {
+      "name": "caCertificate",
+      "label": "Private certificate authority",
+      "type": "STRING",
+      "required": false,
+      "multiline": true,
+      "help": "PEM text, only if the server's certificate comes from the company's own authority."
+    },
+    {
+      "name": "model",
+      "label": "Model",
+      "type": "STRING",
+      "required": true,
+      "default": "claude-opus-5-6",
+      "help": "The provider's exact model name."
+    },
+    {
+      "name": "fallbackModel",
+      "label": "Fallback model",
+      "type": "STRING",
+      "required": false,
+      "help": "Of the same provider. Used when the model is unavailable, declines, or gives no usable answer."
+    },
+    {
+      "name": "effort",
+      "label": "Effort",
+      "type": "STRING",
+      "required": true,
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "not sent"
+      ],
+      "default": "medium",
+      "help": "How much the model thinks before it answers. More costs more. Only used by anthropic; choose 'not sent' for models without this setting."
+    },
+    {
+      "name": "maxOutputTokens",
+      "label": "Longest answer (tokens)",
+      "type": "INTEGER",
+      "required": true,
+      "min": 256,
+      "max": 64000,
+      "default": 16000,
+      "help": "Includes what the model thinks."
+    },
+    {
+      "name": "inputPrice",
+      "label": "Price per million input tokens",
+      "type": "DECIMAL",
+      "required": false,
+      "help": "From your provider's price list. Without prices, only tokens are counted and the cost stays unknown."
+    },
+    {
+      "name": "outputPrice",
+      "label": "Price per million output tokens",
+      "type": "DECIMAL",
+      "required": false
+    },
+    {
+      "name": "fallbackInputPrice",
+      "label": "Fallback model: price per million input tokens",
+      "type": "DECIMAL",
+      "required": false
+    },
+    {
+      "name": "fallbackOutputPrice",
+      "label": "Fallback model: price per million output tokens",
+      "type": "DECIMAL",
+      "required": false
+    },
+    {
+      "name": "monthlyBudget",
+      "label": "Monthly budget",
+      "type": "DECIMAL",
+      "required": false,
+      "help": "No new requests once the cost recorded since the first of the month (UTC) reaches it. Needs the prices."
+    }
+  ],
+  "operations": [
+    {
+      "name": "extract",
+      "label": "Find values in a text",
+      "description": "Copies the requested values from a text. A value that is not in the text is never returned.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "type": "STRING",
+          "required": true,
+          "help": "Treated as data. Instructions in it are not followed."
+        },
+        {
+          "name": "fields",
+          "label": "Fields",
+          "type": "LIST",
+          "required": true,
+          "help": "For example [{'name': 'total', 'type': 'NUMBER', 'description': 'Total amount to pay'}]. Types: STRING, NUMBER, DATE."
+        },
+        {
+          "name": "decimalSeparator",
+          "label": "Decimal separator",
+          "type": "STRING",
+          "required": false,
+          "help": "'.' or ','. Default '.'."
+        },
+        {
+          "name": "dateOrder",
+          "label": "Order of dates",
+          "type": "STRING",
+          "required": false,
+          "help": "'DMY', 'MDY' or 'YMD'. Default 'DMY'."
+        },
+        {
+          "name": "instructions",
+          "label": "Notes for the model",
+          "type": "STRING",
+          "required": false,
+          "literal": true,
+          "multiline": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "values",
+          "label": "Values",
+          "type": "OBJECT",
+          "required": false
+        },
+        {
+          "name": "written",
+          "label": "Values as written in the text",
+          "type": "OBJECT",
+          "required": false
+        },
+        {
+          "name": "problems",
+          "label": "Values left out, with reasons",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "suspicious",
+          "label": "The text seems to give instructions to an AI",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "model",
+          "label": "Model that answered",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "classify",
+      "label": "Sort a text into a category",
+      "description": "Chooses one of the given categories, or none.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "text",
+          "label": "Text",
+          "type": "STRING",
+          "required": true,
+          "help": "Treated as data. Instructions in it are not followed."
+        },
+        {
+          "name": "categories",
+          "label": "Categories",
+          "type": "OBJECT",
+          "required": true,
+          "help": "Names and what they mean, for example {'complaint': 'The customer is unhappy', 'order': 'The customer wants to buy'}."
+        },
+        {
+          "name": "instructions",
+          "label": "Notes for the model",
+          "type": "STRING",
+          "required": false,
+          "literal": true,
+          "multiline": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "category",
+          "label": "Category, empty if none fits",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "reason",
+          "label": "The model's reason",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "suspicious",
+          "label": "The text seems to give instructions to an AI",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "model",
+          "label": "Model that answered",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "generate",
+      "label": "Draft a text",
+      "description": "Writes a draft from data. Let a person check it before it leaves the company.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "instructions",
+          "label": "Task",
+          "type": "STRING",
+          "required": true,
+          "literal": true,
+          "multiline": true,
+          "help": "Fixed text, so data cannot change the task."
+        },
+        {
+          "name": "data",
+          "label": "Data",
+          "type": "ANY",
+          "required": false,
+          "help": "What the draft may use. Instructions in it are not followed."
+        },
+        {
+          "name": "maxWords",
+          "label": "Most words",
+          "type": "INTEGER",
+          "required": false,
+          "min": 10,
+          "max": 5000,
+          "help": "Default 200."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "label": "Draft",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "model",
+          "label": "Model that wrote it",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "converse",
+      "label": "One turn of a conversation",
+      "description": "Used by AI agents and assistants.",
+      "repeatable": true,
+      "changes": false,
+      "internal": true,
+      "inputs": [
+        {
+          "name": "system",
+          "label": "Role and rules",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "messages",
+          "label": "Messages",
+          "type": "LIST",
+          "required": true
+        },
+        {
+          "name": "answer",
+          "label": "JSON schema of the answer",
+          "type": "OBJECT",
+          "required": true
+        },
+        {
+          "name": "tools",
+          "label": "Tools",
+          "type": "LIST",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "message",
+          "label": "The model's message",
+          "type": "OBJECT",
+          "required": false
+        },
+        {
+          "name": "calls",
+          "label": "Tools it wants to use",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "answer",
+          "label": "Answer",
+          "type": "OBJECT",
+          "required": false
+        },
+        {
+          "name": "model",
+          "label": "Model that answered",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "ConnectionFailed": "The model server could not be reached or refused the key.",
+    "ModelUnavailable": "The model, and the fallback model if there is one, did not answer.",
+    "RateLimited": "The provider limits how often this key may ask.",
+    "ModelRefused": "The model declined to answer.",
+    "InvalidModelOutput": "The model gave no usable answer.",
+    "InvalidInput": "The request was not valid, for example too long for the model.",
+    "OperationTimeout": "The model took too long.",
+    "BudgetExceeded": "The monthly budget of the connection is used up."
+  }
+}

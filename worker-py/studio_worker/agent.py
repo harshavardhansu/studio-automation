@@ -88,6 +88,9 @@ class Agent:
         for check in response.get("connectionChecks", []):
             threading.Thread(target=self._check, args=(check["id"], check["payload"]), name="connection-check",
                              daemon=True).start()
+        for question in response.get("questions", []):
+            threading.Thread(target=self._ask, args=(question["id"], question["payload"]), name="question",
+                             daemon=True).start()
 
     def _check(self, check_id: str, payload: dict[str, Any]) -> None:
         """Tests a connection. Runs beside the slots, so a busy worker still answers."""
@@ -98,6 +101,17 @@ class Agent:
             log.info("Connection test %s: %s", check_id, "OK" if works else "FAILED")
         except Exception as e:
             log.warning("Connection test %s could not be reported: %s", check_id, e)
+
+    def _ask(self, question_id: str, payload: dict[str, Any]) -> None:
+        """A question of the platform's assistants to a language model. Changes nothing, so it runs beside
+        the slots, and a lost answer only means asking again."""
+        try:
+            result = self._runners[str(payload["type"])](payload, Context(lambda: False, lambda: _credential(
+                self._control_plane.question_credential, question_id)))
+            self._control_plane.question_result(question_id, result.body())
+            log.info("Question %s: %s", question_id, result.body()["status"])
+        except Exception as e:
+            log.warning("Question %s could not be answered: %s", question_id, e)
 
     def _slot(self) -> None:
         while not self._stopping.is_set():
@@ -145,7 +159,7 @@ class Agent:
                           error_message=f"This worker cannot run task type '{payload.get('type')}'.")
         try:
             return runner(payload, Context(cancelled.is_set, lambda: _credential(
-                self._control_plane.credential, task_id)))
+                self._control_plane.credential, task_id), lambda: self._control_plane.document(task_id)))
         except Exception as e:
             log.exception("The task ended with an unexpected error")
             return Result(error_code="WorkerInfrastructureFailure", infrastructure_failure=True,

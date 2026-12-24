@@ -27,6 +27,7 @@ class Result:
     unknown: bool = False
     evidence: list[Evidence] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
+    usage: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def succeeded(self) -> bool:
@@ -36,7 +37,8 @@ class Result:
         status = "SUCCEEDED" if self.succeeded else "UNKNOWN" if self.unknown else "FAILED"
         return {"status": status, "outputs": self.outputs,
                 "errorCode": self.error_code, "errorMessage": self.error_message,
-                "infrastructureFailure": self.infrastructure_failure}
+                "infrastructureFailure": self.infrastructure_failure,
+                **({"usage": self.usage} if self.usage else {})}
 
 
 @dataclass(frozen=True)
@@ -55,9 +57,14 @@ class CredentialUnavailable(Exception):
     """The control plane did not hand out the task's credential."""
 
 
+def _none() -> bytes:
+    raise CredentialUnavailable("The task has no document.")
+
+
 @dataclass(frozen=True)
 class Context:
-    """What a running task may ask for: whether it was cancelled, and its credential."""
+    """What a running task may ask for: whether it was cancelled, its credential and its document."""
 
     cancelled: Callable[[], bool]
     credential: Callable[[], Credential]
+    document: Callable[[], bytes] = _none

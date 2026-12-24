@@ -14,7 +14,7 @@ from studio.controlcenter import AutomationDirectory
 from studio.identity import MemberDirectory
 from studio.orchestration.api import ApprovalRequested, ExecutionStatus
 from studio.orchestration.internal.factory import ExecutionFactory
-from studio.orchestration.internal.host import DurableHost, NonDeterminism
+from studio.orchestration.internal.host import DurableHost, NonDeterminism, Services
 from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.shared.db import Database
@@ -27,7 +27,8 @@ MAX_STEP_VARIABLES = 32_768
 
 class Advancer:
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, factory: ExecutionFactory, tasks: EngineTasks,
-                 directory: AutomationDirectory, members: MemberDirectory, events: EventBus, max_attempts: int) -> None:
+                 directory: AutomationDirectory, members: MemberDirectory, events: EventBus, services: Services,
+                 max_attempts: int) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._factory = factory
@@ -35,6 +36,7 @@ class Advancer:
         self._directory = directory
         self._members = members
         self._events = events
+        self._services = services
         self._max_attempts = max_attempts
 
     def run(self, execution_id: UUID, node: UUID) -> None:
@@ -78,8 +80,8 @@ class Advancer:
                     deadline = now + timedelta(seconds=timeout)
                     self._db.execute("update execution set deadline_at = :d where id = :id", d=deadline, id=e.id)
                     self._tasks.schedule("TIMEOUT", e.tenant_id, e.id, deadline, 100)
-            environment = self._factory.environment(e.snapshot)
-            host = DurableHost(self._db, e, now)
+            environment = self._factory.environment(e.snapshot, e)
+            host = DurableHost(self._db, e, now, self._services)
             try:
                 trace = run(definition, e.inputs, environment, Options(e.environment_id, host=host))
             except NonDeterminism as problem:
@@ -109,7 +111,7 @@ class Advancer:
     def _suspend(self, e: Execution, trace: Trace, host: DurableHost) -> None:
         host.cancel_unrequested()
         pending = host.pending()
-        if any(w.kind == "APPROVAL" for w in pending):
+        if any(w.kind in ("APPROVAL", "REVIEW") for w in pending):
             target = ExecutionStatus.WAITING_FOR_APPROVAL
         elif any("#retry" in w.wait_key for w in pending):
             target = ExecutionStatus.RETRYING
@@ -128,11 +130,11 @@ class Advancer:
 
     def _announce(self, e: Execution, approvals: list[UUID]) -> None:
         for row in self._db.all("""
-                select id, assignee_role_id as role, request->>'title' as title from execution_wait
+                select id, kind, assignee_role_id as role, request->>'title' as title from execution_wait
                  where id = any(:ids) and status = 'PENDING'""", ids=approvals):
             approvers = self._members.role_holders(row["role"], e.workspace_id) if row["role"] else []
             self._events.publish(ApprovalRequested(e.tenant_id, row["id"], e.id, self._lifecycle.automation_name(e),
-                                                   row["title"] or "", approvers))
+                                                   row["title"] or "", approvers, row["kind"] == "REVIEW"))
 
     def _persist(self, e: Execution, trace: Trace, now: datetime) -> int:
         """Stores the steps the replay reached and new log entries. Finished steps never change.

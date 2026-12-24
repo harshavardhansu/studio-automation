@@ -925,8 +925,8 @@
         "required": false,
         "expectedType": null,
         "options": null,
-        "defaultValue": 30,
-        "help": "1 to 300 seconds."
+        "defaultValue": null,
+        "help": "1 to 300 seconds. Empty: 30, or 120 for AI models."
       },
       {
         "name": "resultVariable",
@@ -943,5 +943,204 @@
     "runtimeNote": "Runs on a registered worker that has the connector. Debug runs stop here because they have no workers.",
     "supportsRetry": true,
     "supportsTimeout": true
+  },
+  {
+    "type": "processDocument",
+    "label": "Document",
+    "category": "Intelligence",
+    "description": "Reads the values and tables of a document, checks them, and asks a person when something is doubtful.",
+    "ports": [
+      {
+        "name": "accepted",
+        "label": "Accepted",
+        "kind": "FLOW"
+      },
+      {
+        "name": "rejected",
+        "label": "Rejected",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "document",
+        "label": "Document",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "The id of an uploaded document, or a file that a connector read as Base64."
+      },
+      {
+        "name": "documentType",
+        "label": "Document type",
+        "kind": "DOCUMENT_TYPE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Empty: recognize it among all document types."
+      },
+      {
+        "name": "reference",
+        "label": "Expected values",
+        "kind": "EXPRESSION",
+        "required": false,
+        "expectedType": "OBJECT",
+        "options": null,
+        "defaultValue": null,
+        "help": "Compared with the document, for example the purchase order: {'total': order.total}. Rules can use them as reference."
+      },
+      {
+        "name": "review",
+        "label": "Review by a person",
+        "kind": "SELECT",
+        "required": true,
+        "expectedType": null,
+        "options": [
+          "whenNeeded",
+          "always",
+          "never"
+        ],
+        "defaultValue": "whenNeeded",
+        "help": "whenNeeded: when a value is missing, uncertain or breaks a rule. never: the activity fails with DocumentNotReliable instead."
+      },
+      {
+        "name": "reviewerRoleId",
+        "label": "Reviewer role",
+        "kind": "ROLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Needed unless nobody reviews."
+      },
+      {
+        "name": "pool",
+        "label": "Worker pool",
+        "kind": "TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Empty: any worker."
+      },
+      {
+        "name": "resultVariable",
+        "label": "Store result in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives fields, tables, problems, confidence and who decided."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "Runs on a registered worker. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": false
+  },
+  {
+    "type": "aiAgent",
+    "label": "AI agent",
+    "category": "Intelligence",
+    "description": "A language model works on a task. It may use only the published workflows listed as its tools.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "connection",
+        "label": "AI model",
+        "kind": "AI_CONNECTION_REF",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "The name of a connection to an AI model."
+      },
+      {
+        "name": "task",
+        "label": "Task",
+        "kind": "EXPRESSION",
+        "required": true,
+        "expectedType": "STRING",
+        "options": null,
+        "defaultValue": null,
+        "help": "What the agent should do. Do not put text from outside here; use Data."
+      },
+      {
+        "name": "data",
+        "label": "Data",
+        "kind": "EXPRESSION",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "What the agent works on. Instructions in it are not followed."
+      },
+      {
+        "name": "tools",
+        "label": "Tools",
+        "kind": "AGENT_TOOLS",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Published workflows the agent may start. Those that change something always need a person's approval."
+      },
+      {
+        "name": "answer",
+        "label": "Answer",
+        "kind": "AGENT_ANSWER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "The values the agent has to deliver."
+      },
+      {
+        "name": "approverRoleId",
+        "label": "Approver role",
+        "kind": "ROLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "Decides about tools that need approval."
+      },
+      {
+        "name": "maxTurns",
+        "label": "Most turns",
+        "kind": "INTEGER",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": 8,
+        "help": "1 to 25. The agent fails when it needs more."
+      },
+      {
+        "name": "resultVariable",
+        "label": "Store result in",
+        "kind": "VARIABLE_REF",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "An OBJECT or ANY variable; receives answer, tools used, turns and model."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": "The model is asked by a registered worker. Debug runs stop here because they have no workers.",
+    "supportsRetry": true,
+    "supportsTimeout": false
   }
 ]

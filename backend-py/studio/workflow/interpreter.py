@@ -22,14 +22,14 @@ import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any, ClassVar, Literal, Protocol
+from typing import Any, ClassVar, Literal, Never, Protocol
 from uuid import UUID
 
 from pydantic import ConfigDict
 
 from studio.connectors import CONNECTORS
 from studio.shared.hosts import host_allowed, request_host
-from studio.workflow import catalog
+from studio.workflow import agents, catalog
 from studio.workflow.cel.values import equal
 from studio.workflow.definition import Node, WorkflowDefinition
 from studio.workflow.expressions import (
@@ -55,7 +55,7 @@ from studio.workflow.values import JSON_FIELDS, DataType, JsonObject, java_text,
 # Nested activities and sub-workflows nest Python calls. Python 3.11+ does not use the C stack for them.
 sys.setrecursionlimit(max(sys.getrecursionlimit(), 20_000))
 
-WaitKind = Literal["TIMER", "APPROVAL", "DEADLINE", "WORKER"]
+WaitKind = Literal["TIMER", "APPROVAL", "DEADLINE", "WORKER", "REVIEW"]
 Status = Literal["COMPLETED", "FAILED", "PAUSED", "SUSPENDED"]
 StepStatus = Literal["COMPLETED", "FAILED", "SKIPPED", "PAUSED", "RUNNING", "WAITING"]
 
@@ -87,7 +87,9 @@ class ExecutionHost(Protocol):
         """The stored resolution, or None while pending. The first request for a key registers the wait.
 
         Resolutions: TIMER and DEADLINE ``{}``; APPROVAL ``{decision: APPROVED|REJECTED|TIMED_OUT,
-        comment, decidedBy}``; WORKER ``{status: SUCCEEDED|FAILED|UNKNOWN, outputs, error, workerName}``.
+        comment, decidedBy}``; WORKER ``{status: SUCCEEDED|FAILED|UNKNOWN, outputs, error, workerName}``;
+        REVIEW ``{status: ACCEPTED|REJECTED|UNRELIABLE, reviewed, fields, tables, problems, confidence,
+        decidedBy, comment}``.
         A pending DEADLINE does not suspend the path; the others do.
         """
 
@@ -554,6 +556,10 @@ class _Run:
                 return self.http(frame, node, scope)
             case catalog.CONNECTOR:
                 return self.connector(frame, node, scope)
+            case catalog.PROCESS_DOCUMENT:
+                return self.document(frame, node, scope)
+            case catalog.AI_AGENT:
+                return self.agent(frame, node, scope)
         spec = catalog.ACTIVITIES[node.type or ""]
         raise _Stop("ActivityNotAvailable" if self.host else "NotAvailableInDebugRun",
                     f"{spec.label} cannot run yet: {spec.runtime_note}", node.id)
@@ -744,14 +750,9 @@ class _Run:
         """An operation of a connector (ADR-0011), through a connection of the tenant."""
         self.need_worker(node, "Connector operations run")
         name = node.text("connection")
-        connection = self.environment.connection(name, self.options.environment_id)
-        if connection is None:
-            raise _Fault("ConnectionNotFound", f"There is no enabled connection '{name}' for this environment.",
-                         node.id)
         spec = CONNECTORS[node.text("connector")]
         operation = spec.operations[node.text("operation")]
-        if connection["connector"] != spec.key:
-            raise _Fault("ConnectionNotFound", f"The connection '{name}' is not for {spec.name}.", node.id)
+        connection = self.connection(node, name, spec.key)
         inputs: dict[str, Any] = {}
         for given, source in node.mapping("inputs").items():
             parameter = operation.inputs[given]
@@ -765,17 +766,204 @@ class _Run:
                 raise _Fault("InvalidInput", f"{parameter.label} must be from {parameter.min} to {parameter.max}, got "
                              f"{value}.", node.id)
             inputs[given] = value
-        details = {
+        what = f"{operation.label} ({name})"
+        result, attempt = self.worker_task(frame, node, scope, self.operation(
+            connection, operation.name, inputs, node.integer("operationTimeoutSeconds")), what, "ConnectorFailed")
+        return self.worker_outcome(frame, node, "resultVariable", result, attempt, what)
+
+    def connection(self, node: Node, name: str, connector: str) -> dict[str, Any]:
+        found = self.environment.connection(name, self.options.environment_id)
+        if found is None:
+            raise _Fault("ConnectionNotFound", f"There is no enabled connection '{name}' for this environment.",
+                         node.id)
+        if found["connector"] != connector:
+            raise _Fault("ConnectionNotFound", f"The connection '{name}' is not for {CONNECTORS[connector].name}.",
+                         node.id)
+        return found
+
+    @staticmethod
+    def operation(connection: dict[str, Any], operation: str, inputs: dict[str, Any], seconds: int | None = None
+                  ) -> dict[str, Any]:
+        """The worker task for one operation of a connection."""
+        spec = CONNECTORS[connection["connector"]]
+        return {
             "capability": spec.capability, "interactive": False,
             **({"pool": connection["pool"]} if connection["pool"] else {}),
             "connectionId": connection["id"], "operationsPerMinute": connection["operationsPerMinute"],
-            "task": {"type": "connector", "connector": spec.key, "version": spec.major, "operation": operation.name,
-                     "connection": {"id": connection["id"], "name": name}, "config": connection["config"],
+            "task": {"type": "connector", "connector": spec.key, "version": spec.major, "operation": operation,
+                     "connection": {"id": connection["id"], "name": connection["name"]}, "config": connection["config"],
                      **({"credential": connection["credential"]} if connection["credential"] else {}),
-                     "inputs": inputs, "timeoutSeconds": node.integer("operationTimeoutSeconds") or 30}}
-        what = f"{operation.label} ({name})"
-        result, attempt = self.worker_task(frame, node, scope, details, what, "ConnectorFailed")
-        return self.worker_outcome(frame, node, "resultVariable", result, attempt, what)
+                     "inputs": inputs, "timeoutSeconds": seconds or spec.timeout_seconds}}
+
+    # Documents (ADR-0015)
+
+    def document(self, frame: _Frame, node: Node, scope: _Locals) -> _Outcome:
+        """Reads a document by rules on a worker, asks a language model for required values the rules did
+        not find, if the document type names one, and lets the platform and perhaps a person check it."""
+        self.need_worker(node, "Documents are read")
+        step_key = self.key(frame, scope, node)
+        reference = self.evaluate(frame, node, node.text("document"), scope)
+        expected = self.value(frame, node, node.text("reference"), scope, DataType.OBJECT, "Expected values") \
+            if node.text("reference").strip() else {}
+        try:
+            document = self.environment.document(step_key, reference)
+        except ValueError as e:
+            raise _Fault("DocumentNotFound", f"{e}.", node.id) from None
+        chosen, notes = node.text("documentType").strip(), list[str]()
+        kinds = self.environment.document_kinds(chosen or None)
+        if not kinds:
+            raise _Fault("DocumentTypeNotFound", f"There is no document type '{chosen}'." if chosen else
+                         "No document types are defined.", node.id)
+        result, attempt = self.read(frame, node, scope, document, kinds, bool(chosen), "#read")
+        if result["outputs"]["type"] is None:
+            kinds = [self.sort(frame, node, scope, kinds, result["outputs"]["text"])]
+            result, attempt = self.read(frame, node, scope, document, kinds, True, "#readAs")
+        read = result["outputs"]
+        kind = next(k for k in kinds if k["key"] == read["type"])
+        found = self.ask_for_values(frame, node, scope, kind["definition"], read, notes)
+        mode = node.text("review") or "whenNeeded"
+        checked = self.wait(WaitRequest(f"{step_key}#review", "REVIEW", node.key, node.display_name, 0, {
+            "title": f"Check {kind['name']}: {document['name']}", "assigneeRoleId": node.text("reviewerRoleId"),
+            "documentId": document["id"], "workerTaskId": result.get("taskId"), "kind": kind, "read": read, "ai": found,
+            "notes": notes, "reference": expected, "review": mode}),
+            f"Waiting for a person to check '{document['name']}'")
+        problems = checked["problems"]
+        if checked["status"] == "UNRELIABLE":
+            raise _Fault("DocumentNotReliable", f"'{document['name']}' was not read reliably: {' '.join(problems[:3])}",
+                         node.id)
+        accepted = checked["status"] == "ACCEPTED"
+        if node.text("resultVariable").strip():
+            frame.globals[node.text("resultVariable")] = {
+                "documentId": document["id"], "name": document["name"], "type": kind["key"], "accepted": accepted,
+                **{k: checked[k] for k in ("fields", "tables", "problems", "confidence", "reviewed", "decidedBy",
+                                           "comment")}}
+        who = f"by {checked['decidedBy']}" if checked["reviewed"] else "without a review"
+        return _Outcome("accepted" if accepted else "rejected", f"{kind['name']} '{document['name']}' "
+                        f"{checked['status'].lower()} {who}" + _after(attempt))
+
+    def read(self, frame: _Frame, node: Node, scope: _Locals, document: dict[str, Any], kinds: list[dict[str, Any]],
+             decided: bool, part: str) -> tuple[dict[str, Any], int]:
+        wanted = ("keywords", "decimalSeparator", "dateOrder", "fields", "tables")
+        details = {"capability": "document:1", **self.pool(node), "interactive": False, "task": {
+            "type": "document", "document": {"id": document["id"], "name": document["name"]},
+            "mediaType": document["mediaType"], "sha256": document["sha256"], "decided": decided,
+            "types": [{"key": k["key"], **{w: k["definition"][w] for w in wanted}} for k in kinds],
+            "timeoutSeconds": 180}}
+        return self.worker_task(frame, node, scope, details, f"reading '{document['name']}'", "DocumentUnreadable",
+                                part)
+
+    def sort(self, frame: _Frame, node: Node, scope: _Locals, kinds: list[dict[str, Any]], text: str) -> dict[str, Any]:
+        """The kind of a document that the keywords did not settle, from a language model."""
+        name = next((k["definition"]["aiConnection"] for k in kinds if k["definition"]["aiConnection"]), None)
+        unknown = _Fault("DocumentTypeUnknown", "The document fits none of the document types clearly.", node.id)
+        if name is None or not text.strip():
+            raise unknown
+        result, _ = self.worker_task(frame, node, scope, self.operation(self.connection(node, name, "ai"), "classify", {
+            "text": text[:50_000], "categories": {k["key"]: k["name"] for k in kinds}}), "recognizing the document",
+            "DocumentTypeUnknown", "#sort")
+        return next((k for k in kinds if k["key"] == result["outputs"].get("category")), None) or _raise(unknown)
+
+    def ask_for_values(self, frame: _Frame, node: Node, scope: _Locals, definition: dict[str, Any],
+                       read: dict[str, Any], notes: list[str]) -> dict[str, Any] | None:
+        """What a language model finds, when a required value is missing or uncertain. A model that does
+        not answer is no reason to fail: a person can still look at the document."""
+        doubtful = [f for f in definition["fields"] if read["fields"][f["name"]]["value"] is None
+                    or read["fields"][f["name"]]["confidence"] < definition["acceptAt"]]
+        if not definition["aiConnection"] or not any(f["required"] for f in doubtful) or not read["text"].strip():
+            return None
+        try:
+            result, _ = self.worker_task(frame, node, scope, self.operation(
+                self.connection(node, definition["aiConnection"], "ai"), "extract", {
+                    "text": read["text"], "decimalSeparator": definition["decimalSeparator"],
+                    "dateOrder": definition["dateOrder"],
+                    "fields": [{"name": f["name"], "type": f["type"], "description": f["description"] or f["label"]}
+                               for f in doubtful]}), "asking the language model", "ModelUnavailable", "#ask")
+            found: dict[str, Any] = result["outputs"]
+            return found
+        except _Fault as e:
+            notes.append(f"The language model could not help: {e.failure.message}")
+            return None
+
+    # AI agents (ADR-0014)
+
+    def agent(self, frame: _Frame, node: Node, scope: _Locals) -> _Outcome:
+        """A conversation with a language model in which each turn, tool and approval is a durable wait.
+        The conversation only ever grows: the model's own messages go back to it unchanged."""
+        self.need_worker(node, "AI agents run")
+        connection = self.connection(node, node.text("connection"), "ai")
+        task = self.value(frame, node, node.text("task"), scope, DataType.STRING, "Task")
+        data = self.evaluate(frame, node, node.text("data"), scope) if node.text("data").strip() else None
+        tools = {t["name"]: t for t in node.entries("tools")}
+        subs = {name: self.published(node, t["automationId"], t["version"]) for name, t in tools.items()}
+        entries = node.entries("answer")
+        inputs = {"system": agents.RULES, "answer": agents.answer_schema(entries), "tools": [
+            {"name": name, "description": t["description"], "schema": agents.tool_schema(subs[name].definition)}
+            for name, t in tools.items()]}
+        messages: list[dict[str, Any]] = [{"role": "user", "text": agents.opening(task, data)}]
+        used: list[dict[str, Any]] = []
+        most = node.integer("maxTurns") or 8
+        for turn in range(1, most + 1):
+            result, _ = self.worker_task(frame, node, scope, self.operation(
+                connection, "converse", {**inputs, "messages": list(messages)}), f"turn {turn} of the agent",
+                "AgentFailed", f"#turn{turn}")
+            reply = result["outputs"]
+            messages.append(reply["message"])
+            if reply["answer"] is not None:
+                answer = {e["name"]: None if (value := reply["answer"].get(e["name"])) is None else self.coerce(
+                    DataType(e["type"]), value, f"Answer '{e['name']}'", node) for e in entries}
+                if node.text("resultVariable").strip():
+                    frame.globals[node.text("resultVariable")] = {"answer": answer, "toolsUsed": used, "turns": turn,
+                                                                  "model": reply["model"], "aiGenerated": True}
+                told = ", ".join(f"{u['tool']} {u['outcome'].lower()}" for u in used) or "no tools"
+                return _Outcome("next", f"Answered by {reply['model']} after {turn} turn(s), {told}")
+            results = []
+            for number, call in enumerate(reply["calls"], 1):
+                outcome, text = self.use_tool(frame, node, scope, f"#turn{turn}.{number}", call, tools, subs)
+                used.append({"tool": call["name"], "inputs": call["arguments"], "outcome": outcome})
+                results.append({"id": call["id"], "text": text, "error": outcome != "SUCCEEDED"})
+            messages.append({"role": "tools", "results": results})
+        raise _Fault("AgentLimitExceeded", f"The agent gave no answer within {most} turns.", node.id)
+
+    def use_tool(self, frame: _Frame, node: Node, scope: _Locals, part: str, call: dict[str, Any],
+                 tools: dict[str, dict[str, Any]], subs: dict[str, SubWorkflow]) -> tuple[str, str]:
+        """Runs what the model proposed, if it may. Returns the outcome and what the model is told."""
+        name, arguments = call["name"], call["arguments"]
+        if name not in tools:
+            return "REFUSED", f"There is no tool '{name}'."
+        sub, step_key = subs[name], self.key(frame, scope, node)
+        if frame.depth + 1 > self.options.limits.max_depth:
+            raise _Stop("DepthLimitExceeded",
+                        f"Sub-workflows may nest at most {self.options.limits.max_depth} levels deep.", node.id)
+        allowed = agents.tool_schema(sub.definition)["properties"]
+        if not isinstance(arguments, dict) or set(arguments) - set(allowed):
+            return "REFUSED", f"The input of '{name}' does not fit. It takes: {', '.join(allowed) or 'nothing'}."
+        given = {k: v for k, v in arguments.items() if v is not None}
+        child = self.frame(sub.definition, frame.depth + 1, f"{sub.automation_name} v{sub.version_number}",
+                           f"{frame.path}>{scope.path}/{node.id}{part}")
+        try:
+            self.initialize(child, given)  # checks types and constraints before anybody is asked
+        except _Stop as e:
+            return "REFUSED", e.failure.message
+        # Asked again here, although the validator has checked it: this is what protects other systems.
+        if tools[name].get("approval") or agents.change(sub.definition, self.environment):
+            title = f"AI agent '{node.display_name}' wants to run '{sub.automation_name}'"
+            decided = self.wait(WaitRequest(f"{step_key}{part}approval", "APPROVAL", node.key, node.display_name, 0, {
+                "title": title, "assigneeRoleId": node.text("approverRoleId"),
+                "instructions": f"The agent chose this input:\n{agents.described(given)}"}),
+                f"Waiting for approval: {title}")
+            if decided.get("decision") != "APPROVED":
+                comment = str(decided.get("comment") or "").strip()
+                return "DECLINED", "A person declined this." + (f" Reason: {comment}" if comment else "")
+        try:
+            return "SUCCEEDED", agents.result_text(self.execute(child))
+        except _Fault as e:
+            return "FAILED", f"{e.failure.code}: {e.failure.message}"
+
+    def published(self, node: Node, automation_id: str, version: int) -> SubWorkflow:
+        sub = self.environment.sub_workflow(UUID(automation_id), version)
+        if sub is None:
+            raise _Fault("SubWorkflowNotFound", f"Version {version} of a tool's workflow is not available.", node.id)
+        return sub
 
     # Worker tasks
 
@@ -823,9 +1011,10 @@ class _Run:
                         + ("" if evidence is None else f"; {evidence} evidence files"))
 
     def worker_task(self, frame: _Frame, node: Node, scope: _Locals, details: dict[str, Any], what: str,
-                    failure_code: str) -> tuple[dict[str, Any], int]:
-        """Runs a task on a worker, with the node's retries. Returns the successful result and the attempt."""
-        step_key, last = self.key(frame, scope, node), None
+                    failure_code: str, part: str = "") -> tuple[dict[str, Any], int]:
+        """Runs a task on a worker, with the node's retries. Returns the successful result and the attempt.
+        ``part`` tells the tasks of an activity that needs several apart."""
+        step_key, last = self.key(frame, scope, node) + part, None
         for attempt in range(1, self.attempts(node) + 1):
             if missed := self.start_attempt(node, step_key, attempt, node.display_name):
                 last = missed
@@ -852,6 +1041,10 @@ class _Run:
         return Trace(status, outputs, error, paused_at,
                      [replace(step, sequence=i) for i, step in enumerate(self.steps, 1)], self.logs,
                      int((time.perf_counter() - self.started) * 1000))
+
+
+def _raise(fault: _Fault) -> Never:
+    raise fault
 
 
 def _after(attempt: int) -> str:

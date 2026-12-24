@@ -17,6 +17,7 @@ FOR_EACH, WHILE, PARALLEL, TRY_CATCH, THROW, DELAY = "forEach", "while", "parall
 INVOKE_WORKFLOW, HTTP_REQUEST, HUMAN_APPROVAL = "invokeWorkflow", "httpRequest", "humanApproval"
 BROWSER_ACTIONS, DESKTOP_ACTIONS = "browserActions", "desktopActions"
 CONNECTOR = "connectorOperation"
+PROCESS_DOCUMENT, AI_AGENT = "processDocument", "aiAgent"
 
 MAX_STEPS = 100
 MAX_PARALLEL_BRANCHES = 10

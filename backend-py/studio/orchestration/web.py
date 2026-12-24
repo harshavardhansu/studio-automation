@@ -7,7 +7,13 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Query, Response
 from pydantic import Field
 
-from studio.orchestration.internal.approvals import ApprovalService, ApprovalView, DecisionRequest
+from studio.orchestration.internal.approvals import (
+    ApprovalService,
+    ApprovalView,
+    DecisionRequest,
+    ReviewRequest,
+    ReviewView,
+)
 from studio.orchestration.internal.executions import (
     ExecutionDetail,
     ExecutionService,
@@ -116,6 +122,19 @@ def tenant_routes(router: APIRouter, executions: ExecutionService, approvals: Ap
     @router.post("/approvals/{approval_id}/decision")
     def decide_approval(approval_id: UUID, request: DecisionRequest) -> ApprovalView:
         return approvals.decide(approval_id, request)
+
+    @router.get("/reviews/{review_id}")
+    def get_review(review_id: UUID) -> ReviewView:
+        return approvals.review(review_id)
+
+    @router.get("/reviews/{review_id}/pages/{page_id}")
+    def review_page(review_id: UUID, page_id: UUID) -> Response:
+        return Response(approvals.page(review_id, page_id), media_type="image/png", headers={
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @router.post("/reviews/{review_id}/decision")
+    def decide_review(review_id: UUID, request: ReviewRequest) -> ApprovalView:
+        return approvals.decide_review(review_id, request)
 
     @router.get("/queues")
     def list_queues() -> list[QueueView]:

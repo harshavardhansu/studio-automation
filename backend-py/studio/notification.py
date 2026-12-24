@@ -65,7 +65,8 @@ class NotificationProducer:
 
     def _approval_requested(self, event: ApprovalRequested) -> None:
         for user_id in event.approver_user_ids:
-            self._insert(event.tenant_id, user_id, "APPROVAL", "INFO", f"Approval needed: {event.title}",
+            self._insert(event.tenant_id, user_id, "APPROVAL", "INFO",
+                         event.title if event.is_review else f"Approval needed: {event.title}",
                          f"{event.automation_name} is waiting for your decision.", "execution", event.execution_id)
 
     def _connection_failed(self, event: ConnectionFailed) -> None:

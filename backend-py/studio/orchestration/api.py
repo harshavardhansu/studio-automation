@@ -2,7 +2,11 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any, Protocol
 from uuid import UUID
+
+from studio.shared.models import ApiModel
+from studio.workforce import WorkerPrincipal, WorkerState
 
 
 class ExecutionStatus(StrEnum):
@@ -57,6 +61,38 @@ _NEXT = {
 
 
 @dataclass(frozen=True)
+class ExecutionStory:
+    """What happened in an execution, for explaining it. Variables are given by name only: their values
+    can be personal data."""
+
+    workspace_id: UUID
+    ended: bool
+    automation_name: str
+    version_number: int
+    status: str
+    error: dict[str, Any] | None
+    steps: list[dict[str, Any]]
+    log: list[dict[str, Any]]
+
+
+class ExecutionReader(Protocol):
+    def story(self, execution_id: UUID) -> ExecutionStory:
+        """404 when the current member may not see the execution."""
+
+
+class QuestionAssignment(ApiModel):
+    """A question to a language model for the worker that sent a heartbeat."""
+
+    id: UUID
+    payload: dict[str, Any]
+
+
+class QuestionSource(Protocol):
+    def assign(self, worker: WorkerPrincipal, state: WorkerState) -> list[QuestionAssignment]:
+        """Hands waiting questions to a worker that can ask a model."""
+
+
+@dataclass(frozen=True)
 class ExecutionFinished:
     """An execution ended. Published inside the transaction that recorded it. ``notify_user_id`` is
     the member it ran as: who started it or owns its trigger."""
@@ -73,7 +109,8 @@ class ExecutionFinished:
 
 @dataclass(frozen=True)
 class ApprovalRequested:
-    """A Human approval waits for a decision. Published inside the transaction that registered it."""
+    """Somebody has to decide: an approval, or the review of a document. Published inside the transaction
+    that registered it."""
 
     tenant_id: UUID
     approval_id: UUID
@@ -81,3 +118,4 @@ class ApprovalRequested:
     automation_name: str
     title: str
     approver_user_ids: list[UUID]
+    is_review: bool = False

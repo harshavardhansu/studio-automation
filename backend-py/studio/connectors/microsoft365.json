@@ -52,6 +52,7 @@
       "label": "Send mail",
       "description": "Sends one message from the mailbox and keeps it in Sent Items.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "to",
@@ -113,6 +114,7 @@
       "label": "Find mail",
       "description": "Returns matching messages, newest first. Does not mark them as read.",
       "repeatable": true,
+      "changes": false,
       "inputs": [
         {
           "name": "folder",
@@ -176,6 +178,7 @@
       "label": "Mark as read",
       "description": "Marks messages as read.",
       "repeatable": true,
+      "changes": true,
       "inputs": [
         {
           "name": "ids",
@@ -199,6 +202,7 @@
       "label": "Move mail",
       "description": "Moves messages to another folder.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "ids",
@@ -229,6 +233,7 @@
       "label": "List files",
       "description": "Lists the files and folders in a folder of the document library.",
       "repeatable": true,
+      "changes": false,
       "inputs": [
         {
           "name": "folder",
@@ -258,6 +263,7 @@
       "label": "Read a file",
       "description": "Reads a file of at most 1 MB.",
       "repeatable": true,
+      "changes": false,
       "inputs": [
         {
           "name": "path",
@@ -300,6 +306,7 @@
       "label": "Write a file",
       "description": "Creates a file. Fails if it exists, unless it may be replaced.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "path",

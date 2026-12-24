@@ -74,6 +74,7 @@
       "label": "Read rows",
       "description": "Runs one SELECT in a read-only transaction.",
       "repeatable": true,
+      "changes": false,
       "inputs": [
         {
           "name": "statement",
@@ -127,6 +128,7 @@
       "label": "Change data",
       "description": "Runs one INSERT, UPDATE or DELETE in a transaction.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "statement",
@@ -173,6 +175,7 @@
       "label": "Change data for a list",
       "description": "Runs the same change once per item, all in one transaction.",
       "repeatable": false,
+      "changes": true,
       "inputs": [
         {
           "name": "statement",

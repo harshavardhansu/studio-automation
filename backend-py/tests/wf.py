@@ -74,6 +74,8 @@ class StubEnvironment:
         self.credentials = {c["name"]: c for c in credentials}
         self.connections: dict[str, dict[str, Any]] = {}
         self.subs: dict[tuple[UUID, int], SubWorkflow] = {}
+        self.documents: dict[str, dict[str, Any]] = {}
+        self.kinds: list[dict[str, Any]] = []
 
     def add(self, automation_id: UUID, version: int, name: str, definition: WorkflowDefinition) -> Self:
         self.subs[automation_id, version] = SubWorkflow(automation_id, name, version, definition)
@@ -96,3 +98,11 @@ class StubEnvironment:
 
     def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return self.connections.get(name)
+
+    def document(self, key: str, reference: Any) -> dict[str, Any]:
+        if str(reference) not in self.documents:
+            raise ValueError("There is no such document")
+        return self.documents[str(reference)]
+
+    def document_kinds(self, key: str | None) -> list[dict[str, Any]]:
+        return [k for k in self.kinds if key in (None, k["key"])]

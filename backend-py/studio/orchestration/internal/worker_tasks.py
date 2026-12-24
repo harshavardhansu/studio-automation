@@ -12,11 +12,15 @@ Locks are always taken in this order: execution, task, engine task, worker.
 import hashlib
 import re
 from datetime import timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from studio.connections import CheckAssignment, ConnectionDirectory
+from pydantic import Field
+
+from studio.connections import CheckAssignment, ConnectionDirectory, ModelUsage, UsageSource
+from studio.documents import DocumentDirectory
 from studio.identity import AccessControl, Permission
+from studio.orchestration.api import QuestionAssignment, QuestionSource
 from studio.orchestration.internal.factory import plain_json
 from studio.orchestration.internal.lifecycle import ENGINE, Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
@@ -28,7 +32,7 @@ from studio.shared.errors import bad_request, conflict, not_found
 from studio.shared.models import ApiModel, Timestamp
 from studio.workforce import AgentReport, WorkerPrincipal, WorkerRegistry, WorkerState
 
-MAX_EVIDENCE_PER_TASK = 20
+MAX_EVIDENCE_PER_TASK = 40  # a document has up to 30 pages
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
 MAX_OUTPUT_CHARACTERS = 65_536
 MAX_RESPONSE_CHARACTERS = 2_000_000  # API requests return whole responses
@@ -51,6 +55,7 @@ class HeartbeatResponse(ApiModel):
     abort: list[UUID]
     lease_seconds: int
     connection_checks: list[CheckAssignment]
+    questions: list[QuestionAssignment]
 
 
 class ResultRequest(ApiModel):
@@ -60,6 +65,8 @@ class ResultRequest(ApiModel):
     error_code: str | None = None
     error_message: str | None = None
     infrastructure_failure: bool = False
+    # Answers of language models, reported even when the operation failed: they are billed all the same.
+    usage: Annotated[list[ModelUsage], Field(max_length=20)] | None = None
 
 
 class ResultResponse(ApiModel):
@@ -105,23 +112,25 @@ class EvidenceView(ApiModel):
 
 
 _TASK = """
-    select id, execution_id, wait_key, label, status, worker_id, payload, lease_until
+    select id, execution_id, wait_key, label, status, worker_id, payload, lease_until, connection_id
       from worker_task where tenant_id = :t and id = :id"""
 _VIEW = f"select {', '.join(WorkerTaskView.model_fields)} from worker_task where tenant_id = :t"
 
 
 class WorkerTasks:
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, workers: WorkerRegistry,
-                 credentials: CredentialDirectory, connections: ConnectionDirectory, access: AccessControl,
-                 lease_seconds: int) -> None:
+                 credentials: CredentialDirectory, connections: ConnectionDirectory, documents: DocumentDirectory,
+                 access: AccessControl, lease_seconds: int) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._tasks = tasks
         self._workers = workers
         self._credentials = credentials
         self._connections = connections
+        self._documents = documents
         self._access = access
         self._lease = timedelta(seconds=lease_seconds)
+        self.questions: QuestionSource | None = None  # the assistants, which are assembled later
 
     # Worker API (in the worker's tenant context)
 
@@ -140,7 +149,8 @@ class WorkerTasks:
             state = self._workers.heartbeat(worker, report)
         # Apart from the heartbeat, so a problem with a connection cannot make a worker look offline.
         return HeartbeatResponse(worker=state, abort=abort, lease_seconds=self._lease.seconds,
-                                 connection_checks=self._connections.assign_checks(worker, state))
+                                 connection_checks=self._connections.assign_checks(worker, state),
+                                 questions=self.questions.assign(worker, state) if self.questions else [])
 
     def claim(self, worker: WorkerPrincipal) -> Assignment | None:
         """Assigns the most urgent queued task this worker may take, if it has a free slot."""
@@ -258,14 +268,29 @@ class WorkerTasks:
         return self._credentials.reveal(UUID(reference["id"]), worker.label, {
             "taskId": str(task_id), "executionId": str(e.id)})
 
+    def document(self, worker: WorkerPrincipal, task_id: UUID) -> bytes:
+        """The file the task is about, only while this worker is running the task."""
+        with self._db.tx():
+            _, task = self._own(worker, task_id)
+            if task["payload"].get("type") != "document":
+                raise not_found("Document")
+            if task["status"] != "RUNNING":
+                raise conflict(f"The task is {task['status'].lower()}, not running.")
+            return self._documents.content(UUID(task["payload"]["document"]["id"]))
+
     def result(self, worker: WorkerPrincipal, task_id: UUID, r: ResultRequest) -> ResultResponse:
         outputs = plain_json(r.outputs or {}, "The outputs")
         with self._db.tx():
             e, task = self._own(worker, task_id)
-            large = task["payload"].get("type") in ("http", "connector")
+            large = task["payload"].get("type") in ("http", "connector", "document")
             limit = MAX_RESPONSE_CHARACTERS if large else MAX_OUTPUT_CHARACTERS
             if len(jsonb(outputs) or "") > limit:
                 raise bad_request(f"outputs may be at most {limit} characters.")
+            if r.usage and task["connection_id"]:
+                payload = task["payload"]
+                self._connections.record_usage(UsageSource(
+                    task_id, payload["operation"], task["connection_id"], payload["connection"]["name"],
+                    payload["config"], e.id), r.usage)
             if task["status"] != "RUNNING":
                 return ResultResponse(accepted=False, task_status=task["status"],
                                       message=f"The task is {task['status'].lower()}; the result was not used.")

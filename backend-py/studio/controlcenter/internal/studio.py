@@ -328,6 +328,12 @@ class _TenantEnvironment:
     def connection(self, name: str, environment_id: UUID | None) -> dict[str, Any] | None:
         return None  # as above
 
+    def document(self, key: str, reference: Any) -> dict[str, Any]:
+        raise ValueError("Debug runs have no documents")
+
+    def document_kinds(self, key: str | None) -> list[dict[str, Any]]:
+        return []
+
     def sub_workflow(self, automation_id: UUID, version_number: int) -> SubWorkflow | None:
         key = (automation_id, version_number)
         if key not in self._found:

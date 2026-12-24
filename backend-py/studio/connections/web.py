@@ -12,6 +12,7 @@ from studio.connections.internal.connections import (
     ConnectionService,
     ConnectionUpdate,
     ConnectionView,
+    UsageRow,
 )
 from studio.connectors import MANIFESTS
 from studio.workforce import WorkerRegistry
@@ -46,6 +47,11 @@ def tenant_routes(router: APIRouter, connections: ConnectionService) -> None:
     @router.post("/connections/{connection_id}/test")
     def test_connection(connection_id: UUID) -> ConnectionView:
         return connections.request_check(connection_id)
+
+    @router.get("/model-usage")
+    def model_usage(months: int = 1) -> list[UsageRow]:
+        """What language models were used for. ``months``: 1 is the current one."""
+        return connections.usage(months)
 
     @router.get("/connections/{connection_id}/checks")
     def list_checks(connection_id: UUID) -> list[CheckView]:

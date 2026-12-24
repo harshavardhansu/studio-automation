@@ -42,6 +42,10 @@ class Permission(Enum):
     CREDENTIAL_MANAGE = ("credential:manage", False)
     CONNECTION_READ = ("connection:read", False)
     CONNECTION_MANAGE = ("connection:manage", False)
+    ASSISTANT_USE = ("assistant:use", True)
+    DOCUMENT_READ = ("document:read", True)
+    DOCUMENT_MANAGE = ("document:manage", True)
+    DOCUMENT_DESIGN = ("document:design", False)
 
     def __init__(self, code: str, workspace_scoped: bool) -> None:
         self.code = code
@@ -131,6 +135,9 @@ class MemberDirectory(Protocol):
 class RoleDirectory(Protocol):
     def role_exists(self, role_id: UUID) -> bool:
         """Whether the role is visible to the current tenant (its own or a system role)."""
+
+    def role_names(self) -> dict[str, UUID]:
+        """The roles the current tenant can use, by name."""
 
 
 @dataclass(frozen=True)

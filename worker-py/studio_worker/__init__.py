@@ -1,3 +1,3 @@
 """The worker program: claims tasks from the control plane and runs them on this machine (ADR-0007)."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"

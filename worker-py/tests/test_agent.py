@@ -30,6 +30,7 @@ class Server:
         self.abort: list[str] = []
         self.refuse_outputs = self.no_credential = False
         self.checks: list[dict[str, Any]] = []
+        self.questions: list[dict[str, Any]] = []
         self.checked = threading.Event()
         self.finished = threading.Event()
         self.plane = ControlPlane("http://control", "w1", "secret")
@@ -51,8 +52,9 @@ class Server:
                 "type": "BEARER_TOKEN", "headerName": None, "allowedHosts": ["a.test"], "values": {"token": "geheim"}})
         if name == "heartbeat":
             checks, self.checks = self.checks, []
-            return httpx.Response(200, json={"abort": self.abort, "connectionChecks": checks})
-        if "/connection-checks/" in request.url.path and name == "result":
+            questions, self.questions = self.questions, []
+            return httpx.Response(200, json={"abort": self.abort, "connectionChecks": checks, "questions": questions})
+        if ("/connection-checks/" in request.url.path or "/questions/" in request.url.path) and name == "result":
             self.checked.set()
             return httpx.Response(204)
         if name == "result":
@@ -203,3 +205,25 @@ def test_the_stored_registration_keeps_the_secret_encrypted(tmp_path: Path) -> N
         dpapi.unprotect("AAAA")
     with pytest.raises(FileNotFoundError, match="not registered yet"):
         WorkerConfig.load(tmp_path)
+
+
+def test_questions_are_answered_beside_the_tasks() -> None:
+    """Even while every slot is busy, and with the credential of the question."""
+    server = Server()
+    server.questions = [{"id": "q1", "payload": {"type": "browser", "inputs": {"system": "Rules"}}},
+                        {"id": "q2", "payload": {"type": "nothing this worker knows"}}]
+    seen: list[str] = []
+
+    def runner(payload: dict[str, Any], context: Context) -> Result:
+        seen.append(context.credential().values["token"])
+        return Result({"answer": payload["inputs"]["system"]}, usage=[{"model": "m"}])
+
+    agent = Agent(server.plane, lambda: REPORT, {"browser": runner}, heartbeat_interval=0.05)
+    thread = threading.Thread(target=agent.run, daemon=True)
+    thread.start()
+    assert server.checked.wait(10)
+    agent.stop()
+    thread.join(5)
+    [sent] = server.sent("result")
+    assert seen == ["geheim"] and (sent["status"], sent["outputs"]) == ("SUCCEEDED", {"answer": "Rules"})
+    assert sent["usage"] == [{"model": "m"}]
