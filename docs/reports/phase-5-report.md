@@ -40,7 +40,7 @@ The servers were set up for this check. **No system of the client has been conne
 | SQL, PostgreSQL | PostgreSQL 18.7 with TLS | VERIFIED |
 | SQL, MySQL | MySQL 8.4, on GitHub only | VERIFIED. A connection cut during a statement was not tested |
 | SQL, SQL Server | SQL Server 2022, Developer edition, with TLS, here and on GitHub | VERIFIED. SQL sign-in only |
-| SQL, MariaDB | nothing | UNVERIFIED |
+| SQL, MariaDB | nothing | UNVERIFIED. **Since 2026-12-25 VERIFIED** with MariaDB 11.8, on GitHub only, by the same tests as MySQL |
 | Email | GreenMail 2.1.3 without encryption; refused recipients and lost confirmations against a scripted server | VERIFIED |
 | Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED. **Since 2026-12-25 VERIFIED:** both ways, with the certificate of a private authority (`test_connector_mail.py`) |
 | SFTP | OpenSSH 10.3, with password and Ed25519, ECDSA and RSA keys; an impostor server; connections cut during transfers; live | VERIFIED. Servers of other makes: UNVERIFIED |

@@ -96,8 +96,12 @@ jobs:
       - run: npm run build
 
   product:
-    name: Whole product (production composition)
+    name: Whole product (production composition, ${{ matrix.browser }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -107,9 +111,12 @@ jobs:
           cache-dependency-path: worker-py/pyproject.toml
       - run: pip install -e "worker-py[dev]"
       - run: ruff check e2e
+      - run: playwright install --with-deps firefox
+        if: matrix.browser == 'firefox'
       # Installs it with the scripts of the guide, does real work in Chrome, and restores a backup.
       - run: python -m pytest -s --rootdir e2e e2e
         env:
+          E2E_BROWSER: ${{ matrix.browser }}
           SSL_CERT_FILE: ''
 
   security:

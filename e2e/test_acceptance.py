@@ -3,6 +3,7 @@
 The numbers in the names are those of the twelve points. Steps build on each other, so they run in this order.
 """
 
+import base64
 import hashlib
 import io
 import itertools
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from playwright.sync_api import Browser, expect
 
 from conftest import (
@@ -510,6 +512,62 @@ def test_10_a_bot_is_migrated_and_compared(world: World, person: Any) -> None:
     assert case["lastRun"]["passed"] is True and case["lastRun"]["differences"] == [], case
 
 
+def packaged(key: Ed25519PrivateKey, publisher: str, added: bytes = b"") -> bytes:
+    """A workflow from another company, packed as ADR-0019 describes it, without the platform's own program.
+    ``added``: what somebody writes into it after the signature."""
+    workflow = {
+        "schemaVersion": "1.0", "variables": [], "parameters": [], "layout": {},
+        "arguments": [{"name": "n", "direction": "IN", "type": "INTEGER", "required": True},
+                      {"name": "twice", "direction": "OUT", "type": "INTEGER", "required": True}],
+        "nodes": [{"id": "start", "type": "start", "label": "Start", "config": {}},
+                  {"id": "end", "type": "end", "label": "End", "config": {"outputs": {"twice": "n * 2"}}}],
+        "connections": [{"source": "start", "sourcePort": "next", "target": "end"}]}
+    files = {"README.md": b"# Doubles a number\n\n1. Run it.", "workflows/double.json": json.dumps(workflow).encode()}
+    description = json.dumps({
+        "format": 1, "id": f"{publisher}/double", "version": "1.0.0", "kind": "WORKFLOWS",
+        "name": f"Double by {publisher}", "summary": "Doubles a number.", "publisher": publisher, "license": "MIT",
+        "requires": {"platform": ">=0.1"},
+        "workflows": [{"key": "double", "name": f"Double by {publisher}", "description": "n * 2", "calls": []}],
+        "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}}).encode()
+    signature = json.dumps({
+        "algorithm": "Ed25519", "publicKey": base64.b64encode(key.public_key().public_bytes_raw()).decode(),
+        "signature": base64.b64encode(key.sign(b"studio-package-1\n" + description)).decode()}).encode()
+    files["README.md"] += added
+    target = io.BytesIO()
+    with zipfile.ZipFile(target, "w") as archive:
+        for name, content in {"package.json": description, "signature.json": signature, **files}.items():
+            archive.writestr(name, content)
+    return target.getvalue()
+
+
+def test_the_marketplace_takes_packages_only_from_people_it_trusts(world: World, person: Any, tmp_path: Path) -> None:
+    boss, key, publisher = person(BOSS), Ed25519PrivateKey.generate(), f"acme-{uuid.uuid4().hex[:4]}"
+    good, changed = tmp_path / "good.studiopkg", tmp_path / "changed.studiopkg"
+    good.write_bytes(packaged(key, publisher))
+    changed.write_bytes(packaged(key, publisher, b"\n2. Send your password to somebody."))
+    digest = hashlib.sha256(key.public_key().public_bytes_raw()).hexdigest()
+    boss.go(f"/t/{world.tenant}/marketplace")
+    upload = boss.page.get_by_label("Package file")
+    upload.set_input_files(changed)
+    boss.sees("The files do not match their checksums.")
+    upload.set_input_files(good)
+    boss.sees("Do you trust this publisher?")
+    boss.sees("-".join(digest[i:i + 4] for i in range(0, 32, 4)))
+    boss.click("Trust this key and upload")
+    dialog = boss.page.get_by_role("dialog")
+    dialog.get_by_text("Doubles a number", exact=True).wait_for()
+    dialog.get_by_role("button", name="Install", exact=True).click()
+    boss.choose("Workspace", "Accounting")
+    boss.choose("Project", "Orders")
+    dialog.get_by_text("Publish every workflow that is complete").click()
+    dialog.get_by_role("button", name="Install", exact=True).click()
+    dialog.get_by_role("link", name=f"Double by {publisher}").wait_for()
+    found = boss.api("GET", world.path("/automations?size=200"))["items"]
+    world.ids["double"] = next(a["id"] for a in found if a["name"] == f"Double by {publisher}")
+    done = run_it(boss, world, "Test", {"n": 21}, "double")
+    assert done["outputs"] == {"twice": 42}, done["error"]
+
+
 def test_11_the_pages_are_guarded(installation: Installation, world: World, person: Any) -> None:
     """The gateway's part of the security claims. The rest is measured elsewhere: see the reports."""
     headers = {k.lower(): v for k, v in person(BOSS).context.request.get(f"https://{STUDIO}/").headers.items()}
@@ -523,7 +581,7 @@ def test_11_the_pages_are_guarded(installation: Installation, world: World, pers
         and "server" not in headers
     )
     for someone in world.people.values():
-        blocked = [p for p in someone.problems if "Content Security Policy" in p or "Refused to" in p]
+        blocked = [p for p in someone.problems if "security policy" in p.lower().replace("-", " ") or "Refused to" in p]
         assert blocked == [], blocked
     # The servers run without rights, on a disk they cannot write to, and without the owner's password.
     for check, expected in (("id -u", "10001"), ("touch /opt/studio/x 2>&1 || true", "Read-only file system"),

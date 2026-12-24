@@ -10,5 +10,5 @@ cd worker-py && .venv/Scripts/python -m pytest -s ../e2e
 - About 8 minutes, and some more at the first time, when the images are built. Every run has a name and ports of its own.
 - `E2E_KEEP=1` leaves the installation running. `docker compose ls` shows its name (`studio-e2e-…`) and folder.
 - `E2E_ATTACH=<that folder>` goes on with it, for example with one step: `-k test_9`.
-- `E2E_HEADED=1` shows the browser.
+- `E2E_HEADED=1` shows the browser. `E2E_BROWSER=msedge` or `firefox` takes another one than Chrome; Firefox needs `playwright install firefox` before.
 - The certificates are made on the spot by the gateway. The browser accepts them; the worker checks them against that authority.

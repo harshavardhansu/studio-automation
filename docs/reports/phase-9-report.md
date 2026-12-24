@@ -93,8 +93,9 @@ Most of these showed only when the whole product ran together:
 |---|---|
 | After a new sign-in, people landed on the start page instead of where they had been | They return to their page |
 | Messages covered the buttons "Save" and "Publish" | They appear at the bottom right |
-| A workflow with 500 activities took 13 seconds to open | 1.4 seconds |
+| A workflow with 500 activities took 13 seconds to open | About 1 second |
 | After a restore, Vault closed itself again although the script had said "open" | The restore ends with a closed Vault and says so |
+| Specially made comments in an SQL statement could block a worker | Such a statement is read in no time, and its length is limited |
 | The production servers did not start on Linux: they could not read the folder for extensions | Rights corrected; an unreadable folder no longer stops the platform |
 | Excel reports had their columns in a changed order | Queries now also give the order |
 | A damaged package caused an internal error | It is refused with a reason |
@@ -106,8 +107,10 @@ Most of these showed only when the whole product ran together:
 - **On the client's side:** servers, network, sign-in through a directory, business systems, own bots.
 - **Certificates from Let's Encrypt:** need a public name. The test uses certificates that the gateway makes itself.
 - **Microsoft 365 and Claude:** SIMULATED, only tested against stand-ins (Phases 5 and 6).
+- **Connectors that do not exist:** SAP, Oracle, Salesforce, ServiceNow, mainframe, Citrix and others. Systems with a web interface or a REST interface can be used through the browser or the activity "API request".
 - **Side-by-side run with a real Control Room:** no access to one.
 - **Uploading a package in the browser:** covered by tests of the page and the API, not clicked through.
+- **Open points of earlier phases** are in their reports. Closed in this phase: mail over encrypted connections, and MariaDB.
 - **Several hosts, hundreds of real workers, weeks of operation.**
 - **Browsers other than Chrome, telephones, aids for people with disabilities.**
 

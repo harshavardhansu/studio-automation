@@ -169,7 +169,7 @@ Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.
 | Item | State |
 |---|---|
 | Connector framework, connections, tests and monitoring, Connections page | VERIFIED: `test_connections.py`, `test_connector_contract.py` and live |
-| SQL connector | VERIFIED for PostgreSQL, SQL Server 2022 and MySQL 8.4 (MySQL in CI only). MariaDB: UNVERIFIED |
+| SQL connector | VERIFIED for PostgreSQL, SQL Server 2022, MySQL 8.4 and, since 2026-12-25, MariaDB 11.8 (MySQL and MariaDB in CI only) |
 | Email connector (SMTP, IMAP) | VERIFIED against a test server, since 2026-12-25 also over TLS and STARTTLS |
 | SFTP connector | VERIFIED against OpenSSH 10.3 and live. Design: [ADR-0013](adr/0013-sftp-connector.md) |
 | OAuth2 credentials (secret or certificate) and the Microsoft 365 connector | SIMULATED: tested against a stand-in only. Design: [ADR-0012](adr/0012-oauth2-and-microsoft-365.md); to finish: [setup guide and checklist](operations/microsoft-365.md) |

@@ -256,7 +256,9 @@ class Person:
 @pytest.fixture(scope="session")
 def browser() -> Iterator[Browser]:
     with sync_playwright() as p:
-        found = p.chromium.launch(channel="chrome", headless=os.environ.get("E2E_HEADED") is None)
+        name = os.environ.get("E2E_BROWSER", "chrome")
+        kind, channel = (p.firefox, None) if name == "firefox" else (p.chromium, name)
+        found = kind.launch(channel=channel, headless=os.environ.get("E2E_HEADED") is None)
         yield found
         found.close()
 

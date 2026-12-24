@@ -66,7 +66,17 @@ Target (100 ms and 500 ms with 200 people): **met.**
 
 ## 4. The Studio with large workflows
 
-<!-- studio -->
+Measured by the [acceptance test](../../e2e/test_acceptance.py) in Chrome, without a graphics card, through the gateway of the production installation:
+
+| Activities | Save, with all checks | Open, until every activity is drawn | Moving the drawing, time per picture |
+|---|---|---|---|
+| 100 | 0.06 s | 1.2 s | 18 ms (95 %: 18 ms) |
+| 300 | 0.09 s | 1.4 s | 18 ms (95 %: 18 ms) |
+| 500, the most that a workflow may have | 0.17 s | 1.0 s | 18 ms (95 %: 36 ms) |
+
+- Target (opening in under 3 seconds with 300 activities): **met.** Before the correction of this phase, 300 activities took 5 seconds and 500 took 13.
+- A screen shows a new picture about every 17 ms, so moving looks smooth.
+- On a Linux machine of GitHub, opening took 0.3 to 0.6 seconds.
 
 ## 5. Endurance
 
@@ -80,7 +90,7 @@ Target (100 ms and 500 ms with 200 people): **met.**
 | **Database stopped** for 11.5 s during 1,000 executions | 6 page requests failed while it was away, none afterwards. The first good answer came 0.4 s after its return. All 1,000 executions succeeded, none was done twice |
 | **Worker killed** in the middle of a change to a database | the execution ends as "unclear" and nobody repeats it ([test](../../e2e/test_acceptance.py)) |
 | **System behind a connection down** | after 5 failures the connection rests, waiting tasks do not fail, and go on when it is back ([Phase 9 report](phase-9-report.md)) |
-| **Host lost:** new installation from an encrypted backup, on the same machine | <!-- restore --> |
+| **Host lost:** new installation from an encrypted backup, on the same machine | the platform answers after 79 s, with everything from the backup. On a Linux machine of GitHub: 46 s. In reality, a new host and three holders of keys have to be found first |
 
 ## What the measurements improved
 
@@ -92,6 +102,7 @@ Target (100 ms and 500 ms with 200 people): **met.**
 | The audit history was locked during the whole start of an execution | only at its end | 18 → 33 executions per second |
 | Counting a long list took longer than reading it, and grew with the history | counts up to 10,000 | |
 | Checking the audit history loaded all of it into memory | in parts | |
+| Every activity on the screen made the whole drawing be calculated again | only once | opening 500 activities: 13 → 1 s |
 
 Before and after were measured with smaller amounts (2,000 executions in the history), on the same machine.
 

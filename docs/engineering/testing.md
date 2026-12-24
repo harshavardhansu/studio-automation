@@ -18,7 +18,7 @@ What is tested, with what, and how to run it. The results of the last complete r
 | Rights | every endpoint: without sign-in, as a stranger, without a role, with ids of another tenant | `test_every_endpoint.py` |
 | Contracts | API and workflow schema against the written ones; connectors of the worker against their descriptions; documents against the code | `test_descriptions.py`, `test_connector_contract.py` |
 | Equivalence | schedules and expressions against recorded results of the earlier Java version; migrated bots against agreed results | `test_cron.py`, `test_expressions.py`, `test_migration.py` |
-| Connectors | PostgreSQL, MySQL, SQL Server, mail, SFTP, an open AI model | `worker-py/tests/test_connector_*.py` |
+| Connectors | PostgreSQL, MySQL, MariaDB, SQL Server, mail, SFTP, an open AI model | `worker-py/tests/test_connector_*.py` |
 | Pages | parts with rules of their own | `frontend/src/**/*.test.tsx` |
 | Whole product | in the browser, through all parts, on the production composition | `e2e/` |
 | Load and failure | see [benchmarks](benchmarks.md) | `backend-py/benchmarks` |

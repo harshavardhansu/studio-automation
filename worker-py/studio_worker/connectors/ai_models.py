@@ -86,7 +86,10 @@ def _address(session: Session, path: str) -> str:
 
 def _tls(session: Session) -> ssl.SSLContext:
     """Without encryption, a context that trusts nobody."""
-    return session.tls("tls", "host") or ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if session.config.get("tls") != "off":
+        return session.checked_tls()
+    session.tls("tls", "host")  # refuses it for other machines
+    return ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
 def _pause(headers: Mapping[str, str]) -> float | None:
