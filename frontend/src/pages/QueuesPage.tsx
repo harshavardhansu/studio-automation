@@ -67,6 +67,11 @@ export function QueuesPage() {
                       </Table.Td>
                       <Table.Td>
                         <StatusBadge value={q.status} />
+                        {q.status === 'ACTIVE' && q.blocked && (
+                          <Text size="xs" c="orange">
+                            Items wait: {q.blocked}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>{q.counts.NEW}</Table.Td>
                       <Table.Td>

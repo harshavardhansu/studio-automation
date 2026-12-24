@@ -73,6 +73,9 @@ const statusColors: Record<string, string> = {
   TEST: 'violet',
   STAGING: 'grape',
   PRODUCTION: 'red',
+  STOPPED: 'red',
+  OPEN: 'blue',
+  ACKNOWLEDGED: 'yellow',
   // Executions
   CREATED: 'gray',
   VALIDATING: 'gray',

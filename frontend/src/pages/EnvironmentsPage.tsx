@@ -1,11 +1,11 @@
-import { ActionIcon, Button, Group, Select, Table, Text } from '@mantine/core'
-import { IconPencil } from '@tabler/icons-react'
+import { Button, Group, Menu, Select, Switch, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Environment, EnvironmentType } from '../api/types'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EnvironmentRequired, EnvironmentRulesModal, StopEnvironmentModal } from '../components/EnvironmentRules'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { NamedEntityModal, type NamedEntityValues } from '../components/NamedEntityModal'
 
@@ -15,7 +15,10 @@ export function EnvironmentsPage() {
   const { permissions } = useAccess(tenantId)
   const [creating, setCreating] = useState(false)
   const [type, setType] = useState<EnvironmentType>('DEVELOPMENT')
+  const [releaseRequired, setReleaseRequired] = useState<boolean | null>(null)
   const [editing, setEditing] = useState<Environment | null>(null)
+  const [ruling, setRuling] = useState<Environment | null>(null)
+  const [stopping, setStopping] = useState<Environment | null>(null)
 
   const environments = useQuery({
     queryKey: ['tenant', tenantId, 'environments'],
@@ -24,7 +27,7 @@ export function EnvironmentsPage() {
   const invalidate = [['tenant', tenantId]]
   const create = useActionMutation({
     action: (values: NamedEntityValues) =>
-      api.post<Environment>(tenantApi(tenantId, '/environments'), { name: values.name, description: values.description, type }),
+      api.post<Environment>(tenantApi(tenantId, '/environments'), { name: values.name, description: values.description, type, releaseRequired }),
     invalidate,
     successMessage: (e) => `Environment "${e.name}" created`,
     onSuccess: () => setCreating(false),
@@ -36,13 +39,18 @@ export function EnvironmentsPage() {
     successMessage: 'Environment saved',
     onSuccess: () => setEditing(null),
   })
+  const resume = useActionMutation({
+    action: (id: string) => api.post<Environment>(tenantApi(tenantId, `/environments/${id}/resume`)),
+    invalidate,
+    successMessage: (e) => `${e.name} is open again`,
+  })
   const canManage = permissions.can('environment:manage')
 
   return (
     <>
       <PageHeader
         title="Environments"
-        description="Deployment targets for automations. The type is fixed once created."
+        description="Where automations run, and the rules for running there. The type is fixed once created."
         actions={canManage && <Button onClick={() => setCreating(true)}>New environment</Button>}
       />
       <QueryState query={environments}>
@@ -57,6 +65,7 @@ export function EnvironmentsPage() {
                     <Table.Th>Name</Table.Th>
                     <Table.Th>Type</Table.Th>
                     <Table.Th>Status</Table.Th>
+                    <Table.Th>Rules</Table.Th>
                     <Table.Th>Updated</Table.Th>
                     <Table.Th />
                   </Table.Tr>
@@ -78,15 +87,41 @@ export function EnvironmentsPage() {
                         <StatusBadge value={env.type} />
                       </Table.Td>
                       <Table.Td>
-                        <StatusBadge value={env.status} />
+                        <StatusBadge value={env.stopped ? 'STOPPED' : env.status} />
+                        {env.stopped && (
+                          <Text size="xs" c="dimmed">
+                            {env.stoppedReason}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">
+                          {env.releaseRequired ? `Released versions only, ${env.approvalsRequired} approval(s)` : 'Every version'}
+                          {env.runnerRoleIds.length > 0 && `; ${env.runnerRoleIds.length} role(s)`}
+                        </Text>
                       </Table.Td>
                       <Table.Td>{formatDateTime(env.updatedAt)}</Table.Td>
                       <Table.Td>
                         {canManage && (
                           <Group justify="flex-end">
-                            <ActionIcon variant="subtle" aria-label={`Edit ${env.name}`} onClick={() => setEditing(env)}>
-                              <IconPencil size={16} />
-                            </ActionIcon>
+                            <Menu position="bottom-end">
+                              <Menu.Target>
+                                <Button size="xs" variant="subtle" aria-label={`Change ${env.name}`}>
+                                  Change
+                                </Button>
+                              </Menu.Target>
+                              <Menu.Dropdown>
+                                <Menu.Item onClick={() => setEditing(env)}>Name and status</Menu.Item>
+                                <Menu.Item onClick={() => setRuling(env)}>Rules</Menu.Item>
+                                {env.stopped ? (
+                                  <Menu.Item onClick={() => resume.mutate(env.id)}>Resume</Menu.Item>
+                                ) : (
+                                  <Menu.Item color="red" onClick={() => setStopping(env)}>
+                                    Stop new executions
+                                  </Menu.Item>
+                                )}
+                              </Menu.Dropdown>
+                            </Menu>
                           </Group>
                         )}
                       </Table.Td>
@@ -112,6 +147,11 @@ export function EnvironmentsPage() {
           onChange={(value) => value && setType(value as EnvironmentType)}
           allowDeselect={false}
         />
+        <Switch
+          label="Only released versions may run here"
+          checked={releaseRequired ?? type === 'PRODUCTION'}
+          onChange={(e) => setReleaseRequired(e.currentTarget.checked)}
+        />
       </NamedEntityModal>
       <NamedEntityModal
         opened={editing !== null}
@@ -122,6 +162,9 @@ export function EnvironmentsPage() {
         submitting={update.isPending}
         onSubmit={(values) => update.mutate(values)}
       />
+      <EnvironmentRequired tenantId={tenantId} canManage={canManage} />
+      {ruling && <EnvironmentRulesModal tenantId={tenantId} environment={ruling} onClose={() => setRuling(null)} />}
+      {stopping && <StopEnvironmentModal tenantId={tenantId} environment={stopping} onClose={() => setStopping(null)} />}
     </>
   )
 }

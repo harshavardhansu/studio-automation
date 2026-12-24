@@ -294,6 +294,11 @@ export function TriggersPanel({ tenantId, automationId, canManage }: { tenantId:
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm">{describe(t)}</Text>
+                      {t.enabled && t.problem && (
+                        <Text size="xs" c="orange">
+                          Would not start: {t.problem}
+                        </Text>
+                      )}
                     </Table.Td>
                     <Table.Td>v{t.versionNumber}</Table.Td>
                     <Table.Td>

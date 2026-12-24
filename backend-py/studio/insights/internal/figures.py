@@ -252,24 +252,28 @@ class FigureService:
             workers, since = self._workers(params) if self._access.has(Permission.WORKER_READ) else (None, None)
             return Insights(
                 first_day=q.first_day, last_day=q.last_day, time_zone=q.time_zone, totals=Totals(**_totals(total)),
-                before=Totals(**_totals(before)), items_done=all_items, days=self._days(q, params),
+                before=Totals(**_totals(before)), items_done=all_items, days=self._days(q.first_day, days, tz, params),
                 automations=automations, failures=self._failures(params, former), queues=self._queues(params),
                 workers=workers, workers_measured_since=since, levels=self._levels(params), rates=rates,
                 cost=_cost(rates, total, days, 1, all_items), estimates=self._estimates(automations, days),
                 migration=self._migration() if self._access.has(Permission.MIGRATION_READ) else None)
 
-    def _days(self, q: Question, params: Row) -> list[DayFigures]:
-        found = {r["day"]: r for r in self._db.all(f"""
-            select cast(e.created_at at time zone :tz as date) as day,
+    def _days(self, first: date, count: int, tz: ZoneInfo, params: Row) -> list[DayFigures]:
+        """The platform says when each day begins: databases do not know every name of a time zone that a
+        browser sends."""
+        every = [first + timedelta(days=n) for n in range(count)]
+        starts = [datetime.combine(d, time(), tz) for d in every]
+        found = {r["number"]: r for r in self._db.all(f"""
+            select width_bucket(e.created_at, cast(:starts as timestamptz[])) - 1 as number,
                    count(*) filter (where e.status = 'SUCCEEDED') as succeeded,
                    count(*) filter (where e.status in {FAILED}) as failed,
                    count(*) filter (where e.status in {UNCLEAR}) as unclear,
                    count(*) filter (where e.status = 'CANCELLED') as cancelled,
                    count(*) filter (where e.ended_at is null) as open
-              from execution e where {_WHERE} group by 1""", tz=q.time_zone, **params)}
+              from execution e where {_WHERE} group by 1""", starts=starts, **params)}
         none = {"succeeded": 0, "failed": 0, "unclear": 0, "cancelled": 0, "open": 0}
-        every = [q.first_day + timedelta(days=n) for n in range((q.last_day - q.first_day).days + 1)]
-        return [DayFigures(**found.get(d, {"day": d, **none})) for d in every]
+        return [DayFigures(day=d, **{k: v for k, v in found.get(n, none).items() if k != "number"})
+                for n, d in enumerate(every)]
 
     def _failures(self, params: Row, former: Row) -> list[FailureFigures]:
         groups = f"""

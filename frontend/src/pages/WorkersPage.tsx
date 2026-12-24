@@ -88,7 +88,7 @@ export function WorkersPage() {
                     <Table.Th>Pool</Table.Th>
                     <Table.Th>Capabilities</Table.Th>
                     <Table.Th>Session</Table.Th>
-                    <Table.Th>Host</Table.Th>
+                    <Table.Th>Machine</Table.Th>
                     <Table.Th>Version</Table.Th>
                     <Table.Th>Last heartbeat</Table.Th>
                   </Table.Tr>
@@ -119,6 +119,12 @@ export function WorkersPage() {
                       <Table.Td>{w.sessionType ? <StatusBadge value={w.sessionType} /> : '—'}</Table.Td>
                       <Table.Td>
                         <Text size="sm">{w.hostName ?? '—'}</Text>
+                        {w.machine.memoryPercent != null && w.state === 'ONLINE' && (
+                          <Text size="xs" c={(w.machine.diskFreeMb ?? Infinity) < 2048 || w.machine.memoryPercent > 95 ? 'orange' : 'dimmed'}>
+                            CPU {Math.round(w.machine.cpuPercent ?? 0)} %, memory {Math.round(w.machine.memoryPercent)} %
+                            {w.machine.diskFreeMb != null && `, ${(w.machine.diskFreeMb / 1024).toFixed(1)} GB free`}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>
                         <Text size="sm">{w.agentVersion ?? '—'}</Text>

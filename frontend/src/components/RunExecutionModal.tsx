@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
+import type { ExecutionPolicy } from '../api/governance'
 import type { AutomationVersion, Environment, Execution } from '../api/types'
 import { useActionMutation } from './helpers'
 
@@ -50,6 +51,13 @@ export function RunExecutionModal({
     queryFn: () => api.get<Environment[]>(tenantApi(tenantId, '/environments')),
     enabled: opened,
   })
+  const policy = useQuery({
+    queryKey: ['tenant', tenantId, 'execution-policy'],
+    queryFn: () => api.get<ExecutionPolicy>(tenantApi(tenantId, '/execution-policy')),
+    enabled: opened,
+    retry: false,
+  })
+  const required = policy.data?.environmentRequired ?? false
   const runnable = useMemo(
     () => (versions.data ?? []).filter((v) => v.status === 'PUBLISHED' && v.definitionHash),
     [versions.data],
@@ -119,10 +127,11 @@ export function RunExecutionModal({
           />
           <Select
             label="Environment"
-            placeholder="Default configuration"
-            data={(environments.data ?? []).filter((e) => e.status === 'ACTIVE').map((e) => ({ value: e.id, label: e.name }))}
+            placeholder={required ? 'Choose one' : 'Default configuration'}
+            data={(environments.data ?? []).filter((e) => e.status === 'ACTIVE').map((e) => ({ value: e.id, label: e.stopped ? `${e.name} (stopped)` : e.name, disabled: e.stopped }))}
             value={environmentId}
             onChange={setEnvironmentId}
+            required={required}
             clearable
           />
           <NumberInput label="Priority" min={0} max={100} value={priority} onChange={setPriority} />
@@ -150,7 +159,7 @@ export function RunExecutionModal({
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => start.mutate(undefined)} loading={start.isPending} disabled={!versionId || !!parseError}>
+          <Button onClick={() => start.mutate(undefined)} loading={start.isPending} disabled={!versionId || !!parseError || (required && !environmentId)}>
             Run
           </Button>
         </Group>

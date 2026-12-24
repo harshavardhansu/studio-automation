@@ -16,7 +16,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 | `infra/` | Local PostgreSQL init script and Keycloak development realm |
 | `scripts/` | API smoke test, database backup and restore check |
 | `docs/adr/` | Architecture decision records |
-| `docs/operations/` | Backup and recovery, connecting Microsoft 365, connecting an AI model, moving bots from Automation Anywhere |
+| `docs/operations/` | Backup and recovery, connecting Microsoft 365, connecting an AI model, moving bots from Automation Anywhere, monitoring |
 | `docs/engineering/` | Coding standards, API conventions, writing a connector |
 | `docs/reports/` | Phase build reports |
 | `.github/workflows/` | Continuous integration |

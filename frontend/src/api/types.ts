@@ -64,6 +64,13 @@ export type Environment = {
   type: EnvironmentType
   description: string
   status: Lifecycle
+  /** Only the released version of an automation may run here. */
+  releaseRequired: boolean
+  approvalsRequired: number
+  runnerRoleIds: string[]
+  /** No new executions start here. */
+  stopped: boolean
+  stoppedReason: string
   createdAt: string
   updatedAt: string
   version: number
@@ -216,7 +223,7 @@ export type Execution = {
   environmentId: string | null
   environmentName: string | null
   status: ExecutionStatus
-  triggerType: 'MANUAL' | 'RERUN' | 'SCHEDULE' | 'QUEUE' | 'AUTOMATION_COMPLETED'
+  triggerType: 'MANUAL' | 'RERUN' | 'SCHEDULE' | 'QUEUE' | 'AUTOMATION_COMPLETED' | 'ALERT'
   triggerId: string | null
   workItemId: string | null
   rerunOf: string | null
@@ -235,6 +242,12 @@ export type Execution = {
   deadlineAt: string | null
   updatedAt: string
   replays: number
+  /** W3C trace context, when tracing is on. */
+  traceParent: string | null
+  /** Why the retention rules leave its details alone. */
+  holdReason: string | null
+  /** When the retention rules deleted its details. */
+  purgedAt: string | null
   durationMillis: number | null
   allowedActions: ('CANCEL' | 'PAUSE' | 'RESUME' | 'RERUN')[]
 }
@@ -322,6 +335,8 @@ export type WorkQueue = {
   updatedAt: string
   version: number
   counts: Record<WorkItemStatus, number>
+  /** Why no item is started now. */
+  blocked: string | null
 }
 
 export type WorkItem = {
@@ -380,6 +395,8 @@ export type Trigger = {
   createdAt: string
   updatedAt: string
   version: number
+  /** Why it would not start anything now. */
+  problem: string | null
 }
 
 export type TriggerEvent = { event: string; fireTime: string | null; executionId: string | null; detail: string; occurredAt: string }
@@ -404,6 +421,7 @@ export type Worker = {
   hostName: string | null
   sessionType: 'ATTENDED' | 'UNATTENDED' | null
   slots: number
+  machine: { cpuPercent?: number | null; memoryPercent?: number | null; diskFreeMb?: number | null }
   registeredAt: string | null
   heartbeatAt: string | null
   createdAt: string

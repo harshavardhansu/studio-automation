@@ -170,7 +170,10 @@ def test_days_follow_the_time_zone_and_tables_can_be_exported(studio: Studio) ->
         found = s.get(f"/insights?from=2026-11-01&to=2026-11-03&timeZone={zone}")
         return {d["day"]: d["succeeded"] for d in found["days"] if d["succeeded"]}
 
-    assert days("UTC") == {"2026-11-01": 1} and days("Asia/Kolkata") == {"2026-11-02": 1}
+    assert days("UTC") == {"2026-11-01": 1}
+    # Browsers still use this old name, and not every database knows it.
+    assert days("Asia/Calcutta") == {"2026-11-02": 1}
+    assert days("America/New_York") == {"2026-11-01": 1}  # a day of 25 hours
     r = s.api.client.get(s.path("/insights/export?what=automations&from=2026-11-01&to=2026-11-03"),
                          headers=bearer(s.admin))
     assert 'filename="automations-2026-11-01-2026-11-03.csv"' in r.headers["content-disposition"]

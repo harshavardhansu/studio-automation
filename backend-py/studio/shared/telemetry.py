@@ -1,8 +1,9 @@
 """Tracing, metrics and logs for operators (ADR-0018), in the formats of OpenTelemetry.
 
-Nothing leaves the process until ``OTEL_EXPORTER_OTLP_ENDPOINT`` names a collector. FastAPI records the
-requests. This module adds what it cannot know: the engine, executions and the work of workers. All spans of
-an execution belong to one trace, from the request that started it to the last task of a worker.
+Nothing leaves the process until ``OTEL_EXPORTER_OTLP_ENDPOINT`` names a collector, or the variables for traces
+and metrics name one each. FastAPI records the requests. This module adds what it cannot know: the engine,
+executions and the work of workers. All spans of an execution belong to one trace, from the request that
+started it to the last task of a worker.
 
 Spans and metrics hold ids, kinds, times and outcomes, never inputs, results or messages.
 """
@@ -56,8 +57,8 @@ class _Discreet(SpanProcessor):
 def configure(version: str, *processors: SpanProcessor) -> Callable[[], None]:
     """Sends traces and metrics to the collector from the environment, if one is named. Returns what to call
     at the end. ``processors``: where spans go as well, for tests."""
-    collector = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
-    if not collector and not processors:
+    traces, measures = _collector("TRACES"), _collector("METRICS")
+    if not (traces or measures or processors):
         return lambda: None
     resource = Resource.create({"service.name": os.environ.get("OTEL_SERVICE_NAME", "studio-platform"),
                                 "service.version": version, "service.instance.id": str(uuid.uuid4())})
@@ -66,24 +67,33 @@ def configure(version: str, *processors: SpanProcessor) -> Callable[[], None]:
     for processor in processors:
         tracing.add_span_processor(processor)
     closing: list[Callable[[], Any]] = [tracing.shutdown]
-    if collector:
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+    if traces:
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
         tracing.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    if measures:
+        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+
         reader = PeriodicExportingMetricReader(OTLPMetricExporter())
         measuring = MeterProvider(resource=resource, metric_readers=[reader], shutdown_on_exit=False)
         metrics.set_meter_provider(measuring)
         closing.append(measuring.shutdown)
-    trace.set_tracer_provider(tracing)
+    if traces or processors:
+        trace.set_tracer_provider(tracing)
 
     def close() -> None:
         for shutdown in closing:
             shutdown()
 
     return close
+
+
+def _collector(signal: str) -> bool:
+    env = os.environ
+    return env.get(f"OTEL_{signal}_EXPORTER") != "none" and bool(
+        env.get(f"OTEL_EXPORTER_OTLP_{signal}_ENDPOINT") or env.get("OTEL_EXPORTER_OTLP_ENDPOINT"))
 
 
 def enabled() -> bool:
@@ -174,5 +184,8 @@ def configure_logs(style: str) -> None:
     handler.setFormatter(JsonLog() if style == "json" else logging.Formatter(
         "%(asctime)s %(levelname)-5s [%(threadName)s] %(name)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+    for name in ("uvicorn", "uvicorn.error"):  # the web server brings its own format
+        logging.getLogger(name).handlers.clear()
+        logging.getLogger(name).propagate = True
     # httpx logs every request at INFO.
     logging.getLogger("httpx").setLevel(logging.WARNING)

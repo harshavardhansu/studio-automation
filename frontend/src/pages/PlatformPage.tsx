@@ -5,6 +5,7 @@ import { useApi } from '../api/client'
 import { useMe } from '../api/hooks'
 import type { Organization, PlatformTenant } from '../api/types'
 import { AuditTable } from '../components/AuditTable'
+import { SystemStatus } from '../components/SystemStatus'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
@@ -31,12 +32,16 @@ export function PlatformPage() {
           <Tabs.Tab value="tenants">Tenants</Tabs.Tab>
           <Tabs.Tab value="organizations">Organizations</Tabs.Tab>
           <Tabs.Tab value="audit">Platform audit</Tabs.Tab>
+          <Tabs.Tab value="system">System</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="tenants">
           <TenantsTab />
         </Tabs.Panel>
         <Tabs.Panel value="organizations">
           <OrganizationsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="system">
+          <SystemStatus />
         </Tabs.Panel>
         <Tabs.Panel value="audit">
           <AuditTable basePath="/platform/audit-events" filters={new URLSearchParams()} queryKey={['platform']} />

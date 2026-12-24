@@ -1,6 +1,7 @@
-import { Badge, Button, Card, Group, Pagination, SegmentedControl, Stack, Text } from '@mantine/core'
+import { Anchor, Badge, Button, Card, Group, Pagination, SegmentedControl, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useTenantId } from '../api/hooks'
 import type { Notification, Page } from '../api/types'
@@ -9,6 +10,12 @@ import { formatDateTime, useActionMutation } from '../components/helpers'
 
 const PAGE_SIZE = 25
 const severityColor = { INFO: 'blue', WARNING: 'orange', CRITICAL: 'red' } as const
+
+/** The page a message is about. */
+function target(tenantId: string, n: Notification): string | null {
+  const paths: Record<string, string> = { execution: `executions/${n.resourceId}`, release: `releases?status=ALL&release=${n.resourceId}`, alert: 'monitoring', connection: 'connections' }
+  return n.resourceType && paths[n.resourceType] ? `/t/${tenantId}/${paths[n.resourceType]}` : null
+}
 
 export function NotificationsPage() {
   const tenantId = useTenantId()
@@ -71,7 +78,13 @@ export function NotificationsPage() {
                           {n.severity}
                         </Badge>
                         <Text size="sm" fw={n.readAt ? 400 : 600}>
-                          {n.title}
+                          {target(tenantId, n) ? (
+                            <Anchor component={Link} to={target(tenantId, n)!} inherit onClick={() => !n.readAt && markRead.mutate(n.id)}>
+                              {n.title}
+                            </Anchor>
+                          ) : (
+                            n.title
+                          )}
                         </Text>
                       </Group>
                       <Text size="sm">{n.body}</Text>

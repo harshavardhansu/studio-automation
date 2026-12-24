@@ -24,7 +24,9 @@ import {
   IconTransfer,
   IconDeviceDesktop,
   IconBell,
+  IconBellRinging,
   IconBuildingSkyscraper,
+  IconChartBar,
   IconFileText,
   IconFolders,
   IconGauge,
@@ -32,7 +34,9 @@ import {
   IconKey,
   IconLogout,
   IconRobot,
+  IconRocket,
   IconServer2,
+  IconShieldCheck,
   IconSparkles,
   IconUsers,
 } from '@tabler/icons-react'
@@ -43,6 +47,7 @@ import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate, useParams }
 import { useApi } from '../api/client'
 import { fetchBackendStatus } from '../api/health'
 import { useAccess, useMe } from '../api/hooks'
+import type { AlertSummary } from '../api/operations'
 
 type NavItem = { label: string; to: string; icon: ReactNode; visible: boolean; badge?: number }
 
@@ -67,29 +72,65 @@ export function AppLayout() {
     enabled: !!tenantId,
     refetchInterval: 30_000,
   })
+  const p = access.permissions
+  const watches = p.canAnywhere('monitor:read')
+  const alerts = useQuery({
+    queryKey: ['tenant', tenantId, 'alerts', 'summary'],
+    queryFn: () => api.get<AlertSummary>(`/tenants/${tenantId}/alerts/summary`),
+    enabled: !!tenantId && watches,
+    refetchInterval: 30_000,
+  })
   const backend = useQuery({ queryKey: ['backend-status'], queryFn: ({ signal }) => fetchBackendStatus(signal), refetchInterval: 30_000 })
 
-  const p = access.permissions
   const base = tenantId ? `/t/${tenantId}` : ''
-  const tenantItems: NavItem[] = tenantId
+  const sections: [string, NavItem[]][] = tenantId
     ? [
-        { label: 'Dashboard', to: base, icon: <IconGauge size={18} />, visible: true },
-        { label: 'Workspaces', to: `${base}/workspaces`, icon: <IconFolders size={18} />, visible: p.canAnywhere('workspace:read') },
-        { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
-        { label: 'Executions', to: `${base}/executions`, icon: <IconPlayerPlay size={18} />, visible: p.canAnywhere('execution:read') },
-        { label: 'Approvals', to: `${base}/approvals`, icon: <IconChecklist size={18} />, visible: true, badge: approvals.data?.length },
-        { label: 'Documents', to: `${base}/documents`, icon: <IconFileText size={18} />, visible: p.canAnywhere('document:read') || p.can('document:design') },
-        { label: 'Work queues', to: `${base}/queues`, icon: <IconStack2 size={18} />, visible: p.canAnywhere('queue:read') },
-        { label: 'Workers', to: `${base}/workers`, icon: <IconDeviceDesktop size={18} />, visible: p.can('worker:read') },
-        { label: 'Connections', to: `${base}/connections`, icon: <IconPlugConnected size={18} />, visible: p.can('connection:read') },
-        { label: 'Credentials', to: `${base}/credentials`, icon: <IconKey size={18} />, visible: p.can('credential:read') },
-        { label: 'AI', to: `${base}/ai`, icon: <IconSparkles size={18} />, visible: p.canAnywhere('assistant:use') || p.can('connection:read') },
-        { label: 'Migration', to: `${base}/migration`, icon: <IconTransfer size={18} />, visible: p.canAnywhere('migration:read') },
-        { label: 'Environments', to: `${base}/environments`, icon: <IconServer2 size={18} />, visible: p.can('environment:read') },
-        { label: 'Users & access', to: `${base}/access`, icon: <IconUsers size={18} />, visible: p.can('user:read') || p.can('role:read') },
-        { label: 'Audit history', to: `${base}/audit`, icon: <IconHistory size={18} />, visible: p.can('audit:read') },
-        { label: 'Configuration', to: `${base}/configuration`, icon: <IconAdjustments size={18} />, visible: p.can('config:read') },
-        { label: 'Notifications', to: `${base}/notifications`, icon: <IconBell size={18} />, visible: true, badge: unread.data?.unread },
+        ['', [{ label: 'Dashboard', to: base, icon: <IconGauge size={18} />, visible: true }]],
+        [
+          'Build',
+          [
+            { label: 'Workspaces', to: `${base}/workspaces`, icon: <IconFolders size={18} />, visible: p.canAnywhere('workspace:read') },
+            { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
+            { label: 'Migration', to: `${base}/migration`, icon: <IconTransfer size={18} />, visible: p.canAnywhere('migration:read') },
+          ],
+        ],
+        [
+          'Run',
+          [
+            { label: 'Executions', to: `${base}/executions`, icon: <IconPlayerPlay size={18} />, visible: p.canAnywhere('execution:read') },
+            { label: 'Approvals', to: `${base}/approvals`, icon: <IconChecklist size={18} />, visible: true, badge: approvals.data?.length },
+            { label: 'Documents', to: `${base}/documents`, icon: <IconFileText size={18} />, visible: p.canAnywhere('document:read') || p.can('document:design') },
+            { label: 'Work queues', to: `${base}/queues`, icon: <IconStack2 size={18} />, visible: p.canAnywhere('queue:read') },
+            { label: 'Workers', to: `${base}/workers`, icon: <IconDeviceDesktop size={18} />, visible: p.can('worker:read') },
+          ],
+        ],
+        [
+          'Watch',
+          [
+            { label: 'Monitoring', to: `${base}/monitoring`, icon: <IconBellRinging size={18} />, visible: watches, badge: alerts.data?.open },
+            { label: 'Insights', to: `${base}/insights`, icon: <IconChartBar size={18} />, visible: p.canAnywhere('insight:read') },
+          ],
+        ],
+        [
+          'Connect',
+          [
+            { label: 'Connections', to: `${base}/connections`, icon: <IconPlugConnected size={18} />, visible: p.can('connection:read') },
+            { label: 'Credentials', to: `${base}/credentials`, icon: <IconKey size={18} />, visible: p.can('credential:read') },
+            { label: 'AI', to: `${base}/ai`, icon: <IconSparkles size={18} />, visible: p.canAnywhere('assistant:use') || p.can('connection:read') },
+          ],
+        ],
+        [
+          'Govern',
+          [
+            { label: 'Environments', to: `${base}/environments`, icon: <IconServer2 size={18} />, visible: p.can('environment:read') },
+            { label: 'Releases', to: `${base}/releases`, icon: <IconRocket size={18} />, visible: p.canAnywhere('automation:read') },
+            { label: 'Users & access', to: `${base}/access`, icon: <IconUsers size={18} />, visible: p.can('user:read') || p.can('role:read') },
+            { label: 'Governance', to: `${base}/governance`, icon: <IconShieldCheck size={18} />, visible: p.can('governance:read') },
+            { label: 'Audit history', to: `${base}/audit`, icon: <IconHistory size={18} />, visible: p.can('audit:read') },
+            { label: 'Configuration', to: `${base}/configuration`, icon: <IconAdjustments size={18} />, visible: p.can('config:read') },
+          ],
+        ],
+        ['', [{ label: 'Notifications', to: `${base}/notifications`, icon: <IconBell size={18} />, visible: true, badge: unread.data?.unread }]],
       ]
     : []
 
@@ -146,7 +187,7 @@ export function AppLayout() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar p="sm" style={{ overflowY: 'auto' }}>
         <Stack gap="sm">
           {tenants.length > 0 && (
             <Select
@@ -163,22 +204,31 @@ export function AppLayout() {
               comboboxProps={{ withinPortal: true }}
             />
           )}
-          <Stack gap={2}>
-            {tenantItems
-              .filter((item) => item.visible)
-              .map((item) => (
-                <NavLink
-                  key={item.to}
-                  component={RouterNavLink}
-                  to={item.to}
-                  end={item.to === base}
-                  label={item.label}
-                  leftSection={item.icon}
-                  rightSection={item.badge ? <Badge size="xs" circle>{item.badge}</Badge> : undefined}
-                  onClick={close}
-                />
-              ))}
-          </Stack>
+          {sections
+            .map(([name, items]) => [name, items.filter((item) => item.visible)] as const)
+            .filter(([, items]) => items.length > 0)
+            .map(([name, items]) => (
+              <Stack key={name || items[0].label} gap={0}>
+                {name && (
+                  <Text size="xs" c="dimmed" fw={600} px="xs" mb={2}>
+                    {name}
+                  </Text>
+                )}
+                {items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    component={RouterNavLink}
+                    to={item.to}
+                    end={item.to === base}
+                    label={item.label}
+                    leftSection={item.icon}
+                    rightSection={item.badge ? <Badge size="xs" circle>{item.badge}</Badge> : undefined}
+                    onClick={close}
+                    py={6}
+                  />
+                ))}
+              </Stack>
+            ))}
           {me.data?.platformAdmin && (
             <NavLink
               component={RouterNavLink}

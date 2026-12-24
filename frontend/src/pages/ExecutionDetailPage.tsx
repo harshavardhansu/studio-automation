@@ -14,13 +14,14 @@ import {
   Tabs,
   Text,
   Textarea,
+  Menu,
   Timeline,
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/client'
-import { tenantApi, useTenantId } from '../api/hooks'
+import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Execution, ExecutionDetail, ExecutionLog, ExecutionStep } from '../api/types'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
@@ -172,8 +173,11 @@ export function ExecutionDetailPage() {
   const { executionId = '' } = useParams()
   const api = useApi()
   const navigate = useNavigate()
+  const { permissions } = useAccess(tenantId)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [holdReason, setHoldReason] = useState('')
   const key = ['tenant', tenantId, 'executions', executionId]
   const live = (d: ExecutionDetail | undefined) => (d && TERMINAL.includes(d.execution.status) ? false : 2000)
 
@@ -205,6 +209,13 @@ export function ExecutionDetailPage() {
     invalidate,
     successMessage: 'Execution cancelled',
     onSuccess: () => setCancelling(false),
+  })
+  const hold = useActionMutation({
+    action: (place: boolean) =>
+      place ? api.put<void>(tenantApi(tenantId, `/executions/${executionId}/hold`), { reason: holdReason }) : api.del(tenantApi(tenantId, `/executions/${executionId}/hold`)),
+    invalidate,
+    successMessage: 'Saved',
+    onSuccess: () => setHolding(false),
   })
   const rerun = useActionMutation({
     action: () => api.post<Execution>(tenantApi(tenantId, `/executions/${executionId}/rerun`)),
@@ -246,6 +257,17 @@ export function ExecutionDetailPage() {
                     Cancel
                   </Button>
                 )}
+                <Menu position="bottom-end">
+                  <Menu.Target>
+                    <Button variant="default">More</Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item onClick={() => void api.download(tenantApi(tenantId, `/executions/${e.id}/evidence-package`), `execution-${e.id}.zip`)}>Download everything as evidence</Menu.Item>
+                    {permissions.can('governance:manage') && !e.purgedAt && (
+                      <Menu.Item onClick={() => (e.holdReason ? hold.mutate(false) : setHolding(true))}>{e.holdReason ? 'End the hold' : 'Keep the details (hold)'}</Menu.Item>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
                 {e.allowedActions.includes('RERUN') && (
                   <Button onClick={() => rerun.mutate(undefined)} loading={rerun.isPending}>
                     Re-run
@@ -255,6 +277,8 @@ export function ExecutionDetailPage() {
             }
           />
           <Stack gap="lg">
+            {e.holdReason && <Alert color="blue">The details are kept, also when the retention rules would delete them: {e.holdReason}</Alert>}
+            {e.purgedAt && <Alert color="gray">The retention rules deleted the details on {formatDateTime(e.purgedAt)}. What ran when, and how it ended, is kept.</Alert>}
             {e.error && (
               <Alert color={e.status === 'CANCELLED' ? 'gray' : 'red'} title={e.error.code}>
                 <Text size="sm">{e.error.message}</Text>
@@ -315,6 +339,13 @@ export function ExecutionDetailPage() {
                 <Field label="Duration">{formatDuration(e.durationMillis)}</Field>
                 {e.deadlineAt && <Field label="Time limit">{formatDateTime(e.deadlineAt)}</Field>}
                 <Field label="Engine replays">{e.replays}</Field>
+                {e.traceParent && (
+                  <Field label="Trace">
+                    <Text size="xs" ff="monospace">
+                      {e.traceParent.split('-')[1]}
+                    </Text>
+                  </Field>
+                )}
               </SimpleGrid>
             </Card>
             <SimpleGrid cols={{ base: 1, md: 2 }}>
@@ -419,6 +450,20 @@ export function ExecutionDetailPage() {
             </Tabs>
           </Stack>
 
+          <Modal opened={holding} onClose={() => setHolding(false)} title="Keep the details">
+            <Stack>
+              <Text size="sm">The retention rules do not delete this execution's details until somebody ends the hold.</Text>
+              <Textarea label="Reason" required value={holdReason} onChange={(ev) => setHoldReason(ev.currentTarget.value)} maxLength={500} data-autofocus />
+              <Group justify="flex-end">
+                <Button variant="default" onClick={() => setHolding(false)}>
+                  Cancel
+                </Button>
+                <Button disabled={!holdReason.trim()} loading={hold.isPending} onClick={() => hold.mutate(true)}>
+                  Keep
+                </Button>
+              </Group>
+            </Stack>
+          </Modal>
           <Modal opened={cancelling} onClose={() => setCancelling(false)} title="Cancel execution">
             <Stack>
               <Text size="sm">The execution stops at once. Pending timers and approvals are cancelled. This cannot be undone.</Text>

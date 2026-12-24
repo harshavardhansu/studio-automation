@@ -9,6 +9,7 @@ import type { Automation, AutomationVersion, Execution, Member, Page } from '../
 import { AutomationForm, type AutomationFormValues } from '../components/AutomationForm'
 import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { ReleasesPanel } from '../components/releases'
 import { RunExecutionModal } from '../components/RunExecutionModal'
 import { TriggersPanel } from '../components/TriggersPanel'
 import { ExecutionTable } from '../components/ExecutionTable'
@@ -201,6 +202,13 @@ export function AutomationDetailPage() {
                   }
                 </QueryState>
               </div>
+              <ReleasesPanel
+                tenantId={tenantId}
+                automationId={a.id}
+                automationName={a.name}
+                versions={versions.data ?? []}
+                canRequest={permissions.can('release:request', a.workspaceId) && a.status === 'ACTIVE'}
+              />
               {permissions.can('execution:read', a.workspaceId) && (
                 <div>
                   <Title order={4} mb="sm">

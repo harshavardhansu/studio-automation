@@ -1,4 +1,4 @@
-import { Anchor, Breadcrumbs, Button, Card, Code, Drawer, Group, Menu, Modal, MultiSelect, Pagination, SimpleGrid, Stack, Table, Text, Timeline } from '@mantine/core'
+import { Alert, Anchor, Breadcrumbs, Button, Card, Code, Drawer, Group, Menu, Modal, MultiSelect, Pagination, SimpleGrid, Stack, Table, Text, Timeline } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -173,6 +173,11 @@ export function QueueDetailPage() {
               </Anchor>
               <Text size="sm">{q.name}</Text>
             </Breadcrumbs>
+            {q.status === 'ACTIVE' && q.blocked && (
+              <Alert color="orange" mb="md" title="Items wait">
+                {q.blocked}
+              </Alert>
+            )}
             <PageHeader
               title={q.name}
               description={q.description || undefined}

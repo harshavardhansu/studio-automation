@@ -1,0 +1,84 @@
+/* Colours by meaning. Checked with the colour-blindness validator for both themes (ADR-0018). */
+.chart {
+  --chart-good: #257de0;
+  --chart-bad: #dc3c3d;
+  --chart-unclear: #fbb315;
+  --chart-other: #a3a3a3;
+  --chart-track: #dbe9fb;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --chart-ink: #191919;
+  --chart-ink-2: #666666;
+  --chart-surface: var(--mantine-color-body);
+  position: relative;
+  color: var(--chart-ink);
+}
+[data-mantine-color-scheme='dark'] .chart {
+  --chart-good: #338ced;
+  --chart-other: #8a8a8a;
+  --chart-track: #22364e;
+  --chart-grid: #3d3d3d;
+  --chart-axis: #5c5c5c;
+  --chart-ink: #efefef;
+  --chart-ink-2: #9c9c9c;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--chart-ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart .hit {
+  fill: transparent;
+  outline: none;
+}
+.chart .band:hover .hit,
+.chart .band:focus-visible .hit {
+  fill: var(--chart-ink);
+  opacity: 0.06;
+}
+.chart .band {
+  outline: none;
+}
+.chart-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  background: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+  box-shadow: var(--mantine-shadow-sm);
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 2;
+}
+.bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--chart-track);
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-good);
+}
+.bar-target {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  border-left: 1.5px dashed var(--chart-ink-2);
+}

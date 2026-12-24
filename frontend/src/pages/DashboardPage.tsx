@@ -2,7 +2,8 @@ import { Anchor, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/co
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useApi } from '../api/client'
-import { tenantApi, useMe, useTenantId } from '../api/hooks'
+import { tenantApi, useAccess, useMe, useTenantId } from '../api/hooks'
+import type { AlertSummary } from '../api/operations'
 import type { ExecutionSummary, Dashboard } from '../api/types'
 import { PageHeader, QueryState, StatusBadge } from '../components/common'
 
@@ -39,6 +40,13 @@ export function DashboardPage() {
     queryFn: () => api.get<ExecutionSummary>(tenantApi(tenantId, '/executions/summary')),
     refetchInterval: 10_000,
   })
+  const { permissions } = useAccess(tenantId)
+  const alerts = useQuery({
+    queryKey: ['tenant', tenantId, 'alerts', 'summary'],
+    queryFn: () => api.get<AlertSummary>(tenantApi(tenantId, '/alerts/summary')),
+    enabled: permissions.canAnywhere('monitor:read'),
+    refetchInterval: 30_000,
+  })
   const tenant = me.data?.tenants.find((t) => t.id === tenantId)
   const base = `/t/${tenantId}`
 
@@ -55,6 +63,7 @@ export function DashboardPage() {
               <Stat label="Environments" value={d.environments} to={`${base}/environments`} />
               <Stat label="Members" value={d.members} to={`${base}/access`} />
               <Stat label="Published versions" value={d.automations?.publishedVersions} />
+              <Stat label="Open alerts" value={alerts.data?.open} to={`${base}/monitoring`} />
             </SimpleGrid>
 
             {d.automations && (
@@ -75,9 +84,14 @@ export function DashboardPage() {
 
             {summary.data && (
               <Card withBorder padding="lg">
-                <Text fw={500} mb="sm">
-                  Executions
-                </Text>
+                <Group justify="space-between" mb="sm">
+                  <Text fw={500}>Executions</Text>
+                  {permissions.canAnywhere('insight:read') && (
+                    <Anchor component={Link} to={`${base}/insights`} size="sm">
+                      Insights
+                    </Anchor>
+                  )}
+                </Group>
                 <SimpleGrid cols={{ base: 2, md: 5 }}>
                   <Stat label="Active now" value={summary.data.active} to={`${base}/executions?status=RUNNING&status=QUEUED&status=DISPATCHED&status=RETRYING&status=WAITING_FOR_APPROVAL`} />
                   <Stat label="Waiting for approval" value={summary.data.waitingForApproval} to={`${base}/approvals`} />

@@ -5,6 +5,8 @@ protection because the API never authenticates with cookies.
 """
 
 import logging
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -28,6 +30,69 @@ class InvalidToken(Exception):
     pass
 
 
+class SigningKeys:
+    """The keys the identity provider signs with.
+
+    A key it no longer publishes is refused after ``MOST`` seconds at the latest. Keys older than ``FRESH`` are
+    renewed beside the request, so nobody waits for that. A token with an unknown key leads to a request to
+    the provider at most every ``PAUSE`` seconds: otherwise anybody could make the platform flood it.
+    """
+
+    FRESH, MOST, PAUSE = 300, 900, 10
+
+    def __init__(self, issuer: str, fetch: Callable[[], dict[str, Any]] | None = None,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self._issuer = issuer
+        self._fetch = fetch or self._published
+        self._clock = clock
+        self._keys: dict[str, Any] = {}
+        self._fetched = self._asked = float("-inf")
+        self._lock = threading.Lock()
+
+    def get(self, key_id: str) -> Any:
+        keys, age = self._keys, self._clock() - self._fetched  # another thread may replace them meanwhile
+        if key_id in keys and age < self.MOST:
+            if age > self.FRESH and self._clock() - self._asked > self.PAUSE:
+                self._asked = self._clock()
+                threading.Thread(target=self._renew_quietly, name="signing-keys", daemon=True).start()
+            return keys[key_id]
+        with self._lock:  # everybody waits for the first who asks
+            age = self._clock() - self._fetched
+            if (key_id not in self._keys or age >= self.MOST) and self._clock() - self._asked > self.PAUSE:
+                self._asked = self._clock()
+                self._renew()
+                age = 0
+            keys = self._keys
+        if key_id not in keys or age >= self.MOST:
+            raise InvalidToken("The token was signed with an unknown key")
+        return keys[key_id]
+
+    def _renew(self) -> None:
+        try:
+            self._keys = self._fetch()
+        except Exception:
+            self._asked = float("-inf")  # the next request may try again
+            raise
+        self._fetched = self._clock()
+
+    def _renew_quietly(self) -> None:
+        try:
+            self._renew()
+        except Exception as e:
+            log.warning("The keys of the identity provider could not be renewed: %s", e)
+
+    def _published(self) -> dict[str, Any]:
+        # The issuer is contacted on first use, so the platform starts even if it is still down.
+        metadata = httpx.get(f"{self._issuer.rstrip('/')}/.well-known/openid-configuration", timeout=5)
+        metadata.raise_for_status()
+        if metadata.json().get("issuer") != self._issuer:
+            raise RuntimeError("The identity provider reports a different issuer than configured")
+        published = httpx.get(metadata.json()["jwks_uri"], timeout=5)
+        published.raise_for_status()
+        return {k.key_id: k.key for k in jwt.PyJWKSet.from_dict(published.json()).keys
+                if k.key_id and k.public_key_use in (None, "sig")}
+
+
 class TokenVerifier:
     """Checks signature, issuer, audience and validity period of an access token."""
 
@@ -35,18 +100,10 @@ class TokenVerifier:
         self._issuer = issuer
         self._audience = audience
         self._signing_key = signing_key or self._published_key
-        self._keys: jwt.PyJWKClient | None = None
+        self._keys = SigningKeys(issuer)
 
     def _published_key(self, token: str) -> Any:
-        if self._keys is None:
-            # The issuer is contacted on first use, so the platform starts even if it is still down.
-            response = httpx.get(f"{self._issuer.rstrip('/')}/.well-known/openid-configuration", timeout=5)
-            response.raise_for_status()
-            metadata = response.json()
-            if metadata.get("issuer") != self._issuer:
-                raise RuntimeError("The identity provider reports a different issuer than configured")
-            self._keys = jwt.PyJWKClient(metadata["jwks_uri"], cache_keys=True, timeout=5)
-        return self._keys.get_signing_key_from_jwt(token).key
+        return self._keys.get(str(jwt.get_unverified_header(token).get("kid")))
 
     def verify(self, token: str) -> dict[str, Any]:
         try:
@@ -55,8 +112,6 @@ class TokenVerifier:
                 leeway=60, options={"require": ["exp", "iss", "aud", "sub"]},
             )
             return claims
-        except jwt.PyJWKClientConnectionError:
-            raise
         except jwt.PyJWTError as e:
             raise InvalidToken(str(e)) from e
 
@@ -85,7 +140,7 @@ class AuthenticationMiddleware:
                     log.info("Rejected an access token: %s", e)
                     await _unauthenticated('Bearer error="invalid_token"')(scope, receive, send)
                     return
-                except (httpx.HTTPError, jwt.PyJWKClientConnectionError) as e:
+                except httpx.HTTPError as e:
                     log.error("The identity provider is unreachable: %s", e)
                     await problem(503, "identity-provider-unavailable", "Identity provider unavailable",
                                   "Sign-in cannot be checked right now. Try again shortly.")(scope, receive, send)

@@ -19,6 +19,7 @@ const TRIGGER_LABELS: Record<Execution['triggerType'], string> = {
   SCHEDULE: 'Schedule',
   QUEUE: 'Queue item',
   AUTOMATION_COMPLETED: 'Completion trigger',
+  ALERT: 'Alert',
 }
 
 export function formatDuration(ms: number | null | undefined): string {

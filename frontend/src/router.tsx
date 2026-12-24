@@ -21,12 +21,16 @@ import { DashboardPage } from './pages/DashboardPage'
 import { DocumentPage } from './pages/DocumentPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { EnvironmentsPage } from './pages/EnvironmentsPage'
+import { GovernancePage } from './pages/GovernancePage'
 import { HomePage } from './pages/HomePage'
+import { InsightsPage } from './pages/InsightsPage'
 import { MigrationBotPage } from './pages/MigrationBotPage'
 import { MigrationPage } from './pages/MigrationPage'
 import { MigrationProjectPage } from './pages/MigrationProjectPage'
+import { MonitoringPage } from './pages/MonitoringPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { PlatformPage } from './pages/PlatformPage'
+import { ReleasesPage } from './pages/ReleasesPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
 import { WorkspacesPage } from './pages/WorkspacesPage'
@@ -72,6 +76,10 @@ export const router = createBrowserRouter([
           { path: 'connections', element: <ConnectionsPage /> },
           { path: 'credentials', element: <CredentialsPage /> },
           { path: 'environments', element: <EnvironmentsPage /> },
+          { path: 'releases', element: <ReleasesPage /> },
+          { path: 'monitoring', element: <MonitoringPage /> },
+          { path: 'insights', element: <InsightsPage /> },
+          { path: 'governance', element: <GovernancePage /> },
           { path: 'access', element: <AccessPage /> },
           { path: 'audit', element: <AuditPage /> },
           { path: 'configuration', element: <ConfigurationPage /> },

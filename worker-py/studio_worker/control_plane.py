@@ -21,8 +21,10 @@ class ControlPlane:
         if worker_id:
             headers["Authorization"] = f"Worker {worker_id}.{secret}"
         self._traces: dict[str, str] = {}
+        # Gives idle connections up before any server or proxy does. Otherwise a request can meet a connection
+        # that is being closed at that moment.
         self._http = httpx.Client(base_url=f"{server.rstrip('/')}/api/v1/worker", headers=headers,
-                                  timeout=httpx.Timeout(20, connect=10))
+                                  timeout=httpx.Timeout(20, connect=10), limits=httpx.Limits(keepalive_expiry=2))
 
     def trace(self, task_id: str, trace_parent: str | None) -> None:
         """Requests about this task belong to the trace of its execution. None: the task is over."""
