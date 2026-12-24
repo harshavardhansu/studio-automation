@@ -1,0 +1,274 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Reads all PDF files of a folder and returns their values.",
+  "arguments": [
+    {
+      "name": "accepted",
+      "direction": "OUT",
+      "type": "LIST",
+      "required": true,
+      "description": "File and values of every accepted document"
+    },
+    {
+      "name": "rejected",
+      "direction": "OUT",
+      "type": "INTEGER",
+      "required": true,
+      "description": "How many documents were rejected"
+    }
+  ],
+  "variables": [
+    {
+      "name": "listed",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "file",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "reading",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "results",
+      "type": "LIST",
+      "initialValue": "[]"
+    },
+    {
+      "name": "refused",
+      "type": "INTEGER",
+      "initialValue": "0"
+    }
+  ],
+  "parameters": [],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Start",
+      "config": {}
+    },
+    {
+      "id": "list",
+      "type": "connectorOperation",
+      "label": "List the files",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "listFiles",
+        "connection": "folder",
+        "inputs": {
+          "folder": "'in'",
+          "pattern": "'*.pdf'"
+        },
+        "resultVariable": "listed"
+      },
+      "errorPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "initialIntervalSeconds": 30,
+          "backoffCoefficient": 2.0
+        }
+      }
+    },
+    {
+      "id": "each",
+      "type": "forEach",
+      "label": "For each file",
+      "config": {
+        "items": "listed.items",
+        "itemVariable": "item",
+        "itemType": "OBJECT"
+      }
+    },
+    {
+      "id": "read",
+      "type": "connectorOperation",
+      "label": "Read the file",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "readFile",
+        "connection": "folder",
+        "inputs": {
+          "path": "item.path",
+          "asText": "false"
+        },
+        "resultVariable": "file"
+      }
+    },
+    {
+      "id": "document",
+      "type": "processDocument",
+      "label": "Read the document",
+      "config": {
+        "document": "{'name': file.name, 'content': file.content}",
+        "documentType": "",
+        "review": "whenNeeded",
+        "resultVariable": "reading"
+      }
+    },
+    {
+      "id": "remember",
+      "type": "assign",
+      "label": "Remember the result",
+      "config": {
+        "assignments": [
+          {
+            "variable": "results",
+            "value": "results + [{'file': item.name, 'fields': reading.fields}]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "type": "connectorOperation",
+      "label": "Move to done",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "moveFile",
+        "connection": "folder",
+        "inputs": {
+          "path": "item.path",
+          "target": "'done/' + item.name",
+          "overwrite": "true"
+        }
+      }
+    },
+    {
+      "id": "count",
+      "type": "assign",
+      "label": "Count the rejection",
+      "config": {
+        "assignments": [
+          {
+            "variable": "refused",
+            "value": "refused + 1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refuse",
+      "type": "connectorOperation",
+      "label": "Move to rejected",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "moveFile",
+        "connection": "folder",
+        "inputs": {
+          "path": "item.path",
+          "target": "'rejected/' + item.name",
+          "overwrite": "true"
+        }
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "label": "End",
+      "config": {
+        "outputs": {
+          "accepted": "results",
+          "rejected": "refused"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "start",
+      "sourcePort": "next",
+      "target": "list"
+    },
+    {
+      "source": "list",
+      "sourcePort": "next",
+      "target": "each"
+    },
+    {
+      "source": "each",
+      "sourcePort": "body",
+      "target": "read"
+    },
+    {
+      "source": "read",
+      "sourcePort": "next",
+      "target": "document"
+    },
+    {
+      "source": "document",
+      "sourcePort": "accepted",
+      "target": "remember"
+    },
+    {
+      "source": "remember",
+      "sourcePort": "next",
+      "target": "done"
+    },
+    {
+      "source": "document",
+      "sourcePort": "rejected",
+      "target": "count"
+    },
+    {
+      "source": "count",
+      "sourcePort": "next",
+      "target": "refuse"
+    },
+    {
+      "source": "each",
+      "sourcePort": "done",
+      "target": "end"
+    }
+  ],
+  "layout": {
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "list": {
+      "x": 260,
+      "y": 0
+    },
+    "each": {
+      "x": 520,
+      "y": 0
+    },
+    "read": {
+      "x": 520,
+      "y": 200
+    },
+    "document": {
+      "x": 780,
+      "y": 200
+    },
+    "remember": {
+      "x": 1040,
+      "y": 200
+    },
+    "done": {
+      "x": 1300,
+      "y": 200
+    },
+    "count": {
+      "x": 1040,
+      "y": 380
+    },
+    "refuse": {
+      "x": 1300,
+      "y": 380
+    },
+    "end": {
+      "x": 780,
+      "y": 0
+    }
+  }
+}

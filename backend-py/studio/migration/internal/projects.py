@@ -474,7 +474,8 @@ class MigrationService:
         names = [row["name"], f"{row['name']} ({folder})", f"{row['name']} ({row['sha256'][:8]})"]
         taken = set(self._db.scalars("select lower(name) from automation where project_id = :p", p=target_project_id))
         name = next(n for n in (n[:150] for n in names) if n.lower() not in taken)
-        return self._author.create(target_project_id, name, f"Migrated from Automation Anywhere: {row['path']}").id
+        return self._author.create(target_project_id, name, f"Migrated from Automation Anywhere: {row['path']}",
+                                   "migrated").id
 
     def _children(self, row: Row) -> dict[str, Child]:
         return {r["path"]: Child(str(r["automation_id"]), r["published"], _interface(r["interface"]["inputs"]),

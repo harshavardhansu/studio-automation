@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "studio/approval-by-amount",
+  "version": "1.0.0",
+  "kind": "WORKFLOWS",
+  "name": "Approval above an amount",
+  "summary": "Asks a person above a limit and lets everything below pass. A building block for other workflows.",
+  "publisher": "STUDIO AUTOMATION",
+  "license": "Part of the platform",
+  "requires": {
+    "platform": ">=0.1",
+    "workflowSchema": "1.0",
+    "connectors": {}
+  },
+  "workflows": [
+    {
+      "key": "approval-by-amount",
+      "name": "Approval above an amount",
+      "description": "Asks for approval when an amount is above the limit.",
+      "calls": []
+    }
+  ],
+  "files": {
+    "README.md": "",
+    "workflows/approval-by-amount.json": ""
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Sends what an alert says by mail.",
+  "arguments": [
+    {
+      "name": "alert",
+      "direction": "IN",
+      "type": "OBJECT",
+      "required": true,
+      "description": "What the alert says: rule, severity, subject, message, openedAt"
+    },
+    {
+      "name": "recipients",
+      "direction": "OUT",
+      "type": "INTEGER",
+      "required": true,
+      "description": "How many people got the mail"
+    }
+  ],
+  "variables": [
+    {
+      "name": "sent",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "recipients",
+      "type": "STRING",
+      "configKey": "alerts.recipients",
+      "description": "Mail addresses, separated by commas"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Start",
+      "config": {}
+    },
+    {
+      "id": "send",
+      "type": "connectorOperation",
+      "label": "Send the mail",
+      "config": {
+        "connector": "email",
+        "connectorVersion": 1,
+        "operation": "send",
+        "connection": "mail",
+        "inputs": {
+          "to": "params.recipients.replace(' ', '').split(',')",
+          "subject": "'[' + text(alert.severity) + '] ' + text(alert.rule) + ': ' + text(alert.subject)",
+          "text": "text(alert.message) + '\\n\\nSince ' + text(alert.openedAt) + '\\nOpen the page Monitoring for more.'"
+        },
+        "resultVariable": "sent"
+      },
+      "errorPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "initialIntervalSeconds": 30,
+          "backoffCoefficient": 2.0
+        }
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "label": "End",
+      "config": {
+        "outputs": {
+          "recipients": "int(sent.recipients)"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "start",
+      "sourcePort": "next",
+      "target": "send"
+    },
+    {
+      "source": "send",
+      "sourcePort": "next",
+      "target": "end"
+    }
+  ],
+  "layout": {
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "send": {
+      "x": 260,
+      "y": 0
+    },
+    "end": {
+      "x": 520,
+      "y": 0
+    }
+  }
+}

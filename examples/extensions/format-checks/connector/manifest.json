@@ -1,0 +1,36 @@
+{
+  "key": "format-checks",
+  "name": "Format checks",
+  "version": "1.0",
+  "description": "Checks numbers that contain a check digit. Says whether a number can be right, not whether it exists.",
+  "credentialTypes": [],
+  "localOnly": {},
+  "config": [
+    { "name": "countries", "label": "Countries", "type": "STRING", "required": false, "help": "Two-letter codes, separated by spaces. Other IBANs count as not valid. Empty: all." }
+  ],
+  "operations": [
+    {
+      "name": "iban",
+      "label": "Check an IBAN",
+      "description": "Checks length, country and check digits of an IBAN.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [{ "name": "number", "label": "IBAN", "type": "STRING", "required": true }],
+      "outputs": [
+        { "name": "valid", "label": "Valid", "type": "BOOLEAN" },
+        { "name": "country", "label": "Country", "type": "STRING" },
+        { "name": "formatted", "label": "In groups of four", "type": "STRING" }
+      ]
+    },
+    {
+      "name": "luhn",
+      "label": "Check a number with a Luhn digit",
+      "description": "Used for many customer, device and card numbers.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [{ "name": "number", "label": "Number", "type": "STRING", "required": true }],
+      "outputs": [{ "name": "valid", "label": "Valid", "type": "BOOLEAN" }]
+    }
+  ],
+  "errors": { "InvalidInput": "The input is not usable." }
+}

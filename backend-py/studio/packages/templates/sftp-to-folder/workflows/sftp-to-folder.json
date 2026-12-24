@@ -1,0 +1,229 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Copies new files from an SFTP server into a folder.",
+  "arguments": [
+    {
+      "name": "pattern",
+      "direction": "IN",
+      "type": "STRING",
+      "required": false,
+      "description": "Which files, for example *.csv",
+      "defaultValue": "*"
+    },
+    {
+      "name": "files",
+      "direction": "OUT",
+      "type": "LIST",
+      "required": true,
+      "description": "Names of the files that were fetched"
+    }
+  ],
+  "variables": [
+    {
+      "name": "listed",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "file",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "names",
+      "type": "LIST",
+      "initialValue": "[]"
+    }
+  ],
+  "parameters": [],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Start",
+      "config": {}
+    },
+    {
+      "id": "list",
+      "type": "connectorOperation",
+      "label": "List new files",
+      "config": {
+        "connector": "sftp",
+        "connectorVersion": 1,
+        "operation": "listFiles",
+        "connection": "partner",
+        "inputs": {
+          "folder": "'out'",
+          "pattern": "pattern"
+        },
+        "resultVariable": "listed"
+      },
+      "errorPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "initialIntervalSeconds": 30,
+          "backoffCoefficient": 2.0
+        }
+      }
+    },
+    {
+      "id": "each",
+      "type": "forEach",
+      "label": "For each file",
+      "config": {
+        "items": "listed.items.filter(i, !i.isFolder)",
+        "itemVariable": "item",
+        "itemType": "OBJECT"
+      }
+    },
+    {
+      "id": "read",
+      "type": "connectorOperation",
+      "label": "Fetch the file",
+      "config": {
+        "connector": "sftp",
+        "connectorVersion": 1,
+        "operation": "readFile",
+        "connection": "partner",
+        "inputs": {
+          "path": "'out/' + item.name",
+          "asText": "false"
+        },
+        "resultVariable": "file"
+      },
+      "errorPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "initialIntervalSeconds": 30,
+          "backoffCoefficient": 2.0
+        }
+      }
+    },
+    {
+      "id": "write",
+      "type": "connectorOperation",
+      "label": "Write it into the folder",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "writeFile",
+        "connection": "folder",
+        "inputs": {
+          "path": "item.name",
+          "content": "file.content",
+          "isBase64": "true"
+        }
+      }
+    },
+    {
+      "id": "move",
+      "type": "connectorOperation",
+      "label": "Move it on the server",
+      "config": {
+        "connector": "sftp",
+        "connectorVersion": 1,
+        "operation": "moveFile",
+        "connection": "partner",
+        "inputs": {
+          "path": "'out/' + item.name",
+          "target": "'done/' + item.name",
+          "overwrite": "true"
+        }
+      }
+    },
+    {
+      "id": "remember",
+      "type": "assign",
+      "label": "Remember the name",
+      "config": {
+        "assignments": [
+          {
+            "variable": "names",
+            "value": "names + [item.name]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "label": "End",
+      "config": {
+        "outputs": {
+          "files": "names"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "start",
+      "sourcePort": "next",
+      "target": "list"
+    },
+    {
+      "source": "list",
+      "sourcePort": "next",
+      "target": "each"
+    },
+    {
+      "source": "each",
+      "sourcePort": "body",
+      "target": "read"
+    },
+    {
+      "source": "read",
+      "sourcePort": "next",
+      "target": "write"
+    },
+    {
+      "source": "write",
+      "sourcePort": "next",
+      "target": "move"
+    },
+    {
+      "source": "move",
+      "sourcePort": "next",
+      "target": "remember"
+    },
+    {
+      "source": "each",
+      "sourcePort": "done",
+      "target": "end"
+    }
+  ],
+  "layout": {
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "list": {
+      "x": 260,
+      "y": 0
+    },
+    "each": {
+      "x": 520,
+      "y": 0
+    },
+    "read": {
+      "x": 520,
+      "y": 200
+    },
+    "write": {
+      "x": 780,
+      "y": 200
+    },
+    "move": {
+      "x": 1040,
+      "y": 200
+    },
+    "remember": {
+      "x": 1300,
+      "y": 200
+    },
+    "end": {
+      "x": 780,
+      "y": 0
+    }
+  }
+}

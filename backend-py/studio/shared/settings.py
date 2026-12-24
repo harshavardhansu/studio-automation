@@ -78,6 +78,8 @@ class Settings:
     workforce: WorkforceSettings = WorkforceSettings()
     vault: VaultSettings = VaultSettings()
     limits: LimitSettings = LimitSettings()
+    # Packages with connectors from others (ADR-0019), put there by the operator.
+    extensions_dir: Path | None = None
 
     def __repr__(self) -> str:
         return f"Settings(db_url={self.db_url!r}, oidc_issuer={self.oidc_issuer!r}, passwords hidden)"
@@ -109,6 +111,7 @@ class Settings:
                                 secret_id=env.get("STUDIO_VAULT_SECRET_ID", "")),
             limits=LimitSettings(int(env.get("STUDIO_REQUESTS_PER_MINUTE", str(default.limits.per_minute))),
                                  int(env.get("STUDIO_REQUEST_BURST", str(default.limits.burst)))),
+            extensions_dir=Path(folder) if (folder := env.get("STUDIO_EXTENSIONS_DIR", "")) else None,
         )
 
 

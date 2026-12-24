@@ -57,6 +57,9 @@ class Permission(Enum):
     INSIGHT_MANAGE = ("insight:manage", True)
     GOVERNANCE_READ = ("governance:read", False)
     GOVERNANCE_MANAGE = ("governance:manage", False)
+    PACKAGE_READ = ("package:read", False)
+    PACKAGE_MANAGE = ("package:manage", False)
+    PACKAGE_PUBLISH = ("package:publish", False)
 
     def __init__(self, code: str, workspace_scoped: bool) -> None:
         self.code = code

@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "studio/alert-by-mail",
+  "version": "1.0.0",
+  "kind": "WORKFLOWS",
+  "name": "Alert by mail",
+  "summary": "Sends a mail when the monitoring opens an alert.",
+  "publisher": "STUDIO AUTOMATION",
+  "license": "Part of the platform",
+  "requires": {
+    "platform": ">=0.1",
+    "workflowSchema": "1.0",
+    "connectors": {
+      "email": 1
+    }
+  },
+  "workflows": [
+    {
+      "key": "alert-by-mail",
+      "name": "Alert by mail",
+      "description": "Sends what an alert says by mail.",
+      "calls": []
+    }
+  ],
+  "files": {
+    "README.md": "",
+    "workflows/alert-by-mail.json": ""
+  }
+}

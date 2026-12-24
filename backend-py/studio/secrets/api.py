@@ -43,3 +43,19 @@ class CredentialDirectory(Protocol):
     def reveal(self, credential_id: UUID, actor_label: str, context: Mapping[str, Any]) -> CredentialMaterial:
         """The credential's current value, read from the secret store. The use is audited with the
         given actor label and context (for example the execution and worker task)."""
+
+
+class SecretStore(Protocol):
+    """Where credential values live. Paths are ``tenants/<tenantId>/credentials/<credentialId>``."""
+
+    @property
+    def configured(self) -> bool:
+        """False when no secret store is configured: nothing can be written or read."""
+
+    def write(self, path: str, values: dict[str, str]) -> int:
+        """Stores a new version of the values; returns its version number."""
+
+    def read(self, path: str, version: int) -> dict[str, str]: ...
+
+    def delete(self, path: str) -> None:
+        """Deletes every version and the metadata."""

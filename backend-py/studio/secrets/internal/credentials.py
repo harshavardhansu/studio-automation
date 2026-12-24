@@ -12,8 +12,7 @@ from pydantic import Field
 
 from studio.controlcenter import AutomationDirectory
 from studio.identity import AccessControl, CurrentUser, CurrentUserProvider, Permission
-from studio.secrets.api import CredentialBinding, CredentialMaterial
-from studio.secrets.internal.vault import SecretStore
+from studio.secrets.api import CredentialBinding, CredentialMaterial, SecretStore
 from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row

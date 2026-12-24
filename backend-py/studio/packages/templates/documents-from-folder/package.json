@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "studio/documents-from-folder",
+  "version": "1.0.0",
+  "kind": "WORKFLOWS",
+  "name": "Documents from a folder",
+  "summary": "Reads every PDF in a folder, asks a person when something is doubtful, and moves the file away when it is done.",
+  "publisher": "STUDIO AUTOMATION",
+  "license": "Part of the platform",
+  "requires": {
+    "platform": ">=0.1",
+    "workflowSchema": "1.0",
+    "connectors": {
+      "files": 1
+    }
+  },
+  "workflows": [
+    {
+      "key": "documents-from-folder",
+      "name": "Documents from a folder",
+      "description": "Reads all PDF files of a folder and returns their values.",
+      "calls": []
+    }
+  ],
+  "files": {
+    "README.md": "",
+    "workflows/documents-from-folder.json": ""
+  }
+}

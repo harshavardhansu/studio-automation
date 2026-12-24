@@ -12,6 +12,8 @@ dependencies = [
     "pyjwt[crypto]>=2.10,<3",
     "google-re2>=1.1",
     "httpx>=0.28,<1",
+    "tzdata",
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]
@@ -36,6 +38,7 @@ include = ["studio*"]
 "studio.workflow" = ["*.json"]
 "studio.connectors" = ["*.json"]
 "studio.migration.internal" = ["*.json"]
+"studio.packages" = ["templates/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -73,7 +76,7 @@ name = "Module layers"
 type = "layers"
 layers = [
     "studio.app",
-    "studio.audit | studio.notification | studio.assistants | studio.migration | studio.operations | studio.insights",
+    "studio.audit | studio.notification | studio.assistants | studio.migration | studio.operations | studio.insights | studio.packages",
     "studio.orchestration",
     "studio.connections | studio.documents",
     "studio.workforce | studio.secrets",
@@ -150,3 +153,9 @@ name = "Insights internals are private"
 type = "protected"
 protected_modules = ["studio.insights.internal"]
 allowed_importers = ["studio.insights", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Packages internals are private"
+type = "protected"
+protected_modules = ["studio.packages.internal"]
+allowed_importers = ["studio.packages", "studio.app"]

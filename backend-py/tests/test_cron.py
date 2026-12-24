@@ -62,3 +62,8 @@ def test_time_zones() -> None:
     for name in ("asia/kolkata", "Mars/Base", "", "+19", "../UTC"):
         with pytest.raises(ValueError, match="Unknown time zone"):
             zone_of(name)
+
+
+@pytest.mark.parametrize("name", ["Asia/Calcutta", "Asia/Saigon", "Europe/Kiev", "US/Eastern"])
+def test_old_names_that_browsers_still_send_are_known_on_every_system(name: str) -> None:
+    assert zone_of(name)

@@ -5,7 +5,7 @@ description = "STUDIO AUTOMATION worker program (ADR-0007, ADR-0009)"
 requires-python = ">=3.12"
 dependencies = ["httpx>=0.28,<1", "anthropic>=2.25,<3", "playwright>=1.50,<2",
     "pypdfium2>=5,<6", "pillow>=11", "regex", "openpyxl>=3.1.5,<4", "defusedxml>=0.7.1,<1",
-    "psutil>=6,<8",
+    "psutil>=6,<8", "cryptography>=43",
     "psycopg[binary]>=3.2,<4", "pymysql[rsa]>=1.1,<2", "python-tds>=1.17.1,<1.18", "pyjwt[crypto]>=2.10,<3", "paramiko>=5,<6",
     "pywinauto>=0.6.9,<0.7; sys_platform == 'win32'", "pywin32>=308; sys_platform == 'win32'",
     "winrt-runtime>=3,<4; sys_platform == 'win32'", "winrt-Windows.Foundation>=3,<4; sys_platform == 'win32'",

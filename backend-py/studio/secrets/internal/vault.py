@@ -5,7 +5,7 @@ import logging
 import re
 import threading
 import time
-from typing import Any, Protocol
+from typing import Any
 
 import httpx
 
@@ -15,22 +15,6 @@ from studio.shared.settings import VaultSettings
 log = logging.getLogger(__name__)
 _PATH = re.compile(r"tenants/[0-9a-f-]{36}/credentials/[0-9a-f-]{36}")
 _RENEW_BEFORE = 300
-
-
-class SecretStore(Protocol):
-    """Where credential values live. Paths are ``tenants/<tenantId>/credentials/<credentialId>``."""
-
-    @property
-    def configured(self) -> bool:
-        """False when no secret store is configured: nothing can be written or read."""
-
-    def write(self, path: str, values: dict[str, str]) -> int:
-        """Stores a new version of the values; returns its version number."""
-
-    def read(self, path: str, version: int) -> dict[str, str]: ...
-
-    def delete(self, path: str) -> None:
-        """Deletes every version and the metadata."""
 
 
 class VaultSecretStore:

@@ -132,8 +132,13 @@ def _parameters(items: list[dict[str, Any]]) -> dict[str, Parameter]:
     return {i["name"]: Parameter(**i) for i in items}
 
 
-CONNECTORS: dict[str, Connector] = {m["key"]: Connector(
-    m["key"], m["name"], m["version"], _parameters(m["config"]), m["credentialTypes"], m["localOnly"],
-    {o["name"]: Operation(o["name"], o["label"], o["description"], o["repeatable"], o["changes"],
-                          o.get("internal", False), _parameters(o["inputs"]), _parameters(o["outputs"]))
-     for o in m["operations"]}, m.get("timeoutSeconds", 30)) for m in MANIFESTS}
+def parse(m: Mapping[str, Any]) -> Connector:
+    return Connector(
+        m["key"], m["name"], m["version"], _parameters(m["config"]), m["credentialTypes"], m["localOnly"],
+        {o["name"]: Operation(o["name"], o["label"], o["description"], o["repeatable"], o["changes"],
+                              o.get("internal", False), _parameters(o["inputs"]), _parameters(o["outputs"]))
+         for o in m["operations"]}, m.get("timeoutSeconds", 30))
+
+
+# Extensions add to both when the platform starts (see extensions.py).
+CONNECTORS: dict[str, Connector] = {m["key"]: parse(m) for m in MANIFESTS}

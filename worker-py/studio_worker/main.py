@@ -13,6 +13,7 @@ import platform
 import signal
 import socket
 import sys
+from collections.abc import Iterable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from typing import Any
 import httpx
 import psutil
 
-from studio_worker import __version__, applications, documents, dpapi, folders
+from studio_worker import __version__, applications, documents, dpapi, extensions, folders
 from studio_worker.agent import Agent
 from studio_worker.api_request import ApiRequestRunner
 from studio_worker.browser import BrowserRunner
@@ -28,6 +29,7 @@ from studio_worker.config import WorkerConfig
 from studio_worker.connectors import CONNECTORS
 from studio_worker.connectors.files import FilesConnector
 from studio_worker.connectors.runner import ConnectorRunner
+from studio_worker.connectors.sdk import Connector
 from studio_worker.control_plane import ApiError, ControlPlane
 from studio_worker.desktop import DesktopRunner, session_ready
 
@@ -54,7 +56,7 @@ def interactive() -> bool:
     return False
 
 
-def describe(home: Path, slots: int, session: str | None) -> dict[str, Any]:
+def describe(home: Path, slots: int, session: str | None, added: Iterable[Connector] = ()) -> dict[str, Any]:
     """What the worker reports about itself. Desktop applications count only while the session is
     attended and unlocked, so their tasks wait instead of failing on a locked screen."""
     browsers = installed_browsers()
@@ -62,7 +64,7 @@ def describe(home: Path, slots: int, session: str | None) -> dict[str, Any]:
     desktop = [f"desktop:{name}" for name in applications.load(home)] if attended and session_ready() else []
     return {
         "capabilities": ["http", "document:1", *(["browser"] if browsers else []), *(f"browser:{b}" for b in browsers),
-                         *(c.capability for c in CONNECTORS.values()), *desktop],
+                         *(c.capability for c in (*CONNECTORS.values(), *added)), *desktop],
         "agentVersion": __version__, "os": f"{platform.system()} {platform.version()} ({platform.machine()})",
         "hostName": socket.gethostname(), "slots": min(max(slots, 1), 16),
         "sessionType": "ATTENDED" if attended else "UNATTENDED", "machine": machine(home)}
@@ -88,10 +90,11 @@ def run(home: Path, slots: int, session: str | None) -> None:
     config = WorkerConfig.load(home)
     logging.getLogger("studio-worker").info("studio-worker %s starting as '%s' against %s", __version__, config.name,
                                             config.server)
-    available = CONNECTORS | {"files": FilesConnector(lambda: folders.load(home))}
+    added = extensions.load(home, set(CONNECTORS))
+    available = CONNECTORS | {"files": FilesConnector(lambda: folders.load(home))} | added
     connectors, browser = ConnectorRunner(available), BrowserRunner()
     agent = Agent(ControlPlane(config.server, config.worker_id, dpapi.unprotect(config.protected_secret)),
-                  lambda: describe(home, slots, session), {
+                  lambda: describe(home, slots, session, added.values()), {
                       "connector": connectors.run, "document": documents.run,
                       "browser": browser.run, "http": ApiRequestRunner().run,
                       "desktop": DesktopRunner(lambda: applications.load(home)).run},
@@ -139,6 +142,12 @@ def main() -> None:
     closing = commands.add_parser("disallow-folder", parents=[shared], help="take the permission back")
     closing.add_argument("name")
     commands.add_parser("folders", parents=[shared], help="list the allowed folders")
+    adding = commands.add_parser("add-extension", parents=[shared], help="install a connector from a signed package")
+    adding.add_argument("file", type=Path)
+    adding.add_argument("--trust", metavar="FINGERPRINT", help="trust the publisher with this key from now on")
+    deleting = commands.add_parser("remove-extension", parents=[shared], help="remove it")
+    deleting.add_argument("id", help="for example acme/warehouse")
+    commands.add_parser("extensions", parents=[shared], help="list the installed extensions")
     options = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s")
@@ -163,6 +172,14 @@ def main() -> None:
         elif options.command == "folders":
             for name, folder in folders.load(options.home).items():
                 print(name, folder.path, "(read-only)" if folder.read_only else "")
+        elif options.command == "add-extension":
+            print(extensions.add(options.home, options.file, options.trust))
+        elif options.command == "remove-extension":
+            print("Removed. Restart the worker." if extensions.remove(options.home, options.id) else
+                  "It is not installed.")
+        elif options.command == "extensions":
+            for e in extensions.installed(options.home):
+                print(e["id"], e["version"], "by", e["publisher"])
         else:
             log_to_file(options.home)
             run(options.home, options.slots, options.session)

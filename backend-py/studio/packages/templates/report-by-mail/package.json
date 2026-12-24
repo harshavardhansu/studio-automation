@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "studio/report-by-mail",
+  "version": "1.0.0",
+  "kind": "WORKFLOWS",
+  "name": "Report from a database by mail",
+  "summary": "Runs a query, writes the rows into an Excel file and mails it. Suited for a schedule.",
+  "publisher": "STUDIO AUTOMATION",
+  "license": "Part of the platform",
+  "requires": {
+    "platform": ">=0.1",
+    "workflowSchema": "1.0",
+    "connectors": {
+      "sql": 1,
+      "files": 1,
+      "email": 1
+    }
+  },
+  "workflows": [
+    {
+      "key": "report-by-mail",
+      "name": "Report by mail",
+      "description": "Mails the result of a query as an Excel file.",
+      "calls": []
+    }
+  ],
+  "files": {
+    "README.md": "",
+    "workflows/report-by-mail.json": ""
+  }
+}

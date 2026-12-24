@@ -90,13 +90,16 @@ class DraftRef:
 class AutomationAuthor(Protocol):
     """Creates automations and their drafts for other modules, with the current user's permissions."""
 
-    def create(self, project_id: UUID, name: str, description: str) -> AutomationRef:
-        """A migrated automation: it needs an accepted version before it may run in production."""
+    def create(self, project_id: UUID, name: str, description: str, origin: str) -> AutomationRef:
+        """``origin`` becomes a tag. ``migrated``: it needs an accepted version before it may run in production."""
 
     def draft(self, automation_id: UUID) -> DraftRef | None: ...
 
     def save_draft(self, automation_id: UUID, definition: dict[str, Any], version: int | None) -> DraftRef:
         """``version``: the draft to replace; None when there is none yet."""
+
+    def publish(self, automation_id: UUID, draft_version: int, notes: str) -> int:
+        """Publishes the draft; returns the number of the version. If nothing changed, that of the newest one."""
 
     def accept(self, automation_id: UUID, version_number: int | None) -> None:
         """Records which version may run in production; None withdraws the acceptance. The caller authorizes."""

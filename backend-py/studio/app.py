@@ -19,6 +19,7 @@ from studio.assistants import web as assistants_web
 from studio.assistants.internal.service import AssistantService
 from studio.connections import web as connections_web
 from studio.connections.internal.connections import ConnectionService
+from studio.connectors.extensions import load as load_extensions
 from studio.controlcenter import web as controlcenter_web
 from studio.controlcenter.internal.author import AuthorService
 from studio.controlcenter.internal.automations import AutomationService, DashboardService
@@ -69,6 +70,8 @@ from studio.orchestration.internal.releases import ReleaseFollower
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.orchestration.internal.triggers import TriggerService
 from studio.orchestration.internal.worker_tasks import WorkerTasks
+from studio.packages import web as packages_web
+from studio.packages.internal.service import PackageService
 from studio.secrets import web as secrets_web
 from studio.secrets.internal.credentials import CredentialService
 from studio.secrets.internal.vault import VaultSecretStore
@@ -186,6 +189,9 @@ class Platform:
         author = AuthorService(db, automations, studio, automation_directory)
         migrations = MigrationService(db, clock, access, user, publisher, author, automation_directory, connections,
                                       credentials)
+        self.packages = PackageService(db, clock, access, user, author, automation_directory,
+                                       self._vault, publisher)
+        packages_web.tenant_routes(tenant_api, self.packages)
         migration_web.tenant_routes(tenant_api, migrations, EquivalenceService(
             db, clock, user, migrations, automation_directory, executions, events))
         orchestration_web.tenant_routes(
@@ -280,6 +286,9 @@ class Platform:
 def create_app() -> FastAPI:
     """Entry point for the server: ``uvicorn --factory studio.app:create_app``."""
     telemetry.configure_logs(os.environ.get("STUDIO_LOG_FORMAT", "text"))
-    platform = Platform(Settings.from_env())
+    settings = Settings.from_env()
+    if settings.extensions_dir:
+        load_extensions(settings.extensions_dir, __version__)
+    platform = Platform(settings)
     platform.closing = telemetry.configure(__version__)
     return platform.web

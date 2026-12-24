@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Asks for approval when an amount is above the limit.",
+  "arguments": [
+    {
+      "name": "amount",
+      "direction": "IN",
+      "type": "NUMBER",
+      "required": true,
+      "description": "The amount to check"
+    },
+    {
+      "name": "subject",
+      "direction": "IN",
+      "type": "STRING",
+      "required": true,
+      "description": "What it is for; the approver reads it"
+    },
+    {
+      "name": "approved",
+      "direction": "OUT",
+      "type": "BOOLEAN",
+      "required": true,
+      "description": "Whether the work may go on"
+    },
+    {
+      "name": "decidedBy",
+      "direction": "OUT",
+      "type": "STRING",
+      "required": true,
+      "description": "limit or person"
+    },
+    {
+      "name": "comment",
+      "direction": "OUT",
+      "type": "STRING",
+      "required": true,
+      "description": "What the approver wrote"
+    }
+  ],
+  "variables": [
+    {
+      "name": "note",
+      "type": "STRING",
+      "initialValue": "''"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "limit",
+      "type": "NUMBER",
+      "configKey": "approval.limit",
+      "description": "Up to this amount, nobody is asked"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Start",
+      "config": {}
+    },
+    {
+      "id": "above",
+      "type": "if",
+      "label": "Above the limit?",
+      "config": {
+        "condition": "amount > params.limit"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "humanApproval",
+      "label": "Ask for approval",
+      "config": {
+        "title": "subject + ': ' + formatNumber(amount, 2)",
+        "instructions": "The amount is above the limit.",
+        "commentVariable": "note"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "end",
+      "label": "Approved",
+      "config": {
+        "outputs": {
+          "approved": "true",
+          "decidedBy": "'person'",
+          "comment": "note"
+        }
+      }
+    },
+    {
+      "id": "no",
+      "type": "end",
+      "label": "Rejected",
+      "config": {
+        "outputs": {
+          "approved": "false",
+          "decidedBy": "'person'",
+          "comment": "note"
+        }
+      }
+    },
+    {
+      "id": "pass",
+      "type": "end",
+      "label": "Below the limit",
+      "config": {
+        "outputs": {
+          "approved": "true",
+          "decidedBy": "'limit'",
+          "comment": "''"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "start",
+      "sourcePort": "next",
+      "target": "above"
+    },
+    {
+      "source": "above",
+      "sourcePort": "true",
+      "target": "ask"
+    },
+    {
+      "source": "above",
+      "sourcePort": "false",
+      "target": "pass"
+    },
+    {
+      "source": "ask",
+      "sourcePort": "approved",
+      "target": "yes"
+    },
+    {
+      "source": "ask",
+      "sourcePort": "rejected",
+      "target": "no"
+    }
+  ],
+  "layout": {
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "above": {
+      "x": 260,
+      "y": 0
+    },
+    "ask": {
+      "x": 520,
+      "y": 0
+    },
+    "yes": {
+      "x": 780,
+      "y": 0
+    },
+    "no": {
+      "x": 780,
+      "y": 200
+    },
+    "pass": {
+      "x": 520,
+      "y": 200
+    }
+  }
+}

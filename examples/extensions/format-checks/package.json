@@ -1,0 +1,10 @@
+{
+  "id": "example/format-checks",
+  "version": "1.0.0",
+  "kind": "CONNECTOR",
+  "name": "Format checks",
+  "summary": "Checks IBANs and other numbers with a check digit. An example of a connector from outside the platform.",
+  "publisher": "Example",
+  "license": "Apache-2.0",
+  "requires": { "platform": ">=0.1 <1" }
+}

@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Mails the result of a query as an Excel file.",
+  "arguments": [
+    {
+      "name": "title",
+      "direction": "IN",
+      "type": "STRING",
+      "required": false,
+      "description": "Subject of the mail and name of the file",
+      "defaultValue": "Report"
+    },
+    {
+      "name": "rows",
+      "direction": "OUT",
+      "type": "INTEGER",
+      "required": true,
+      "description": "How many rows the report has"
+    }
+  ],
+  "variables": [
+    {
+      "name": "found",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    },
+    {
+      "name": "path",
+      "type": "STRING",
+      "initialValue": "''"
+    },
+    {
+      "name": "file",
+      "type": "OBJECT",
+      "initialValue": "{}"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "recipients",
+      "type": "STRING",
+      "configKey": "report.recipients",
+      "description": "Mail addresses, separated by commas"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Start",
+      "config": {}
+    },
+    {
+      "id": "read",
+      "type": "connectorOperation",
+      "label": "Read the rows",
+      "config": {
+        "connector": "sql",
+        "connectorVersion": 1,
+        "operation": "query",
+        "connection": "database",
+        "inputs": {
+          "statement": "SELECT 'Replace this statement in the Studio' AS hint",
+          "maxRows": "10000"
+        },
+        "resultVariable": "found"
+      },
+      "errorPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "initialIntervalSeconds": 30,
+          "backoffCoefficient": 2.0
+        }
+      }
+    },
+    {
+      "id": "any",
+      "type": "if",
+      "label": "Anything found?",
+      "config": {
+        "condition": "int(found.rowCount) > 0"
+      }
+    },
+    {
+      "id": "name",
+      "type": "assign",
+      "label": "Name the file",
+      "config": {
+        "assignments": [
+          {
+            "variable": "path",
+            "value": "'reports/' + title.replaceMatches('[^A-Za-z0-9 _-]', '') + ' ' + formatTime(timestamp(run.startedAt), 'yyyy-MM-dd HHmmss') + '.xlsx'"
+          }
+        ]
+      }
+    },
+    {
+      "id": "write",
+      "type": "connectorOperation",
+      "label": "Write the Excel file",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "writeSheet",
+        "connection": "folder",
+        "inputs": {
+          "path": "path",
+          "rows": "found.rows",
+          "overwrite": "true"
+        }
+      }
+    },
+    {
+      "id": "load",
+      "type": "connectorOperation",
+      "label": "Read the file for the mail",
+      "config": {
+        "connector": "files",
+        "connectorVersion": 1,
+        "operation": "readFile",
+        "connection": "folder",
+        "inputs": {
+          "path": "path",
+          "asText": "false"
+        },
+        "resultVariable": "file"
+      }
+    },
+    {
+      "id": "send",
+      "type": "connectorOperation",
+      "label": "Send the mail",
+      "config": {
+        "connector": "email",
+        "connectorVersion": 1,
+        "operation": "send",
+        "connection": "mail",
+        "inputs": {
+          "to": "params.recipients.replace(' ', '').split(',')",
+          "subject": "title",
+          "text": "title + ': ' + string(found.rowCount) + ' row(s). See the attachment.'",
+          "attachments": "[{'name': file.name, 'content': file.content, 'isBase64': true}]"
+        }
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "label": "Sent",
+      "config": {
+        "outputs": {
+          "rows": "int(found.rowCount)"
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "type": "end",
+      "label": "Nothing to send",
+      "config": {
+        "outputs": {
+          "rows": "0"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source": "start",
+      "sourcePort": "next",
+      "target": "read"
+    },
+    {
+      "source": "read",
+      "sourcePort": "next",
+      "target": "any"
+    },
+    {
+      "source": "any",
+      "sourcePort": "true",
+      "target": "name"
+    },
+    {
+      "source": "any",
+      "sourcePort": "false",
+      "target": "empty"
+    },
+    {
+      "source": "name",
+      "sourcePort": "next",
+      "target": "write"
+    },
+    {
+      "source": "write",
+      "sourcePort": "next",
+      "target": "load"
+    },
+    {
+      "source": "load",
+      "sourcePort": "next",
+      "target": "send"
+    },
+    {
+      "source": "send",
+      "sourcePort": "next",
+      "target": "end"
+    }
+  ],
+  "layout": {
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "read": {
+      "x": 260,
+      "y": 0
+    },
+    "any": {
+      "x": 520,
+      "y": 0
+    },
+    "name": {
+      "x": 780,
+      "y": 0
+    },
+    "write": {
+      "x": 1040,
+      "y": 0
+    },
+    "load": {
+      "x": 1300,
+      "y": 0
+    },
+    "send": {
+      "x": 1560,
+      "y": 0
+    },
+    "end": {
+      "x": 1820,
+      "y": 0
+    },
+    "empty": {
+      "x": 780,
+      "y": 200
+    }
+  }
+}

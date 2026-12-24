@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "studio/sftp-to-folder",
+  "version": "1.0.0",
+  "kind": "WORKFLOWS",
+  "name": "Fetch files from an SFTP server",
+  "summary": "Copies new files from an SFTP server into a folder and moves them away on the server.",
+  "publisher": "STUDIO AUTOMATION",
+  "license": "Part of the platform",
+  "requires": {
+    "platform": ">=0.1",
+    "workflowSchema": "1.0",
+    "connectors": {
+      "sftp": 1,
+      "files": 1
+    }
+  },
+  "workflows": [
+    {
+      "key": "sftp-to-folder",
+      "name": "Fetch files from an SFTP server",
+      "description": "Copies new files from an SFTP server into a folder.",
+      "calls": []
+    }
+  ],
+  "files": {
+    "README.md": "",
+    "workflows/sftp-to-folder.json": ""
+  }
+}
