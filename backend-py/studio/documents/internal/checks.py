@@ -32,6 +32,22 @@ def _plain(value: Any) -> str:
     return re.sub(r"\s+", "", str(value)).casefold()
 
 
+def _place(words: list[list[Any]], written: str) -> tuple[int, list[float]] | None:
+    """The page and box of words that together read like the text."""
+    wanted = _plain(written)
+    for start in range(len(words)):
+        joined, boxes = "", []
+        for page, text, *box in words[start:start + 30]:
+            joined += _plain(text)
+            boxes.append(box)
+            if page != words[start][0] or not wanted.startswith(joined.strip(":;,")):
+                break
+            if joined.strip(":;,") == wanted:
+                return page, [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes),
+                              max(b[3] for b in boxes)]
+    return None
+
+
 def merge(definition: dict[str, Any], read: dict[str, Any], ai: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
     """The fields with what the language model added. Two independent ways to the same value make it more
     reliable; a contradiction makes it doubtful."""
@@ -43,7 +59,8 @@ def merge(definition: dict[str, Any], read: dict[str, Any], ai: dict[str, Any] |
         written = str((ai or {}).get("written", {}).get(name, value))
         mine = fields[name]
         if mine["value"] is None:
-            mine |= {"value": value, "written": written, "found": "AI",
+            page, box = _place(read.get("words") or [], written) or (None, None)
+            mine |= {"value": value, "written": written, "found": "AI", "page": page, "box": box,
                      "confidence": round(AI_FOUND * (SCAN if scanned else 1), 2),
                      "reasons": [f"Found by the language model {(ai or {}).get('model')}, not by a rule."]}
         elif same(mine["value"], value):

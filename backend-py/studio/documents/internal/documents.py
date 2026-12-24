@@ -247,7 +247,9 @@ class DocumentService:
             raise conflict("The document has nothing to review.")
         definition, reference = latest["data"]["definition"], latest["data"]["reference"]
         try:
-            data, changes = corrected(definition, latest["data"], d.fields, d.tables)
+            # A rejection confirms nothing: the values stay as they were read.
+            data, changes = corrected(definition, latest["data"], d.fields, d.tables) if d.outcome == "ACCEPTED" \
+                else (latest["data"], [])
         except ValueError as e:
             raise bad_request(f"{e}.") from None
         found = problems(definition, data["fields"], data["tables"], reference)

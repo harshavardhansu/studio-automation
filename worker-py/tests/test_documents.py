@@ -58,6 +58,8 @@ def test_a_pdf_with_text(sideways: bool) -> None:
     assert 0.83 < left < right < 0.92 and 0.36 < top < bottom < 0.4
     assert out["fields"]["iban"]["confidence"] == 0
     assert out["pages"] == [{"number": 1, "width": 595, "height": 842, "scanned": False}]
+    assert [w[:2] for w in out["words"][:3]] == [[1, "Northwind"], [1, "Paper"], [1, "Ltd"]]
+    assert next(w[2:] for w in out["words"] if w[1] == "606.60") == total["box"]
     assert "Total due GBP   606.60" in out["text"]
     assert [(e.kind, e.name) for e in result.evidence] == [("SCREENSHOT", "page-1")]
     assert result.evidence[0].content.startswith(b"\x89PNG") and "7 of 8 values" in result.log[3]

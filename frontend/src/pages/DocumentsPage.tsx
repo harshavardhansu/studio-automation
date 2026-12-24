@@ -195,6 +195,7 @@ export function DocumentsPage() {
   const tenantId = useTenantId()
   const { permissions } = useAccess(tenantId)
   const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useState<string | null>(null)
   const canRead = permissions.canAnywhere('document:read')
   return (
     <>
@@ -203,7 +204,8 @@ export function DocumentsPage() {
         description="Files that automations read. What was found, how sure it is and who corrected it stays with the document."
         actions={permissions.canAnywhere('document:manage') && <Button onClick={() => setAdding(true)}>Add a document</Button>}
       />
-      <Tabs defaultValue={canRead ? 'documents' : 'types'} keepMounted={false}>
+      {/* Permissions arrive after the first drawing, so the first tab is chosen anew until somebody picks one. */}
+      <Tabs value={tab ?? (canRead ? 'documents' : 'types')} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="md">
           {canRead && <Tabs.Tab value="documents">Documents</Tabs.Tab>}
           <Tabs.Tab value="types">Document types</Tabs.Tab>

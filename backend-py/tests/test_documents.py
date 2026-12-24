@@ -170,10 +170,13 @@ def definition(**changes: Any) -> dict[str, Any]:
 
 def test_two_ways_to_a_value_are_compared() -> None:
     read = reading(number=value(None), due=value("2026-01-02", 0.6), net=value(100.0, 0.6))
+    read["words"] = [[1, "A", 0, 0, 0.1, 0.1], [1, "Ref:", 0.1, 0.1, 0.2, 0.2], [1, "A-", 0.2, 0.1, 0.3, 0.2],
+                     [1, "7,", 0.3, 0.11, 0.4, 0.21]]
     ai = {"values": {"number": "A-7", "due": "2026-01-02", "net": 90.0, "total": None}, "model": "m",
           "written": {"number": "A-7", "net": "90.00"}}
     merged = merge(definition(), read, ai)
     assert (merged["number"]["value"], merged["number"]["found"], merged["number"]["confidence"]) == ("A-7", "AI", 0.75)
+    assert (merged["number"]["page"], merged["number"]["box"]) == (1, [0.2, 0.1, 0.4, 0.21]), "shown on its page"
     assert merged["due"]["confidence"] == 0.9 and "same value" in merged["due"]["reasons"][-1]
     assert (merged["net"]["value"], merged["net"]["confidence"]) == (100.0, 0.6)
     assert "'90.00' instead" in merged["net"]["reasons"][-1] and read["fields"]["number"]["value"] is None
@@ -293,14 +296,16 @@ def test_a_person_corrects_what_is_doubtful(studio: Studio) -> None:
 def test_a_person_may_reject_and_always_be_asked(studio: Studio) -> None:
     kind(studio)
     case = Case(studio, review="always")
-    case.read(reading())
+    case.read(reading(net=value(100.0, 0.6)))
     review = f"/reviews/{case.review()['review']['id']}/decision"
     studio.post(review, {"decision": "REJECTED", "fields": {}}, 400)
     studio.post(review, {"decision": "REJECTED", "fields": {}, "comment": "Not our invoice"}, 200)
     studio.run()
     result = case.state["outputs"]["result"]
     assert (result["accepted"], result["comment"]) == (False, "Not our invoice")
-    assert studio.get(f"/documents/{case.document}")["document"]["status"] == "REJECTED"
+    detail = studio.get(f"/documents/{case.document}")
+    assert (detail["document"]["status"], detail["readings"][0]["changes"]) == ("REJECTED", [])
+    assert detail["readings"][0]["data"]["fields"]["net"]["confidence"] == 0.6, "a rejection confirms nothing"
 
 
 def test_without_a_reviewer_doubt_is_an_error(studio: Studio) -> None:

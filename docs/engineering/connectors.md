@@ -8,6 +8,7 @@ It holds the name, the version (`major.minor`), the accepted `credentialTypes`, 
 
 - Settings of type `HOST` are checked against the credential's allowed hosts. Never add a setting for a secret.
 - `localOnly` lists values, such as `"tls": ["off"]`, that are accepted only for the worker's own machine.
+- Set `changes` on every operation: whether it may change something in the other system. AI agents need a person's approval for those.
 - Mark an input `literal` if data must never change its meaning, such as an SQL statement.
 - Set `repeatable` only if running the operation twice has the same effect as once.
 - Raise the **major** version when an existing workflow could behave differently. Workflows, connections and workers are matched by it.

@@ -33,6 +33,7 @@ from studio_worker import values
 
 MAX_PAGES = 30
 MAX_TEXT = 200_000
+MAX_WORDS = 8_000
 _SCAN, _PATTERN_ONLY, _SIMILAR, _AMBIGUOUS, _BAD_CELL = 0.9, 0.8, 0.9, 0.6, 0.7
 _TIDY = re.compile(r"[A-ZÀ-Þ]?[a-zß-ÿ]+|[A-ZÀ-Þ]{2,}|[\d.,/%-]*\d[\d.,/%-]*")
 Image.MAX_IMAGE_PIXELS = 100_000_000
@@ -510,6 +511,8 @@ def read(content: bytes, media_type: str, kinds: list[dict[str, Any]], decided: 
         "type": chosen, "scores": scores, "text": text[:MAX_TEXT], "fields": {}, "tables": {},
         "pages": [{"number": p.number, "width": round(p.width), "height": round(p.height), "scanned": p.scanned}
                   for p in pages],
+        # Where every word stands, so a value that a language model found can be shown on its page.
+        "words": [[p.number, w.text, *p.box([w])] for p in pages for line in p.lines for w in line][:MAX_WORDS],
         "images": [base64.b64encode(p.image).decode() for p in pages]}
     if chosen:
         finder = Finder(pages, next(k for k in kinds if k["key"] == chosen))

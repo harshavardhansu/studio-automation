@@ -105,7 +105,7 @@ export function ReadingValues({ kind, fields, tables }: { kind: DocumentTypeDefi
         const found = tables[t.name]
         return (
           <div key={t.name}>
-            <Text size="sm" fw={600} mb={4}>
+            <Text size="sm" fw={600} mb={4} component="div">
               {t.label} {found && <Confidence value={found} acceptAt={kind.acceptAt} />}
             </Text>
             <Table.ScrollContainer minWidth={400}>
