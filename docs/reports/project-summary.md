@@ -63,8 +63,8 @@ On the development computer, see [local development](../local-development.md). O
 
 | | |
 |---|---|
-| Server and worker | Python 3.12, about <!-- lines-python --> lines |
-| Pages | React and TypeScript, about <!-- lines-pages --> lines |
+| Server and worker | Python 3.12, about 32,000 lines |
+| Pages | React and TypeScript, about 18,000 lines |
 | Automated tests | <!-- tests-count --> |
-| Database | PostgreSQL, <!-- tables --> tables, each tenant separated by the database itself |
+| Database | PostgreSQL, 73 tables, each tenant separated by the database itself |
 | Decisions on the design | 20, each [written down](../adr/) |

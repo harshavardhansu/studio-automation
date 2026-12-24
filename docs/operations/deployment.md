@@ -40,6 +40,8 @@ To use your own directory, connect it there: Entra ID, Google or another provide
 
 ## Workers
 
+Make the program file once, on any machine with the source code: `py -3.12 -m pip wheel --no-deps -w dist ./worker-py`. Copy it and `worker-py/requirements.lock` to the machines of the workers.
+
 On each Windows machine: Python 3.12, Chrome or Edge, and the worker.
 
 ```powershell
@@ -84,6 +86,8 @@ docker compose up -d                    # changes the database first, then repla
 ```
 
 Running executions go on: their state is in the database. During the change, people may see an error for some seconds.
+
+**Then the workers**, one after the other: stop it with Ctrl+C and wait until it has ended. It takes no new tasks then, and the running ones have 60 seconds to finish. Install the new files with the two `pip install` commands from above and start it again. The page **Workers** shows its version.
 
 ## Back to the version before
 

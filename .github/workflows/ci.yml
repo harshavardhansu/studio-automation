@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, firefox]
+        browser: [chrome, msedge, firefox]  # the first two are on GitHub's machines
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

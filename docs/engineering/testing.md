@@ -70,7 +70,7 @@ cd worker-py && .venv/Scripts/python -m piptools compile -q --generate-hashes --
 
 ## Not tested
 
-- Firefox and Safari; screens of phones.
+- Safari; screens of phones.
 - Accessibility with real assistive technology.
 - Attacks by a specialist.
 - Weeks of continuous operation.

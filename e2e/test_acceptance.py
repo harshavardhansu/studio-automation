@@ -559,7 +559,7 @@ def test_the_marketplace_takes_packages_only_from_people_it_trusts(world: World,
     dialog.get_by_role("button", name="Install", exact=True).click()
     boss.choose("Workspace", "Accounting")
     boss.choose("Project", "Orders")
-    dialog.get_by_text("Publish every workflow that is complete").click()
+    dialog.get_by_role("switch", name="Publish every workflow that is complete").check()
     dialog.get_by_role("button", name="Install", exact=True).click()
     dialog.get_by_role("link", name=f"Double by {publisher}").wait_for()
     found = boss.api("GET", world.path("/automations?size=200"))["items"]
