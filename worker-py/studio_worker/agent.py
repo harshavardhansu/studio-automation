@@ -135,6 +135,7 @@ class Agent:
     def _execute(self, task: dict[str, Any]) -> None:
         task_id, payload = task["taskId"], task["payload"]
         cancelled = self._running[task_id] = threading.Event()
+        self._control_plane.trace(task_id, task.get("traceParent"))
         try:
             started = self._control_plane.start(task_id)
             if not started.get("accepted"):
@@ -157,6 +158,7 @@ class Agent:
                      "" if response.get("accepted") else f" (not used: {response.get('message')})")
         finally:
             del self._running[task_id]
+            self._control_plane.trace(task_id, None)
 
     def _run(self, task: dict[str, Any], payload: dict[str, Any], cancelled: threading.Event) -> Result:
         task_id = task["taskId"]

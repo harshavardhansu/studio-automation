@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "STUDIO AUTOMATION platform backend (ADR-0009)"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.160,<1",
+    "fastapi[opentelemetry]>=0.168,<1",
     "uvicorn>=0.35",
     "pydantic>=2.12,<3",
     "psycopg[binary]>=3.2,<4",
@@ -73,7 +73,7 @@ name = "Module layers"
 type = "layers"
 layers = [
     "studio.app",
-    "studio.audit | studio.notification | studio.assistants | studio.migration",
+    "studio.audit | studio.notification | studio.assistants | studio.migration | studio.operations | studio.insights",
     "studio.orchestration",
     "studio.connections | studio.documents",
     "studio.workforce | studio.secrets",
@@ -138,3 +138,15 @@ name = "Assistants internals are private"
 type = "protected"
 protected_modules = ["studio.assistants.internal"]
 allowed_importers = ["studio.assistants", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Operations internals are private"
+type = "protected"
+protected_modules = ["studio.operations.internal"]
+allowed_importers = ["studio.operations", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Insights internals are private"
+type = "protected"
+protected_modules = ["studio.insights.internal"]
+allowed_importers = ["studio.insights", "studio.app"]

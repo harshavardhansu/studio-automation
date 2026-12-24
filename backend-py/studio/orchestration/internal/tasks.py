@@ -12,7 +12,7 @@ from uuid import UUID
 
 from studio.shared.db import Database
 
-Kind = Literal["ADVANCE", "TIMEOUT", "FIRE_TRIGGER", "DISPATCH_QUEUE", "WORKER_LEASE"]
+Kind = Literal["ADVANCE", "TIMEOUT", "FIRE_TRIGGER", "DISPATCH_QUEUE", "WORKER_LEASE", "MONITOR", "RETENTION"]
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Task:
     tenant_id: UUID
     subject_id: UUID
     attempts: int
+    due_at: datetime
 
 
 class EngineTasks:
@@ -60,7 +61,7 @@ class EngineTasks:
                  for update skip locked)
             update engine_task t set lease_owner = :node, lease_until = :until, updated_at = :now
               from due where t.id = due.id
-            returning t.id, t.kind, t.tenant_id, t.subject_id, t.attempts""",
+            returning t.id, t.kind, t.tenant_id, t.subject_id, t.attempts, t.due_at""",
                             now=now, n=limit, node=node, until=lease_until)
         return [Task(**r) for r in rows]
 

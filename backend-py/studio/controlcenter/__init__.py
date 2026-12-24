@@ -5,7 +5,15 @@ from studio.controlcenter.api import (
     AutomationDirectory,
     AutomationRef,
     DraftRef,
+    EnvironmentOpened,
+    EnvironmentRef,
+    LiveVersionChanged,
+    ReleaseDecided,
+    ReleaseRequested,
+    VersionsInUse,
     WorkflowVersion,
 )
 
-__all__ = ["AutomationAuthor", "AutomationDirectory", "AutomationRef", "DraftRef", "WorkflowVersion"]
+__all__ = ["AutomationAuthor", "AutomationDirectory", "AutomationRef", "DraftRef", "EnvironmentOpened",
+           "EnvironmentRef", "LiveVersionChanged", "ReleaseDecided", "ReleaseRequested", "VersionsInUse",
+           "WorkflowVersion"]

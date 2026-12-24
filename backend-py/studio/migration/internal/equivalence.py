@@ -337,10 +337,10 @@ class EquivalenceService:
             version = self._directory.latest_published_version(row["automation_id"]) if row["automation_id"] else None
             if version is None:
                 raise conflict("Convert the bot and publish its automation first.")
-            kind = self._directory.environment_type(environment_id)
-            if kind is None:
+            place = self._directory.environment(environment_id)
+            if place is None:
                 raise not_found("Environment")
-            if kind == "PRODUCTION":
+            if place.type == "PRODUCTION":
                 raise conflict("Migration tests do not run in production.")
             t, by = TenantContext.require(), self._current_user.get().email
             cases = self._db.all("""

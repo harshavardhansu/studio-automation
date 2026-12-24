@@ -4,7 +4,14 @@ from uuid import UUID
 
 from psycopg.errors import UniqueViolation
 
-from studio.identity.api import AccessControl, CurrentUserProvider, MemberAdded, Permission, RoleAssigned
+from studio.identity.api import (
+    AccessControl,
+    CurrentUserProvider,
+    MemberAdded,
+    Permission,
+    RoleAssigned,
+    TenantCreated,
+)
 from studio.shared.audit import AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
@@ -519,6 +526,7 @@ class TenantAdministration:
                 self._audit.record(actor.actor, "MEMBER_ADDED", "user", admin_id, {"email": email})
                 self._audit.record(actor.actor, "ROLE_ASSIGNED", "role_assignment", assignment_id,
                                    {"role": "Tenant Administrator", "userId": str(admin_id)})
+                self._events.publish(TenantCreated(tenant_id))
                 self._events.publish(MemberAdded(tenant_id, name, admin_id, actor.email))
                 self._events.publish(RoleAssigned(tenant_id, assignment_id, "Tenant Administrator", None, [admin_id],
                                                   actor.email))

@@ -29,6 +29,7 @@ from studio.shared.models import ApiModel, NotBlank, Page, Timestamp, iso_instan
 ARGUMENT = r"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
 ITEM_STATUSES = ("NEW", "IN_PROGRESS", "RETRY_PENDING", "SUCCEEDED", "FAILED", "DEAD_LETTER", "CANCELLED")
 MAX_RETRY_SECONDS = 7 * 86_400
+BLOCKED_PAUSE = timedelta(minutes=5)
 
 
 class QueueRequest(ApiModel):
@@ -67,6 +68,7 @@ class QueueView(ApiModel):
     updated_at: Timestamp
     version: int
     counts: dict[str, int]
+    blocked: str | None  # why no item is started now
 
 
 class ItemRequest(ApiModel):
@@ -309,6 +311,10 @@ class QueueService:
             if queue is None or queue["status"] != "ACTIVE":
                 return
             now = self._lifecycle.now()
+            if self._blocked(queue):
+                # Items wait. A change of the rules wakes the queue; looking again also covers changed roles.
+                self._request_dispatch(queue_id, now + BLOCKED_PAUSE)
+                return
             busy = self._db.scalar("""
                 select count(*) from work_item where tenant_id = :t and queue_id = :q and status = 'IN_PROGRESS'""",
                                    t=t, q=queue_id)
@@ -379,6 +385,11 @@ class QueueService:
 
     # Helpers
 
+    def _blocked(self, queue: Row) -> str | None:
+        automation = self._directory.automation(queue["automation_id"])
+        return self._factory.blocked(automation, queue["version_number"], queue["environment_id"],
+                                     queue["owner_user_id"]) if automation else None
+
     def _request_dispatch(self, queue_id: UUID, due: datetime) -> None:
         self._tasks.request_by("DISPATCH_QUEUE", TenantContext.require(), queue_id, due, 60)
 
@@ -413,7 +424,8 @@ class QueueService:
                               t=TenantContext.require(), ids=list(counts)):
             counts[c["queue_id"]][c["status"]] = c["n"]
         return [QueueView(**{k: v for k, v in r.items() if k != "tenant_id"}, counts=counts[r["id"]],
-                          automation_name=names.get(r["automation_id"], "Automation")) for r in rows]
+                          automation_name=names.get(r["automation_id"], "Automation"), blocked=self._blocked(r))
+                for r in rows]
 
 
 def published_target(directory: AutomationDirectory, automation_id: UUID, version_number: int,
@@ -427,6 +439,6 @@ def published_target(directory: AutomationDirectory, automation_id: UUID, versio
         raise bad_request(f"Version {version_number} does not exist.")
     if version.status != "PUBLISHED":
         raise bad_request(f"Version {version_number} is not published.")
-    if environment_id is not None and directory.environment_status(environment_id) is None:
+    if environment_id is not None and directory.environment(environment_id) is None:
         raise bad_request("The environment does not exist.")
     return automation

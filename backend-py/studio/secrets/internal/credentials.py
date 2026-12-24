@@ -131,7 +131,7 @@ class CredentialService:
                 header = (r.header_name or "").strip() or "X-Api-Key"
                 if not _HEADER.fullmatch(header) or header.lower() in _RESERVED_HEADERS:
                     raise bad_request(f"'{header}' cannot carry an API key. Use a header such as X-Api-Key.")
-            if r.environment_id and self._directory.environment_status(r.environment_id) is None:
+            if r.environment_id and self._directory.environment(r.environment_id) is None:
                 raise bad_request("The environment does not exist.")
             hosts, description = _hosts(r.allowed_hosts), _description(r.description)
             values = _values(kind, r.values)

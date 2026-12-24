@@ -14,6 +14,8 @@ from studio.controlcenter.internal.automations import (
     DashboardService,
     VersionView,
 )
+from studio.controlcenter.internal.environments import EnvironmentService, EnvironmentView, ExecutionPolicy
+from studio.controlcenter.internal.releases import ReleaseDetail, ReleaseService, ReleaseView
 from studio.controlcenter.internal.studio import (
     DRAFT,
     Catalog,
@@ -23,13 +25,7 @@ from studio.controlcenter.internal.studio import (
     StudioService,
     VersionDetail,
 )
-from studio.controlcenter.internal.workspaces import (
-    EnvironmentService,
-    EnvironmentView,
-    ProjectView,
-    WorkspaceService,
-    WorkspaceView,
-)
+from studio.controlcenter.internal.workspaces import ProjectView, WorkspaceService, WorkspaceView
 from studio.shared.models import ApiModel, NotBlank, Page
 from studio.workflow import ValidationIssue
 
@@ -49,7 +45,44 @@ class UpdateNamedRequest(CreateNamedRequest):
 
 
 class CreateEnvironmentRequest(CreateNamedRequest):
+    """``release_required``: without a value, only for production."""
+
     type: Literal["DEVELOPMENT", "TEST", "STAGING", "PRODUCTION"]
+    release_required: bool | None = None
+
+
+class EnvironmentRulesRequest(ApiModel):
+    release_required: bool
+    approvals_required: Annotated[int, Field(ge=1, le=5)] = 1
+    runner_role_ids: Annotated[list[UUID], Field(max_length=20, default_factory=list)]
+    adopt: bool = False
+    version: int
+
+
+class ReasonRequest(ApiModel):
+    reason: Annotated[NotBlank, Field(max_length=500)]
+
+
+class ExecutionPolicyRequest(ApiModel):
+    environment_required: bool
+    version: int
+
+
+class ReleaseRequest(ApiModel):
+    automation_id: UUID
+    version_number: Annotated[int, Field(ge=1)]
+    environment_id: UUID
+    notes: Annotated[str, Field(max_length=2000)] = ""
+    move_triggers: bool = True
+
+
+class ReleaseDecisionRequest(ApiModel):
+    approved: bool
+    comment: Annotated[str, Field(max_length=1000)] = ""
+
+
+class WithdrawReleaseRequest(ReasonRequest):
+    roll_back: bool = False
 
 
 class AutomationRequest(ApiModel):
@@ -139,11 +172,33 @@ def tenant_routes(router: APIRouter, dashboard: DashboardService, workspaces: Wo
 
     @router.post("/environments", status_code=201)
     def create_environment(request: CreateEnvironmentRequest) -> EnvironmentView:
-        return environments.create(request.name, request.type, request.description)
+        return environments.create(request.name, request.type, request.description, request.release_required)
 
     @router.patch("/environments/{environment_id}")
     def update_environment(environment_id: UUID, request: UpdateNamedRequest) -> EnvironmentView:
         return environments.update(environment_id, request.name, request.description, request.status, request.version)
+
+    @router.put("/environments/{environment_id}/rules")
+    def set_environment_rules(environment_id: UUID, request: EnvironmentRulesRequest) -> EnvironmentView:
+        return environments.set_rules(environment_id, request.release_required, request.approvals_required,
+                                      request.runner_role_ids, request.adopt, request.version)
+
+    @router.post("/environments/{environment_id}/stop")
+    def stop_environment(environment_id: UUID, request: ReasonRequest) -> EnvironmentView:
+        """No new executions start in the environment until it is resumed."""
+        return environments.stop(environment_id, request.reason)
+
+    @router.post("/environments/{environment_id}/resume")
+    def resume_environment(environment_id: UUID) -> EnvironmentView:
+        return environments.resume(environment_id)
+
+    @router.get("/execution-policy")
+    def get_execution_policy() -> ExecutionPolicy:
+        return environments.policy()
+
+    @router.put("/execution-policy")
+    def set_execution_policy(request: ExecutionPolicyRequest) -> ExecutionPolicy:
+        return environments.set_policy(request.environment_required, request.version)
 
     @router.get("/automations")
     def search_automations(workspaceId: UUID | None = None, projectId: UUID | None = None, q: str | None = None,
@@ -169,6 +224,36 @@ def tenant_routes(router: APIRouter, dashboard: DashboardService, workspaces: Wo
     @router.post("/automations/{automation_id}/versions/{version_id}/retire")
     def retire_version(automation_id: UUID, version_id: UUID) -> VersionView:
         return automations.retire_version(automation_id, version_id)
+
+
+def release_routes(router: APIRouter, releases: ReleaseService) -> None:
+    @router.get("/releases")
+    def list_releases(automationId: UUID | None = None, environmentId: UUID | None = None,
+                      status: Literal["REQUESTED", "ACTIVE", "REPLACED", "REJECTED", "CANCELLED", "WITHDRAWN"]
+                      | None = None, page: int = 0, size: int = 25) -> Page[ReleaseView]:
+        return releases.search(automationId, environmentId, status, page, size)
+
+    @router.post("/releases", status_code=201)
+    def request_release(request: ReleaseRequest) -> ReleaseView:
+        return releases.request(request.automation_id, request.version_number, request.environment_id, request.notes,
+                                request.move_triggers)
+
+    @router.get("/releases/{release_id}")
+    def get_release(release_id: UUID) -> ReleaseDetail:
+        return releases.get(release_id)
+
+    @router.post("/releases/{release_id}/decision")
+    def decide_release(release_id: UUID, request: ReleaseDecisionRequest) -> ReleaseView:
+        return releases.decide(release_id, request.approved, request.comment)
+
+    @router.post("/releases/{release_id}/cancel")
+    def cancel_release(release_id: UUID) -> ReleaseView:
+        return releases.cancel(release_id)
+
+    @router.post("/releases/{release_id}/withdrawal")
+    def withdraw_release(release_id: UUID, request: WithdrawReleaseRequest) -> ReleaseView:
+        """Ends a release; with ``rollBack`` the version released before it runs again."""
+        return releases.withdraw(release_id, request.reason, request.roll_back)
 
 
 def studio_routes(router: APIRouter, studio: StudioService) -> None:

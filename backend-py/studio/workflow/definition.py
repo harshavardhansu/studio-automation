@@ -190,6 +190,13 @@ class WorkflowDefinition(_Part):
     def outputs(self) -> list[Argument]:
         return [a for a in self.arguments if a.direction == "OUT"]
 
+    @property
+    def calls(self) -> list[tuple[UUID, int]]:
+        """The workflows this one may start, with their versions: sub-workflows and the tools of AI agents."""
+        entries = [entry for n in self.nodes for entry in
+                   ([n.config] if n.type == "invokeWorkflow" else n.entries("tools") if n.type == "aiAgent" else [])]
+        return list(dict.fromkeys((UUID(str(e.get("automationId"))), int(e.get("version") or 0)) for e in entries))
+
     @classmethod
     def starter(cls) -> Self:
         """A new workflow: Start connected to End."""

@@ -2,9 +2,25 @@
 
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from studio.shared.db import Database
+
+
+@dataclass(frozen=True)
+class Notice:
+    """Something members should be told, in the application."""
+
+    tenant_id: UUID
+    user_ids: list[UUID]
+    category: str
+    severity: str
+    title: str
+    body: str
+    resource_type: str
+    resource_id: str
 
 
 class EventBus:

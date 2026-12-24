@@ -51,6 +51,14 @@ class VaultSettings:
 
 
 @dataclass(frozen=True)
+class LimitSettings:
+    """Requests per caller. 0 per minute: no limit, for example because a gateway in front limits them."""
+
+    per_minute: int = 1200
+    burst: int = 300
+
+
+@dataclass(frozen=True)
 class Settings:
     db_url: str = "postgresql://localhost:5432/studio_automation"
     # The application connects as a restricted role so that row-level security applies.
@@ -69,6 +77,7 @@ class Settings:
     engine: EngineSettings = EngineSettings()
     workforce: WorkforceSettings = WorkforceSettings()
     vault: VaultSettings = VaultSettings()
+    limits: LimitSettings = LimitSettings()
 
     def __repr__(self) -> str:
         return f"Settings(db_url={self.db_url!r}, oidc_issuer={self.oidc_issuer!r}, passwords hidden)"
@@ -98,6 +107,8 @@ class Settings:
                                                 "http://127.0.0.1:8200" if profile == "local" else ""),
                                 role_id=env.get("STUDIO_VAULT_ROLE_ID", default.vault.role_id),
                                 secret_id=env.get("STUDIO_VAULT_SECRET_ID", "")),
+            limits=LimitSettings(int(env.get("STUDIO_REQUESTS_PER_MINUTE", str(default.limits.per_minute))),
+                                 int(env.get("STUDIO_REQUEST_BURST", str(default.limits.burst)))),
         )
 
 

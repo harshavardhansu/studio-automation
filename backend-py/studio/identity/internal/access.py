@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import Request
 
 from studio.identity.api import CurrentUser, CurrentUserProvider, Permission, WorkspaceScope
+from studio.shared import telemetry
 from studio.shared.audit import SYSTEM, Actor, AuditPublisher
 from studio.shared.context import RequestScope, TenantContext, current_request
 from studio.shared.db import Database, Row
@@ -205,6 +206,7 @@ class TenantGate:
         scope = current_request()
         assert scope is not None
         scope.tenant_id = tenant_id
+        telemetry.annotate(tenant_id=str(tenant_id), user_id=str(user.id))
 
 
 def bootstrap_platform_admin(db: Database, audit: AuditPublisher, email: str) -> None:

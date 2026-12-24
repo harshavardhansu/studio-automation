@@ -20,8 +20,20 @@ class ControlPlane:
         headers = {"Accept": "application/json", "User-Agent": f"studio-worker/{__version__}"}
         if worker_id:
             headers["Authorization"] = f"Worker {worker_id}.{secret}"
+        self._traces: dict[str, str] = {}
         self._http = httpx.Client(base_url=f"{server.rstrip('/')}/api/v1/worker", headers=headers,
                                   timeout=httpx.Timeout(20, connect=10))
+
+    def trace(self, task_id: str, trace_parent: str | None) -> None:
+        """Requests about this task belong to the trace of its execution. None: the task is over."""
+        if trace_parent:
+            self._traces[task_id] = trace_parent
+        else:
+            self._traces.pop(task_id, None)
+
+    def _headers(self, task_id: str) -> dict[str, str]:
+        parent = self._traces.get(task_id)
+        return {"traceparent": parent} if parent else {}
 
     def register(self, key: str, agent: dict[str, Any]) -> dict[str, Any]:
         return self._post("/register", {"registrationKey": key, "agent": agent}) or {}
@@ -33,18 +45,19 @@ class ControlPlane:
         return self._post(f"/tasks/claim?waitSeconds={wait_seconds}", timeout=wait_seconds + 15)
 
     def start(self, task_id: str) -> dict[str, Any]:
-        return self._post(f"/tasks/{task_id}/start") or {}
+        return self._post(f"/tasks/{task_id}/start", headers=self._headers(task_id)) or {}
 
     def evidence(self, task_id: str, kind: str, name: str, content: bytes) -> None:
         content_type = "image/png" if kind == "SCREENSHOT" else "text/plain; charset=utf-8"
         _checked(self._http.post(f"/tasks/{task_id}/evidence", params={"kind": kind, "name": name}, content=content,
-                                 headers={"Content-Type": content_type}, timeout=60))
+                                 headers={"Content-Type": content_type, **self._headers(task_id)}, timeout=60))
 
     def credential(self, task_id: str) -> dict[str, Any]:
-        return self._post(f"/tasks/{task_id}/credential") or {}
+        return self._post(f"/tasks/{task_id}/credential", headers=self._headers(task_id)) or {}
 
     def document(self, task_id: str) -> bytes:
-        return _checked(self._http.get(f"/tasks/{task_id}/document", timeout=60)).content
+        return _checked(self._http.get(f"/tasks/{task_id}/document", headers=self._headers(task_id),
+                                       timeout=60)).content
 
     def check_credential(self, check_id: str) -> dict[str, Any]:
         return self._post(f"/connection-checks/{check_id}/credential") or {}
@@ -60,11 +73,12 @@ class ControlPlane:
         self._post(f"/questions/{question_id}/result", result)
 
     def result(self, task_id: str, result: dict[str, Any]) -> dict[str, Any]:
-        return self._post(f"/tasks/{task_id}/result", result) or {}
+        return self._post(f"/tasks/{task_id}/result", result, headers=self._headers(task_id)) or {}
 
-    def _post(self, path: str, body: Any = None, timeout: float = 20) -> dict[str, Any] | None:
-        response = _checked(self._http.post(path, json=body, timeout=timeout) if body is not None
-                            else self._http.post(path, timeout=timeout))
+    def _post(self, path: str, body: Any = None, timeout: float = 20,
+              headers: dict[str, str] | None = None) -> dict[str, Any] | None:
+        response = _checked(self._http.post(path, json=body, timeout=timeout, headers=headers) if body is not None
+                            else self._http.post(path, timeout=timeout, headers=headers))
         if response.status_code == 204:
             return None
         parsed: dict[str, Any] = response.json()

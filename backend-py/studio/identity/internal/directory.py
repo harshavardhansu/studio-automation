@@ -14,6 +14,17 @@ _GRANTS = """
             or ra.group_id in (select gm.group_id from group_member gm where gm.tenant_id = :t and gm.user_id = :u))"""
 
 
+_HOLDERS = """
+    select distinct m.user_id
+      from tenant_membership m
+      join app_user u on u.id = m.user_id
+      join role_assignment ra on ra.tenant_id = m.tenant_id
+           and (ra.user_id = m.user_id
+                or ra.group_id in (select gm.group_id from group_member gm
+                                    where gm.tenant_id = m.tenant_id and gm.user_id = m.user_id))
+     where m.tenant_id = :t and m.status = 'ACTIVE' and u.status <> 'DISABLED'"""
+
+
 class DirectoryService:
     """Implements ``MemberDirectory`` and ``RoleDirectory``."""
 
@@ -42,17 +53,17 @@ class DirectoryService:
             g.role_id == role_id and g.workspace_id in (None, workspace_id) for g in self.role_grants(user_id))
 
     def role_holders(self, role_id: UUID, workspace_id: UUID | None) -> list[UUID]:
-        return self._db.scalars("""
-            select distinct m.user_id
-              from tenant_membership m
-              join app_user u on u.id = m.user_id
-              join role_assignment ra on ra.tenant_id = m.tenant_id
-                   and (ra.user_id = m.user_id
-                        or ra.group_id in (select gm.group_id from group_member gm
-                                            where gm.tenant_id = m.tenant_id and gm.user_id = m.user_id))
-             where m.tenant_id = :t and m.status = 'ACTIVE' and u.status <> 'DISABLED'
+        return self._db.scalars(_HOLDERS + """
                and ra.role_id = :r and (ra.workspace_id is null or ra.workspace_id = cast(:w as uuid))""",
                                 t=TenantContext.require(), r=role_id, w=workspace_id)
+
+    def holders(self, permission: Permission, workspace_id: UUID | None) -> list[UUID]:
+        return self._db.scalars(_HOLDERS + """
+               and (ra.workspace_id is null or (:scoped and ra.workspace_id = cast(:w as uuid)))
+               and exists (select 1 from role_permission rp
+                            where rp.role_id = ra.role_id and rp.permission_code = :p)""",
+                                t=TenantContext.require(), p=permission.code, w=workspace_id,
+                                scoped=permission.workspace_scoped)
 
     def role_grants(self, user_id: UUID) -> list[RoleGrant]:
         return [RoleGrant(r["role_id"], r["workspace_id"])

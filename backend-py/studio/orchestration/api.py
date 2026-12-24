@@ -1,5 +1,6 @@
 """The execution lifecycle and the events other modules react to."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
@@ -95,8 +96,19 @@ class ExecutionRunner(Protocol):
     def launch(self, automation_id: UUID, version_number: int, environment_id: UUID, inputs: dict[str, Any]) -> UUID:
         """Starts an execution as the current member, who needs the permission to run the automation."""
 
+    def launch_for(self, member_id: UUID, by: str, automation_id: UUID, version_number: int,
+                   environment_id: UUID | None, inputs: dict[str, Any], key: str) -> UUID:
+        """Starts an execution with the authority of a member who is not here, for example the owner of an alert
+        rule. ``by`` names what started it. The same ``key`` starts it once."""
+
     def outcome(self, execution_id: UUID) -> ExecutionResult:
         """For callers that have authorized the member themselves."""
+
+
+class ExecutionArchive(Protocol):
+    def files(self, execution_id: UUID) -> Iterator[tuple[str, bytes]]:
+        """Everything recorded about an execution: names and contents of files. 404 when the current member may
+        not see it."""
 
 
 class QuestionAssignment(ApiModel):

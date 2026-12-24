@@ -66,6 +66,16 @@ class VaultSecretStore:
     def delete(self, path: str) -> None:
         self._call("DELETE", "metadata", path)
 
+    def state(self) -> str:
+        """For operators: whether the store can be reached and used."""
+        if not self.configured:
+            return "NOT_CONFIGURED"
+        try:
+            status = self._http.get("/v1/sys/health").status_code
+        except httpx.HTTPError:
+            return "UNREACHABLE"
+        return {200: "OK", 429: "STANDBY", 501: "NOT_INITIALIZED", 503: "SEALED"}.get(status, f"HTTP_{status}")
+
     def close(self) -> None:
         self._http.close()
 

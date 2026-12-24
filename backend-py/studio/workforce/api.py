@@ -2,8 +2,10 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Annotated, Any, Protocol
 from uuid import UUID
+
+from pydantic import Field
 
 from studio.shared.models import ApiModel
 
@@ -23,6 +25,14 @@ class WorkerPrincipal:
         return f"worker:{self.name}"
 
 
+class MachineReport(ApiModel):
+    """How the worker's machine is doing."""
+
+    cpu_percent: Annotated[float, Field(ge=0, le=100)] | None = None
+    memory_percent: Annotated[float, Field(ge=0, le=100)] | None = None
+    disk_free_mb: Annotated[int, Field(ge=0)] | None = None
+
+
 class AgentReport(ApiModel):
     """What a worker reports about itself at registration and with every heartbeat."""
 
@@ -32,6 +42,7 @@ class AgentReport(ApiModel):
     host_name: str | None = None
     session_type: str | None = None
     slots: int | None = None
+    machine: MachineReport | None = None
 
 
 class WorkerState(ApiModel):
@@ -52,8 +63,8 @@ class WorkerRegistry(Protocol):
     def current(self) -> WorkerPrincipal:
         """The worker that sent the current request; 401 outside an authenticated worker request."""
 
-    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None) -> WorkerState:
-        """Records a heartbeat and the worker's report; returns its state afterwards."""
+    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None, busy: int) -> WorkerState:
+        """Records a heartbeat, the worker's report and how many slots are ``busy``; returns its state afterwards."""
 
     def state(self, worker_id: UUID) -> WorkerState | None: ...
 

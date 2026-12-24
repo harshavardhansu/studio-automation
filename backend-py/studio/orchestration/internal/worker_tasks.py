@@ -12,7 +12,7 @@ Locks are always taken in this order: execution, task, engine task, worker.
 import hashlib
 import re
 from contextlib import suppress
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -26,6 +26,7 @@ from studio.orchestration.internal.factory import plain_json
 from studio.orchestration.internal.lifecycle import ENGINE, Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.secrets import CredentialDirectory, CredentialMaterial
+from studio.shared import telemetry
 from studio.shared.audit import Actor
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
@@ -47,6 +48,7 @@ class Assignment(ApiModel):
     label: str
     payload: dict[str, Any]
     lease_seconds: int
+    trace_parent: str | None  # W3C trace context, sent back with every request about the task
 
 
 class HeartbeatResponse(ApiModel):
@@ -114,7 +116,8 @@ class EvidenceView(ApiModel):
 
 
 _TASK = """
-    select id, execution_id, wait_key, label, status, worker_id, payload, lease_until, connection_id
+    select id, execution_id, wait_key, label, status, worker_id, payload, lease_until, connection_id, capability,
+           created_at, started_at
       from worker_task where tenant_id = :t and id = :id"""
 _VIEW = f"select {', '.join(WorkerTaskView.model_fields)} from worker_task where tenant_id = :t"
 
@@ -149,7 +152,7 @@ class WorkerTasks:
             for task_id in sorted(renewed):
                 self._tasks.schedule("WORKER_LEASE", worker.tenant_id, task_id, until, _LEASE_PRIORITY)
             abort = [task_id for task_id in dict.fromkeys(running[:100]) if task_id not in renewed]
-            state = self._workers.heartbeat(worker, report)
+            state = self._workers.heartbeat(worker, report, len(renewed))
             ended = self._ended(worker, sessions or [])
         # Apart from the heartbeat, so a problem with a connection cannot make a worker look offline.
         return HeartbeatResponse(worker=state, abort=abort, lease_seconds=self._lease.seconds,
@@ -208,13 +211,16 @@ class WorkerTasks:
             task = self._db.one("""
                 update worker_task set status = 'ASSIGNED', worker_id = :w, assignments = assignments + 1,
                        assigned_at = :now, lease_until = :until
-                 where id = :id returning id, execution_id, label, payload""",
+                 where id = :id returning id, execution_id, label, payload, capability, created_at""",
                                 w=worker.id, now=now, until=now + self._lease, id=task_id)
             self._tasks.schedule("WORKER_LEASE", worker.tenant_id, task_id, now + self._lease, _LEASE_PRIORITY)
             self._workers.event(worker.id, "TASK_ASSIGNED", f"Assigned '{task['label']}'", _references(task),
                                 ENGINE.label)
+            telemetry.WORKER_WAIT.record((now - task["created_at"]).total_seconds(),
+                                         {"studio.capability": task["capability"]})
             return Assignment(task_id=task_id, execution_id=task["execution_id"], label=task["label"],
-                              payload=task["payload"], lease_seconds=self._lease.seconds)
+                              payload=task["payload"], lease_seconds=self._lease.seconds,
+                              trace_parent=self._lifecycle.get(task["execution_id"]).trace_parent)
 
     def _same_worker(self, worker: WorkerPrincipal, task: Row) -> bool:
         """Checks again while no other worker can take a task of the same session."""
@@ -375,6 +381,7 @@ class WorkerTasks:
             update worker_task set status = :s, result = cast(:r as jsonb), finished_at = :now, lease_until = null
              where id = :id""", s=status, r=resolution, now=now, id=task["id"])
         self._tasks.cancel("WORKER_LEASE", task["id"])
+        self._db.after_commit(lambda: _measure(e, task, worker_name, status, now))
         if self._db.execute("""
                 update execution_wait set status = 'RESOLVED', resolution = cast(:r as jsonb), resolved_at = :now
                  where tenant_id = :t and execution_id = :e and wait_key = :k and status = 'PENDING'""",
@@ -439,6 +446,14 @@ class WorkerTasks:
             raise not_found("Execution")
         self._access.require(Permission.EXECUTION_READ, e.workspace_id)
         return e
+
+
+def _measure(e: Execution, task: Row, worker_name: str, status: str, end: datetime) -> None:
+    kind = {"studio.capability": task["capability"], "studio.status": status}
+    telemetry.WORKER_TASK.record((end - task["started_at"]).total_seconds(), kind)
+    telemetry.completed("worker task", e.trace_parent, task["started_at"], end, status != "SUCCEEDED",
+                        tenant_id=str(e.tenant_id), execution_id=str(e.id), task_id=str(task["id"]),
+                        capability=task["capability"], worker=worker_name, status=status)
 
 
 def _references(task: Row) -> dict[str, str]:

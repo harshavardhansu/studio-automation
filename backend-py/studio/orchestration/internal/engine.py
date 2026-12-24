@@ -9,6 +9,7 @@ works under the subject's row lock and decides from stored state.
 import logging
 import socket
 import threading
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,7 @@ from psycopg.errors import DeadlockDetected
 
 from studio.orchestration.internal.lifecycle import Clock
 from studio.orchestration.internal.tasks import EngineTasks, Kind, Task
+from studio.shared import telemetry
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.settings import EngineSettings
@@ -114,19 +116,35 @@ class Engine:
         return total
 
     def _process(self, task: Task) -> None:
-        with TenantContext.run_as(task.tenant_id):
-            try:
-                self._handle(task)
-                self._tasks.release(task.id, self.node_id)
-            except Exception as e:
-                message = f"{type(e).__name__}: {e}"[:2000]
-                log.warning("Engine task %s for %s failed (attempt %d)", task.kind, task.subject_id, task.attempts + 1,
-                            exc_info=True)
-                if task.kind == "ADVANCE" and self._give_up(task, message):
-                    self._tasks.drop(task.id)
-                    return
-                delay = min(MAX_RETRY_DELAY, 2 ** min(task.attempts + 1, 20))
-                self._tasks.failed(task.id, self.node_id, message, self._now() + timedelta(seconds=delay))
+        kind, begin = {"studio.kind": task.kind}, time.perf_counter()
+        telemetry.ENGINE_DELAY.record(max(0, (self._now() - task.due_at).total_seconds()), kind)
+        with TenantContext.run_as(task.tenant_id), telemetry.span(
+                f"engine {task.kind.lower()}", self._trace_parent(task), tenant_id=str(task.tenant_id),
+                subject_id=str(task.subject_id), attempt=task.attempts + 1):
+            self._attempt(task)
+        telemetry.ENGINE_TASK.record(time.perf_counter() - begin, kind)
+
+    def _trace_parent(self, task: Task) -> str | None:
+        """Work on an execution belongs to the trace of the request that created it."""
+        if task.kind not in ("ADVANCE", "TIMEOUT") or not telemetry.enabled():
+            return None
+        found: str | None = self._db.scalar("select trace_parent from execution where id = :id", id=task.subject_id)
+        return found
+
+    def _attempt(self, task: Task) -> None:
+        try:
+            self._handle(task)
+            self._tasks.release(task.id, self.node_id)
+        except Exception as e:
+            telemetry.failed(e)
+            message = f"{type(e).__name__}: {e}"[:2000]
+            log.warning("Engine task %s for %s failed (attempt %d)", task.kind, task.subject_id, task.attempts + 1,
+                        exc_info=True)
+            if task.kind == "ADVANCE" and self._give_up(task, message):
+                self._tasks.drop(task.id)
+                return
+            delay = min(MAX_RETRY_DELAY, 2 ** min(task.attempts + 1, 20))
+            self._tasks.failed(task.id, self.node_id, message, self._now() + timedelta(seconds=delay))
 
     def _handle(self, task: Task) -> None:
         for _ in range(2):

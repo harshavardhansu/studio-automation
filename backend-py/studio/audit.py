@@ -1,22 +1,33 @@
 """Audit history: an append-only, hash-chained log per tenant and one for the platform."""
 
+import csv
 import hashlib
+import io
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 
-from studio.identity import AccessControl, Permission
-from studio.shared.audit import AuditRecord
+from studio.identity import AccessControl, CurrentUserProvider, Permission
+from studio.shared.audit import AuditPublisher, AuditRecord
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.events import EventBus
 from studio.shared.models import ApiModel, Page, Timestamp, iso_instant, safe_paging
 
 GENESIS = "0" * 64
+PART = 1000  # entries verified at a time in the background
+# Actions that change who may do what, or how the platform is guarded. Denials count too.
+SECURITY = ("^(ACCESS|MEMBER|ROLE|GROUP|CREDENTIAL|RELEASE|RETENTION|PACKAGE|TENANT|PLATFORM_ADMIN|AUDIT|SIGN_IN)_"
+            "|^EXECUTION_(POLICY|HOLD)|^ENVIRONMENT_(RULES|STOPPED|RESUMED)|^USER_IDENTITY"
+            "|^WORKER_(REGISTERED|REGISTRATION|REVOKED|QUARANTINED|RELEASED)")
+_EXPORTED = ("chain_seq", "occurred_at", "actor_label", "action", "resource_type", "resource_id", "outcome", "details",
+             "client_ip", "id", "actor_user_id", "prev_hash", "hash")
 
 
 def event_hash(event: Row) -> str:
@@ -110,9 +121,61 @@ class AuditLog:
             return Verification(valid=False, events_checked=len(events), first_invalid_seq=seq, problem=problem)
         return Verification(valid=True, events_checked=len(events))
 
-    def search(self, page: int, size: int, *, from_: datetime | None = None, to: datetime | None = None,
-               **equals: Any) -> Page[AuditEventView]:
-        page, size = safe_paging(page, size)
+    def check_part(self) -> str | None:
+        """Verifies the next part of the current tenant's chain, over and over, and that its end is still the one
+        seen last: shortening or rewriting the history shows, not only a changed entry. Returns the problem."""
+        key = _chain_key(TenantContext.current())
+        with self._db.tx():
+            mark = self._db.optional("select * from audit_checkpoint where tenant_id = :t for update",
+                                     t=TenantContext.require()) or {"checked_seq": 0, "checked_hash": GENESIS,
+                                                                    "head_seq": 0, "head_hash": GENESIS}
+            for seq, expected in ((mark["head_seq"], mark["head_hash"]), (mark["checked_seq"], mark["checked_hash"])):
+                if seq and self._db.scalar("select hash from audit_event where chain_key = :k and chain_seq = :s",
+                                           k=key, s=seq) != expected:
+                    return f"Entry {seq} is missing or was replaced."
+            previous, last = mark["checked_hash"], mark["checked_seq"]
+            events = self._db.all("""select * from audit_event where chain_key = :k and chain_seq > :s
+                                     order by chain_seq limit :n""", k=key, s=last, n=PART)
+            for event in events:
+                if (
+                    event["chain_seq"] != last + 1
+                    or event["prev_hash"] != previous
+                    or event_hash(event) != event["hash"]
+                ):
+                    return f"Entry {event['chain_seq']} does not match its checksum or the entry before it."
+                previous, last = event["hash"], event["chain_seq"]
+            head = self._db.optional(
+                "select chain_seq, hash from audit_event where chain_key = :k order by chain_seq desc limit 1", k=key
+            ) or {"chain_seq": 0, "hash": GENESIS}
+            if len(events) < PART:
+                previous, last = GENESIS, 0  # at the end: begin again
+            self._db.execute(
+                """
+                insert into audit_checkpoint (tenant_id, checked_seq, checked_hash, head_seq, head_hash)
+                values (:t, :s, :h, :hs, :hh)
+                on conflict (tenant_id) do update set checked_seq = excluded.checked_seq,
+                    checked_hash = excluded.checked_hash, head_seq = excluded.head_seq,
+                    head_hash = excluded.head_hash""",
+                t=TenantContext.require(),
+                s=last,
+                h=previous,
+                hs=head["chain_seq"],
+                hh=head["hash"],
+            )
+        return None
+
+    def export(self, **filters: Any) -> Iterator[Row]:
+        """All matching events, oldest first, read in parts."""
+        where, params = self._where(**filters)
+        last = 0
+        while rows := self._db.all(f"""select * from audit_event where {where} and chain_seq > :last
+                                       order by chain_seq limit 2000""", **params, last=last):
+            yield from rows
+            last = rows[-1]["chain_seq"]
+
+    @staticmethod
+    def _where(*, from_: datetime | None = None, to: datetime | None = None, text: str | None = None,
+               security: bool = False, **equals: Any) -> tuple[str, dict[str, Any]]:
         params = {name: value for name, value in equals.items() if value is not None}
         where = "chain_key = :key" + "".join(f" and {name} = :{name}" for name in params)
         if from_ is not None:
@@ -121,7 +184,18 @@ class AuditLog:
         if to is not None:
             where += " and occurred_at < :to_time"
             params["to_time"] = to
-        params["key"] = _chain_key(TenantContext.current())
+        if text:
+            where += (" and concat_ws(' ', actor_label, action, resource_type, resource_id, details, client_ip)"
+                      " ilike :like")
+            params["like"] = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        if security:
+            where += " and (outcome <> 'SUCCESS' or action ~ :security)"
+            params["security"] = SECURITY
+        return where, {**params, "key": _chain_key(TenantContext.current())}
+
+    def search(self, page: int, size: int, **filters: Any) -> Page[AuditEventView]:
+        page, size = safe_paging(page, size)
+        where, params = self._where(**filters)
         with self._db.tx(readonly=True):
             total = self._db.scalar(f"select count(*) from audit_event where {where}", **params)
             rows = self._db.all(
@@ -148,16 +222,57 @@ def platform_routes(router: APIRouter, log: AuditLog, access: AccessControl) -> 
         return log.verify_current_chain()
 
 
-def tenant_routes(router: APIRouter, log: AuditLog, access: AccessControl) -> None:
+def _csv(rows: Iterator[Row]) -> Iterator[str]:
+    """Text that a spreadsheet would take for a formula gets an apostrophe."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(_EXPORTED)
+    for row in rows:
+        values = [iso_instant(row["occurred_at"]) if c == "occurred_at" else str(row[c] if row[c] is not None else "")
+                  for c in _EXPORTED]
+        writer.writerow([f"'{v}" if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v for v in values])
+        if buffer.tell() > 64_000:
+            yield buffer.getvalue()
+            buffer.seek(0)
+            buffer.truncate()
+    yield buffer.getvalue()
+
+
+def _json_lines(rows: Iterator[Row]) -> Iterator[str]:
+    """Every field that a hash covers, so the chain can be checked without the platform."""
+    for row in rows:
+        yield json.dumps({**{c: row[c] for c in ("chain_key", *_EXPORTED)},
+                          "occurred_at": iso_instant(row["occurred_at"])}, default=str, ensure_ascii=False) + "\n"
+
+
+def tenant_routes(router: APIRouter, log: AuditLog, access: AccessControl, current_user: CurrentUserProvider,
+                  audit: AuditPublisher) -> None:
+    def filters(action: str | None = None, resourceType: str | None = None, resourceId: str | None = None,
+                actorUserId: UUID | None = None, outcome: Literal["SUCCESS", "DENIED", "FAILURE"] | None = None,
+                from_: Annotated[AwareDatetime | None, Query(alias="from")] = None, to: AwareDatetime | None = None,
+                q: Annotated[str | None, Query(max_length=200)] = None, security: bool = False) -> dict[str, Any]:
+        """``q``: text in the actor, action, resource or details. ``security``: only security-relevant events."""
+        return {"from_": from_, "to": to, "text": _clean(q), "security": security, "action": _clean(action),
+                "resource_type": _clean(resourceType), "resource_id": _clean(resourceId),
+                "actor_user_id": actorUserId, "outcome": outcome}
+
+    Filters = Annotated[dict[str, Any], Depends(filters)]
+
     @router.get("/audit-events")
-    def tenant_events(action: str | None = None, resourceType: str | None = None, resourceId: str | None = None,
-                      actorUserId: UUID | None = None,
-                      outcome: Literal["SUCCESS", "DENIED", "FAILURE"] | None = None,
-                      from_: Annotated[AwareDatetime | None, Query(alias="from")] = None,
-                      to: AwareDatetime | None = None, page: int = 0, size: int = 50) -> Page[AuditEventView]:
+    def tenant_events(chosen: Filters, page: int = 0, size: int = 50) -> Page[AuditEventView]:
         access.require(Permission.AUDIT_READ)
-        return log.search(page, size, from_=from_, to=to, action=_clean(action), resource_type=_clean(resourceType),
-                          resource_id=_clean(resourceId), actor_user_id=actorUserId, outcome=outcome)
+        return log.search(page, size, **chosen)
+
+    @router.get("/audit-events/export")
+    def export_events(chosen: Filters, format: Literal["csv", "jsonl"] = "csv") -> StreamingResponse:
+        access.require(Permission.AUDIT_READ)
+        audit.record_independently(TenantContext.require(), current_user.get().actor, "AUDIT_EXPORTED", "audit", None,
+                                   "SUCCESS", {"format": format, **{k.rstrip("_"): str(v) for k, v in chosen.items()
+                                                                    if v}})
+        rows = log.export(**chosen)
+        return StreamingResponse(_csv(rows) if format == "csv" else _json_lines(rows),
+                                 media_type="text/csv" if format == "csv" else "application/x-ndjson",
+                                 headers={"Content-Disposition": f'attachment; filename="audit.{format}"'})
 
     @router.get("/audit-events/verification")
     def verify_tenant() -> Verification:

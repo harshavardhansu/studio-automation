@@ -5,12 +5,13 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from studio.connections import ConnectionFailed
+from studio.controlcenter import ReleaseDecided, ReleaseRequested
 from studio.identity import CurrentUserProvider, MemberAdded, RoleAssigned
 from studio.orchestration import ApprovalRequested, ExecutionFinished, ExecutionStatus
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.errors import not_found
-from studio.shared.events import EventBus
+from studio.shared.events import EventBus, Notice
 from studio.shared.models import ApiModel, Page, Timestamp, safe_paging
 
 
@@ -44,6 +45,9 @@ class NotificationProducer:
         events.subscribe(ExecutionFinished, self._execution_finished)
         events.subscribe(ApprovalRequested, self._approval_requested)
         events.subscribe(ConnectionFailed, self._connection_failed)
+        events.subscribe(ReleaseRequested, self._release_requested)
+        events.subscribe(ReleaseDecided, self._release_decided)
+        events.subscribe(Notice, self._notice)
 
     def _member_added(self, event: MemberAdded) -> None:
         self._insert(event.tenant_id, event.user_id, "ACCESS", "INFO", f"You were added to {event.tenant_name}",
@@ -75,8 +79,23 @@ class NotificationProducer:
                          f"The connection {event.name} stopped working", event.message, "connection",
                          event.connection_id)
 
+    def _release_requested(self, event: ReleaseRequested) -> None:
+        for user_id in event.approver_user_ids:
+            self._insert(event.tenant_id, user_id, "RELEASE", "INFO", f"Release to approve: {event.title}",
+                         f"Asked for by {event.requested_by}.", "release", event.release_id)
+
+    def _release_decided(self, event: ReleaseDecided) -> None:
+        word = "released" if event.approved else "rejected"
+        self._insert(event.tenant_id, event.requester_user_id, "RELEASE", "INFO" if event.approved else "WARNING",
+                     f"{event.title}: {word}", f"By {event.decided_by}. {event.comment}".strip(), "release",
+                     event.release_id)
+
+    def _notice(self, n: Notice) -> None:
+        for user_id in n.user_ids:
+            self._insert(n.tenant_id, user_id, n.category, n.severity, n.title, n.body, n.resource_type, n.resource_id)
+
     def _insert(self, tenant_id: UUID, user_id: UUID, category: str, severity: str, title: str, body: str,
-                resource_type: str, resource_id: UUID) -> None:
+                resource_type: str, resource_id: UUID | str) -> None:
         self._db.execute("""
             insert into notification (tenant_id, recipient_user_id, category, severity, title, body, resource_type,
                                       resource_id)

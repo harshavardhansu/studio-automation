@@ -196,6 +196,11 @@ class AutomationService:
                 raise not_found("Automation version")
             if version.status == "RETIRED":
                 raise conflict("This version is already retired.")
+            if self._db.scalar("""
+                    select exists (select 1 from release where tenant_id = :t and automation_id = :a
+                                      and version_number = :n and status in ('REQUESTED', 'ACTIVE'))""",
+                               t=TenantContext.require(), a=automation_id, n=version.version_number):
+                raise conflict("This version is released, or its release was asked for. Withdraw that first.")
             self._db.execute("update automation_version set status = 'RETIRED', updated_at = now() where id = :id",
                              id=version_id)
             self._audit.record(self._current_user.get().actor, "AUTOMATION_VERSION_RETIRED", "automation",

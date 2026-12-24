@@ -52,7 +52,8 @@ class Migration:
     def __init__(self, studio: Studio) -> None:
         self.studio = studio
         self.id = studio.post("/migration-projects", {"name": "Sales bots", "targetProjectId": studio.project})["id"]
-        self.environments = {kind: studio.post("/environments", {"name": kind.title(), "type": kind})["id"]
+        self.environments = {kind: studio.post("/environments", {"name": kind.title(), "type": kind,
+                                                                  "releaseRequired": False})["id"]
                              for kind in ("TEST", "PRODUCTION")}
 
     def upload(self, content: bytes, name: str = "export.zip", expected: int = 201, project: str | None = None) -> Any:

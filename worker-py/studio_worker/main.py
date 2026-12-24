@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psutil
 
 from studio_worker import __version__, applications, documents, dpapi, folders
 from studio_worker.agent import Agent
@@ -64,7 +65,14 @@ def describe(home: Path, slots: int, session: str | None) -> dict[str, Any]:
                          *(c.capability for c in CONNECTORS.values()), *desktop],
         "agentVersion": __version__, "os": f"{platform.system()} {platform.version()} ({platform.machine()})",
         "hostName": socket.gethostname(), "slots": min(max(slots, 1), 16),
-        "sessionType": "ATTENDED" if attended else "UNATTENDED"}
+        "sessionType": "ATTENDED" if attended else "UNATTENDED", "machine": machine(home)}
+
+
+def machine(home: Path) -> dict[str, Any]:
+    """How the machine is doing: processor since the last report, memory, and space where the worker's files are."""
+    place = next(p for p in (home, *home.parents) if p.exists())
+    return {"cpuPercent": psutil.cpu_percent(), "memoryPercent": psutil.virtual_memory().percent,
+            "diskFreeMb": psutil.disk_usage(str(place)).free // 1024**2}
 
 
 def register(home: Path, server: str, key: str) -> None:

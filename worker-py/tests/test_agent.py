@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 
-from studio_worker import dpapi
+from studio_worker import dpapi, main
 from studio_worker.agent import Agent
 from studio_worker.config import WorkerConfig
 from studio_worker.control_plane import ApiError, ControlPlane
@@ -27,6 +27,7 @@ class Server:
         self.tasks = list(tasks)
         self.result_failures = result_failures
         self.calls: list[tuple[str, Any]] = []
+        self.traces: list[tuple[str, str | None]] = []
         self.abort: list[str] = []
         self.refuse_outputs = self.no_credential = False
         self.checks: list[dict[str, Any]] = []
@@ -42,6 +43,7 @@ class Server:
         name = request.url.path.rsplit("/", 1)[1]
         is_json = request.headers.get("content-type") == "application/json"
         self.calls.append((name, json.loads(request.content) if is_json else request.content))
+        self.traces.append((name, request.headers.get("traceparent")))
         if name == "claim":
             if self.tasks:
                 return httpx.Response(200, json=self.tasks.pop(0))
@@ -94,6 +96,20 @@ def test_a_task_is_started_run_and_reported_with_its_evidence() -> None:
     assert server.sent("evidence") == [b"png", b"a\nb"]
     assert server.sent("result") == [{"status": "SUCCEEDED", "outputs": {"n": 1}, "errorCode": None,
                                       "errorMessage": None, "infrastructureFailure": False}]
+
+
+def test_requests_about_a_task_belong_to_its_trace() -> None:
+    parent = "00-" + "a" * 32 + "-" + "b" * 16 + "-01"
+    server = Server({**task(), "traceParent": parent})
+    work(server, lambda payload, context: Result({"n": 1}, evidence=[Evidence("SCREENSHOT", "final", b"png")]))
+    traces = dict(server.traces)
+    assert {traces[name] for name in ("start", "evidence", "result")} == {parent}
+    assert traces["claim"] is None and traces["heartbeat"] is None
+
+
+def test_the_worker_reports_how_its_machine_is_doing(tmp_path: Path) -> None:
+    machine = main.describe(tmp_path / "not-there-yet", 1, "unattended")["machine"]
+    assert 0 <= machine["cpuPercent"] <= 100 and 0 < machine["memoryPercent"] <= 100 and machine["diskFreeMb"] > 0
 
 
 def test_running_tasks_are_reported_and_cancelled_on_request() -> None:

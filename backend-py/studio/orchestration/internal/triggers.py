@@ -95,6 +95,7 @@ class TriggerView(ApiModel):
     created_at: Timestamp
     updated_at: Timestamp
     version: int
+    problem: str | None  # why it would not start anything now
 
 
 class TriggerEventView(ApiModel):
@@ -105,7 +106,7 @@ class TriggerEventView(ApiModel):
     occurred_at: Timestamp
 
 
-_COLUMNS = ", ".join(TriggerView.model_fields.keys() - {"automation_name", "source_automation_name"})
+_COLUMNS = ", ".join(TriggerView.model_fields.keys() - {"automation_name", "source_automation_name", "problem"})
 _SELECT = f"select {_COLUMNS} from automation_trigger where tenant_id = :t"
 
 
@@ -315,7 +316,7 @@ class TriggerService:
             self._schedule(trigger_id, following)
 
     def _launch(self, t: Row, fire_time: datetime, late: bool, now: datetime) -> None:
-        if problem := self._owner_problem(t):
+        if problem := self._owner_problem(t) or self._stopped(t):
             self._event(t["id"], "FAILED", problem, now, fire_time)
             return
         owner = self._members.active_member_email(t["owner_user_id"])
@@ -335,6 +336,16 @@ class TriggerService:
             return "The trigger's owner no longer holds execution:run for the workspace."
         return None
 
+    def _stopped(self, t: Row) -> str | None:
+        place = self._directory.environment(t["environment_id"]) if t["environment_id"] else None
+        return f"New executions are stopped in '{place.name}': {place.stopped_reason}" if place and place.stopped \
+            else None
+
+    def _problem(self, t: Row) -> str | None:
+        automation = self._directory.automation(t["automation_id"])
+        return self._owner_problem(t) or (self._factory.blocked(
+            automation, t["version_number"], t["environment_id"], t["owner_user_id"]) if automation else None)
+
     def _execution_finished(self, event: ExecutionFinished) -> None:
         """Completion triggers start in the transaction that ended the source execution."""
         triggers = self._db.all(_SELECT + """
@@ -344,7 +355,7 @@ class TriggerService:
             return
         source, now = self._lifecycle.get(event.execution_id), self._lifecycle.now()
         for t in triggers:
-            problem = self._owner_problem(t)
+            problem = self._owner_problem(t) or self._stopped(t)
             if source.chain_depth >= MAX_CHAIN_DEPTH:
                 problem = (f"Not started: completion chains stop at depth {MAX_CHAIN_DEPTH} (source execution "
                            f"{source.id})")
@@ -390,7 +401,8 @@ class TriggerService:
         ids = {r[c] for r in rows for c in ("automation_id", "source_automation_id") if r[c]}
         names = self._directory.automation_names(ids)
         return [TriggerView(**r, automation_name=names.get(r["automation_id"], "Automation"),
-                            source_automation_name=names.get(r["source_automation_id"])) for r in rows]
+                            source_automation_name=names.get(r["source_automation_id"]), problem=self._problem(r))
+                for r in rows]
 
 
 def _zone(name: str | None) -> Any:

@@ -10,6 +10,7 @@ from studio.controlcenter import AutomationDirectory
 from studio.orchestration.api import ExecutionFinished, ExecutionStatus
 from studio.orchestration.internal import worker_waits
 from studio.orchestration.internal.tasks import EngineTasks
+from studio.shared import telemetry
 from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
@@ -68,6 +69,9 @@ class Execution:
     updated_at: datetime
     replays: int
     next_step_seq: int
+    trace_parent: str | None
+    hold_reason: str | None
+    purged_at: datetime | None
 
 
 EXECUTION_COLUMNS = ", ".join(f.name for f in fields(Execution))
@@ -172,7 +176,18 @@ class ExecutionLifecycle:
             **({"errorCode": str(error["code"])} if error else {})})
         self._events.publish(ExecutionFinished(e.tenant_id, e.id, e.automation_id, self.automation_name(e),
                                                e.version_number, to, message, e.run_as_user_id))
+        self._db.after_commit(lambda: self._measure(ended))
         return ended
+
+    @staticmethod
+    def _measure(e: Execution) -> None:
+        assert e.ended_at is not None
+        kind = {"studio.status": str(e.status), "studio.trigger": e.trigger_type}
+        telemetry.EXECUTIONS.add(1, kind)
+        telemetry.EXECUTION_TIME.record((e.ended_at - e.created_at).total_seconds(), kind)
+        telemetry.completed("execution", e.trace_parent, e.created_at, e.ended_at,
+                            e.status != ExecutionStatus.SUCCEEDED, tenant_id=str(e.tenant_id), execution_id=str(e.id),
+                            automation_id=str(e.automation_id), version=e.version_number, status=str(e.status))
 
     def automation_name(self, e: Execution) -> str:
         automation = self._directory.automation(e.automation_id)

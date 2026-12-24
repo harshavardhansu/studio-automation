@@ -24,7 +24,7 @@ from studio.shared.db import Database, Row
 from studio.shared.errors import ApiError, bad_request, conflict, not_found, stale_version
 from studio.shared.models import ApiModel, Timestamp
 from studio.shared.settings import WorkforceSettings
-from studio.workforce.api import AgentReport, WorkerPrincipal, WorkerState
+from studio.workforce.api import AgentReport, MachineReport, WorkerPrincipal, WorkerState
 
 QUARANTINE_AFTER_FAILURES = 3
 REGISTRATION_KEY_VALIDITY = timedelta(hours=1)
@@ -57,6 +57,7 @@ class WorkerView(ApiModel):
     host_name: str | None
     session_type: str | None
     slots: int
+    machine: MachineReport
     registered_at: Timestamp | None
     heartbeat_at: Timestamp | None
     created_at: Timestamp
@@ -91,8 +92,8 @@ class Registration(ApiModel):
 
 _SELECT = """
     select id, name, description, pool, status as registration, maintenance, quarantined, quarantine_reason,
-           consecutive_failures, capabilities, agent_version, os, host_name, session_type, slots, registered_at,
-           heartbeat_at, created_at, updated_at, version
+           consecutive_failures, capabilities, agent_version, os, host_name, session_type, slots, machine,
+           registered_at, heartbeat_at, created_at, updated_at, version
       from worker where tenant_id = :t"""
 
 
@@ -317,17 +318,30 @@ class WorkerService:
             raise _unauthorized("Worker credentials are required.")
         return worker
 
-    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None) -> WorkerState:
+    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None, busy: int) -> WorkerState:
         with self._db.tx():
             now, clean = self._now(), self._clean_report(report)
             before = self._worker(worker.id)
             self._store_report(worker.id, clean, now)
-            if not self._online(before.heartbeat_at):
+            if before.heartbeat_at and self._online(before.heartbeat_at):
+                self._count_usage(worker.id, (now - before.heartbeat_at).total_seconds(), clean["slots"], busy, now)
+            else:
                 self.event(worker.id, "ONLINE", f"Online from {clean['host']}, agent {clean['version']}",
                            {"capabilities": clean["capabilities"], "sessionType": clean["session"]}, worker.label)
             state = self.state(worker.id)
             assert state is not None
             return state
+
+    def _count_usage(self, worker_id: UUID, seconds: float, slots: int, busy: int, now: datetime) -> None:
+        """The time since the last heartbeat counts for the hour in which it ends."""
+        self._db.execute("""
+            insert into worker_usage (tenant_id, worker_id, hour, slot_seconds, busy_seconds)
+            values (:t, :w, date_trunc('hour', cast(:now as timestamptz)), :slots, :busy)
+            on conflict (tenant_id, worker_id, hour) do update
+               set slot_seconds = worker_usage.slot_seconds + excluded.slot_seconds,
+                   busy_seconds = worker_usage.busy_seconds + excluded.busy_seconds""",
+                         t=TenantContext.require(), w=worker_id, now=now, slots=round(seconds * slots),
+                         busy=round(seconds * min(busy, slots)))
 
     def state(self, worker_id: UUID) -> WorkerState | None:
         row = self._db.optional(_SELECT + " and id = :id", t=TenantContext.require(), id=worker_id)
@@ -369,7 +383,8 @@ class WorkerService:
     def _store_report(self, worker_id: UUID, r: dict[str, Any], now: datetime) -> None:
         self._db.execute("""
             update worker set capabilities = cast(:capabilities as text[]), agent_version = :version, os = :os,
-                   host_name = :host, session_type = :session, slots = :slots, heartbeat_at = :now
+                   host_name = :host, session_type = :session, slots = :slots, machine = cast(:machine as jsonb),
+                   heartbeat_at = :now
              where tenant_id = :t and id = :id""", now=now, t=TenantContext.require(), id=worker_id, **r)
 
     def _clean_report(self, r: AgentReport | None) -> dict[str, Any]:
@@ -388,6 +403,7 @@ class WorkerService:
         capabilities = dict.fromkeys(c for c in r.capabilities or [] if c and _CAPABILITY.fullmatch(c))
         return {"capabilities": list(capabilities)[:32], "version": version, "os": (r.os or "").strip()[:200],
                 "host": (r.host_name or "").strip()[:200], "slots": min(max(r.slots or 1, 1), 16),
+                "machine": (r.machine or MachineReport()).model_dump_json(by_alias=True, exclude_none=True),
                 "session": "ATTENDED" if r.session_type == "ATTENDED" else "UNATTENDED"}
 
     def _worker(self, worker_id: UUID) -> WorkerView:

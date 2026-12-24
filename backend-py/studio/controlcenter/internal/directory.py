@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from uuid import UUID
 
-from studio.controlcenter.api import AutomationRef, WorkflowVersion
+from studio.controlcenter.api import AutomationRef, EnvironmentRef, WorkflowVersion
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 
@@ -34,15 +34,23 @@ class AutomationDirectoryService:
         row = self._db.optional(_VERSION + " and v.id = :id", t=TenantContext.require(), id=version_id)
         return WorkflowVersion(**row) if row else None
 
-    def environment_status(self, environment_id: UUID) -> str | None:
-        status: str | None = self._db.scalar("select status from environment where tenant_id = :t and id = :id",
-                                             t=TenantContext.require(), id=environment_id)
-        return status
+    def environment(self, environment_id: UUID) -> EnvironmentRef | None:
+        row = self._db.optional("""
+            select id, name, type, status, release_required, approvals_required, runner_role_ids, stopped,
+                   stopped_reason
+              from environment where tenant_id = :t and id = :id""", t=TenantContext.require(), id=environment_id)
+        return EnvironmentRef(**row) if row else None
 
-    def environment_type(self, environment_id: UUID) -> str | None:
-        kind: str | None = self._db.scalar("select type from environment where tenant_id = :t and id = :id",
-                                           t=TenantContext.require(), id=environment_id)
-        return kind
+    def environment_required(self) -> bool:
+        return bool(self._db.scalar("select environment_required from execution_policy where tenant_id = :t",
+                                    t=TenantContext.require()))
+
+    def released_version(self, automation_id: UUID, environment_id: UUID) -> int | None:
+        number: int | None = self._db.scalar("""
+            select version_number from release
+             where tenant_id = :t and automation_id = :a and environment_id = :e and status = 'ACTIVE'""",
+                                             t=TenantContext.require(), a=automation_id, e=environment_id)
+        return number
 
     def latest_published_version(self, automation_id: UUID) -> int | None:
         number: int | None = self._db.scalar("""

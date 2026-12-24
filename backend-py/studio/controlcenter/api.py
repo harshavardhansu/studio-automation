@@ -1,7 +1,7 @@
 """The Control Center's public contracts."""
 
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -34,6 +34,21 @@ class WorkflowVersion:
     definition: Any
 
 
+@dataclass(frozen=True)
+class EnvironmentRef:
+    """An environment with its rules (ADR-0017). ``type``: DEVELOPMENT, TEST, STAGING or PRODUCTION."""
+
+    id: UUID
+    name: str
+    type: str
+    status: str
+    release_required: bool
+    approvals_required: int
+    runner_role_ids: list[UUID]
+    stopped: bool
+    stopped_reason: str
+
+
 class AutomationDirectory(Protocol):
     """Read access to automations and their published versions for other modules. Lookups are
     limited to the current tenant and do not check the current user's permissions; callers
@@ -46,10 +61,13 @@ class AutomationDirectory(Protocol):
 
     def version_by_id(self, version_id: UUID) -> WorkflowVersion | None: ...
 
-    def environment_status(self, environment_id: UUID) -> str | None: ...
+    def environment(self, environment_id: UUID) -> EnvironmentRef | None: ...
 
-    def environment_type(self, environment_id: UUID) -> str | None:
-        """DEVELOPMENT, TEST, STAGING or PRODUCTION."""
+    def environment_required(self) -> bool:
+        """Whether every execution needs an environment."""
+
+    def released_version(self, automation_id: UUID, environment_id: UUID) -> int | None:
+        """The version that may run in an environment that needs releases."""
 
     def latest_published_version(self, automation_id: UUID) -> int | None: ...
 
@@ -82,3 +100,51 @@ class AutomationAuthor(Protocol):
 
     def accept(self, automation_id: UUID, version_number: int | None) -> None:
         """Records which version may run in production; None withdraws the acceptance. The caller authorizes."""
+
+
+@dataclass(frozen=True)
+class LiveVersionChanged:
+    """Another version of an automation is now released for an environment; None: no version. ``follow``: the
+    triggers and queues that change to it, None for all of them. Listeners note in ``moved`` what they changed."""
+
+    automation_id: UUID
+    environment_id: UUID
+    version_number: int | None
+    follow: set[UUID] | None
+    moved: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EnvironmentOpened:
+    """The rules of an environment changed, so work that waited because of them may go on."""
+
+    environment_id: UUID
+
+
+@dataclass(frozen=True)
+class VersionsInUse:
+    """Asks which versions run regularly in an environment. Listeners fill in ``versions``, the newest of each
+    automation."""
+
+    environment_id: UUID
+    versions: dict[UUID, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ReleaseRequested:
+    tenant_id: UUID
+    release_id: UUID
+    title: str
+    requested_by: str
+    approver_user_ids: list[UUID]
+
+
+@dataclass(frozen=True)
+class ReleaseDecided:
+    tenant_id: UUID
+    release_id: UUID
+    title: str
+    approved: bool
+    decided_by: str
+    comment: str
+    requester_user_id: UUID

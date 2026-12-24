@@ -49,6 +49,14 @@ class Permission(Enum):
     MIGRATION_READ = ("migration:read", True)
     MIGRATION_MANAGE = ("migration:manage", True)
     MIGRATION_ACCEPT = ("migration:accept", True)
+    RELEASE_REQUEST = ("release:request", True)
+    RELEASE_APPROVE = ("release:approve", True)
+    MONITOR_READ = ("monitor:read", True)
+    MONITOR_MANAGE = ("monitor:manage", True)
+    INSIGHT_READ = ("insight:read", True)
+    INSIGHT_MANAGE = ("insight:manage", True)
+    GOVERNANCE_READ = ("governance:read", False)
+    GOVERNANCE_MANAGE = ("governance:manage", False)
 
     def __init__(self, code: str, workspace_scoped: bool) -> None:
         self.code = code
@@ -132,6 +140,9 @@ class MemberDirectory(Protocol):
 
     def role_holders(self, role_id: UUID, workspace_id: UUID | None) -> list[UUID]: ...
 
+    def holders(self, permission: Permission, workspace_id: UUID | None) -> list[UUID]:
+        """Active members with a permission."""
+
     def role_grants(self, user_id: UUID) -> list[RoleGrant]: ...
 
 
@@ -141,6 +152,11 @@ class RoleDirectory(Protocol):
 
     def role_names(self) -> dict[str, UUID]:
         """The roles the current tenant can use, by name."""
+
+
+@dataclass(frozen=True)
+class TenantCreated:
+    tenant_id: UUID
 
 
 @dataclass(frozen=True)

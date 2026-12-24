@@ -3,6 +3,7 @@ history, durable waits, work queues, schedules and completion triggers, and the 
 
 from studio.orchestration.api import (
     ApprovalRequested,
+    ExecutionArchive,
     ExecutionFinished,
     ExecutionReader,
     ExecutionResult,
@@ -13,5 +14,5 @@ from studio.orchestration.api import (
     QuestionSource,
 )
 
-__all__ = ["ApprovalRequested", "ExecutionFinished", "ExecutionReader", "ExecutionResult", "ExecutionRunner",
-           "ExecutionStatus", "ExecutionStory", "QuestionAssignment", "QuestionSource"]
+__all__ = ["ApprovalRequested", "ExecutionArchive", "ExecutionFinished", "ExecutionReader", "ExecutionResult",
+           "ExecutionRunner", "ExecutionStatus", "ExecutionStory", "QuestionAssignment", "QuestionSource"]

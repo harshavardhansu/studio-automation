@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from studio.identity.api import CurrentUserProvider
 from studio.identity.internal.access import AccessControlService
@@ -22,6 +22,7 @@ from studio.identity.internal.administration import (
     TenantAdministration,
     TenantView,
 )
+from studio.identity.internal.reviews import AccessReviewService, ReviewDetail, ReviewView
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.models import ApiModel, Email, NotBlank, Page, Timestamp
@@ -104,6 +105,17 @@ class AssignRoleRequest(ApiModel):
     user_id: UUID | None = None
     group_id: UUID | None = None
     workspace_id: UUID | None = None
+
+
+class BeginReviewRequest(ApiModel):
+    name: Name100
+    due_at: AwareDatetime
+
+
+class ReviewDecisionRequest(ApiModel):
+    item_ids: Annotated[list[UUID], Field(min_length=1, max_length=1000)]
+    decision: Literal["KEEP", "REVOKE"]
+    comment: Text500 = ""
 
 
 def platform_routes(router: APIRouter, db: Database, current_user: CurrentUserProvider,
@@ -223,3 +235,30 @@ def tenant_routes(router: APIRouter, access: AccessControlService, members: Memb
     @router.delete("/role-assignments/{assignment_id}", status_code=204)
     def unassign(assignment_id: UUID) -> None:
         roles.unassign(assignment_id)
+
+
+def review_routes(router: APIRouter, reviews: AccessReviewService) -> None:
+    @router.get("/access-reviews")
+    def list_access_reviews() -> list[ReviewView]:
+        return reviews.reviews()
+
+    @router.post("/access-reviews", status_code=201)
+    def begin_access_review(request: BeginReviewRequest) -> ReviewDetail:
+        return reviews.begin(request.name, request.due_at)
+
+    @router.get("/access-reviews/{review_id}")
+    def get_access_review(review_id: UUID) -> ReviewDetail:
+        return reviews.get(review_id)
+
+    @router.post("/access-reviews/{review_id}/decisions")
+    def decide_access_review(review_id: UUID, request: ReviewDecisionRequest) -> ReviewDetail:
+        return reviews.decide(review_id, request.item_ids, request.decision == "KEEP", request.comment)
+
+    @router.post("/access-reviews/{review_id}/completion")
+    def complete_access_review(review_id: UUID) -> ReviewDetail:
+        """Removes the role assignments that were decided to be removed."""
+        return reviews.complete(review_id)
+
+    @router.post("/access-reviews/{review_id}/cancel")
+    def cancel_access_review(review_id: UUID) -> ReviewDetail:
+        return reviews.cancel(review_id)

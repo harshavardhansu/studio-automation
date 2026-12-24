@@ -80,8 +80,16 @@ class Database:
 
     def __init__(self, url: str, username: str, password: str, pool_size: int = 10) -> None:
         info = conninfo(url, username, password)
+        self.schema_version = ""  # known once the migrations have run
         self._pool = _pool(info, "studio", pool_size)
         self._independent = _pool(info, "studio-independent", max(2, pool_size // 2))
+
+    def connections(self) -> dict[str, int]:
+        """How busy the pools are."""
+        return {f"{pool.name.removeprefix('studio').lstrip('-') or 'main'}{suffix}": stats.get(key, 0)
+                for pool in (self._pool, self._independent) if (stats := pool.get_stats()) is not None
+                for key, suffix in (("pool_size", "Open"), ("pool_available", "Idle"), ("pool_max", "Most"),
+                                    ("requests_waiting", "Waiting"))}
 
     def open(self) -> None:
         for pool in (self._pool, self._independent):

@@ -13,6 +13,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry import trace
 from pydantic.alias_generators import to_camel
 from starlette.exceptions import HTTPException
 
@@ -117,7 +118,9 @@ async def _integrity(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
-    error_id = str(uuid.uuid4())
+    # With tracing on, the id also finds the trace. Otherwise it finds the entry in the log.
+    context = trace.get_current_span().get_span_context()
+    error_id = trace.format_trace_id(context.trace_id) if context.is_valid else str(uuid.uuid4())
     log.error("Unhandled exception [errorId=%s]", error_id, exc_info=exc)
     return problem(500, "internal", "Internal error",
                    "An unexpected error occurred. Quote the errorId when reporting it.", errorId=error_id)

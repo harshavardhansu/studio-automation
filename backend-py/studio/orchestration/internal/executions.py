@@ -19,7 +19,7 @@ from studio.orchestration.internal.lifecycle import (
     to_execution,
 )
 from studio.orchestration.internal.tasks import EngineTasks
-from studio.shared.audit import AuditPublisher
+from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.errors import bad_request, conflict, not_found
@@ -64,6 +64,9 @@ class ExecutionView(ApiModel):
     deadline_at: Timestamp | None
     updated_at: Timestamp
     replays: int
+    trace_parent: str | None
+    hold_reason: str | None
+    purged_at: Timestamp | None
     duration_millis: int | None
     allowed_actions: list[str]
 
@@ -178,6 +181,13 @@ class ExecutionService:
     def launch(self, automation_id: UUID, version_number: int, environment_id: UUID, inputs: dict[str, Any]) -> UUID:
         return self.start(StartRequest(automation_id=automation_id, version_number=version_number,
                                        environment_id=environment_id, inputs=inputs), None)[0].id
+
+    def launch_for(self, member_id: UUID, by: str, automation_id: UUID, version_number: int,
+                   environment_id: UUID | None, inputs: dict[str, Any], key: str) -> UUID:
+        with self._db.tx():
+            return self._factory.create(Request(
+                automation_id, version_number, "ALERT", member_id, Actor(None, by), environment_id=environment_id,
+                inputs=inputs, trigger_key=key))[0].id
 
     def outcome(self, execution_id: UUID) -> ExecutionResult:
         e = self._lifecycle.get(execution_id)

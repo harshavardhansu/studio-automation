@@ -13,6 +13,7 @@ from studio.identity.api import (
     RoleAssigned,
     RoleDirectory,
     RoleGrant,
+    TenantCreated,
     WorkspaceScope,
 )
 
@@ -26,5 +27,6 @@ __all__ = [
     "RoleAssigned",
     "RoleDirectory",
     "RoleGrant",
+    "TenantCreated",
     "WorkspaceScope",
 ]

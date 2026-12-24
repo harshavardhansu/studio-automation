@@ -157,7 +157,7 @@ class ConnectionService:
             if not _NAME.fullmatch(name):
                 raise bad_request("The name must start with a letter or '_' and contain only letters, digits and '_' "
                                   "(at most 64).")
-            if r.environment_id and self._directory.environment_status(r.environment_id) is None:
+            if r.environment_id and self._directory.environment(r.environment_id) is None:
                 raise bad_request("The environment does not exist.")
             clean = self._clean(connector, r, r.environment_id)
             if self._db.scalar("""

@@ -15,6 +15,7 @@ from studio.orchestration.internal.environment import EngineEnvironment
 from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.secrets import CredentialDirectory
+from studio.shared import telemetry
 from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
@@ -30,7 +31,7 @@ from studio.workflow import (
     validate,
 )
 
-TriggerType = Literal["MANUAL", "RERUN", "SCHEDULE", "QUEUE", "AUTOMATION_COMPLETED"]
+TriggerType = Literal["MANUAL", "RERUN", "SCHEDULE", "QUEUE", "AUTOMATION_COMPLETED", "ALERT"]
 
 
 @dataclass(frozen=True)
@@ -103,15 +104,16 @@ class ExecutionFactory:
             insert into execution (tenant_id, workspace_id, automation_id, automation_version_id, version_number,
                                    definition_hash, environment_id, status, trigger_type, trigger_id, trigger_key,
                                    work_item_id, rerun_of, chain_depth, priority, inputs, run_as_user_id, created_by,
-                                   created_at, updated_at)
+                                   created_at, updated_at, trace_parent)
             values (:t, :ws, :a, :v, :n, :h, :env, 'CREATED', :tt, :tid, :tkey, :wi, :rerun, :depth, :p,
-                    cast(:in as jsonb), :run_as, :by, :now, :now)
+                    cast(:in as jsonb), :run_as, :by, :now, :now, :trace)
             on conflict (tenant_id, trigger_key) do nothing
             returning id""", t=tenant_id, ws=automation.workspace_id, a=automation.id, v=version.id,
                                        n=version.version_number, h=version.definition_hash, env=r.environment_id,
                                        tt=r.trigger_type, tid=r.trigger_id, tkey=r.trigger_key, wi=r.work_item_id,
                                        rerun=r.rerun_of, depth=r.chain_depth, p=min(max(r.priority, 0), 100),
                                        run_as=r.run_as_user_id, by=r.created_by, now=self._lifecycle.now(),
+                                       trace=telemetry.trace_parent(),
                                        **{"in": jsonb(plain_json(r.inputs, "The inputs"))})
         if execution_id is None:
             existing = self._db.scalar("select id from execution where tenant_id = :t and trigger_key = :k",
@@ -144,13 +146,13 @@ class ExecutionFactory:
         if version.status != "PUBLISHED":
             problems.append(f"Version {version.version_number} is retired and cannot be run.")
         if e.environment_id:
-            status = self._directory.environment_status(e.environment_id)
-            if status is None:
-                problems.append("The environment does not exist.")
-            elif status != "ACTIVE":
-                problems.append("The environment is archived.")
-        problems += self._not_accepted(automation, version.version_number, e.environment_id)
+            place = self._directory.environment(e.environment_id)
+            if place is None or place.status != "ACTIVE":
+                problems.append("The environment does not exist." if place is None else "The environment is archived.")
         runner = e.run_as_user_id
+        if blocked := self.blocked(automation, version.version_number, e.environment_id, runner):
+            problems.append(blocked)
+        problems += self._not_accepted(automation, version.version_number, e.environment_id)
         if runner is None or not self._members.has(runner, Permission.EXECUTION_RUN, automation.workspace_id):
             problems.append("The member this execution runs as is not allowed to run this automation (execution:run).")
         definition = read_definition(version.definition)
@@ -167,11 +169,32 @@ class ExecutionFactory:
             problems.append(failure.message)
         return problems
 
+    def blocked(self, automation: AutomationRef, version_number: int, environment_id: UUID | None,
+                runner: UUID | None) -> str | None:
+        """Why the rules for environments (ADR-0017) do not let this version run now. The workflows it calls
+        have fixed versions, so its release covers them."""
+        place = self._directory.environment(environment_id) if environment_id else None
+        if place is None:
+            return "Every execution needs an environment here. Choose one." if environment_id is None \
+                and self._directory.environment_required() else None
+        if place.stopped:
+            return f"New executions are stopped in '{place.name}': {place.stopped_reason}"
+        if place.runner_role_ids and not (runner and any(
+                self._members.holds_role(runner, role, automation.workspace_id) for role in place.runner_role_ids)):
+            return f"Only members with certain roles may run automations in '{place.name}'."
+        if place.release_required:
+            live = self._directory.released_version(automation.id, place.id)
+            if live != version_number:
+                return (f"Version {version_number} of '{automation.name}' is not released for '{place.name}'. "
+                        + (f"Released: version {live}." if live else "Ask for its release first."))
+        return None
+
     def _not_accepted(self, automation: AutomationRef, version_number: int, environment_id: UUID | None) -> list[str]:
         """Migrated automations run in production only after somebody has accepted the version."""
         if not automation.acceptance_required or automation.accepted_version == version_number:
             return []
-        if environment_id and self._directory.environment_type(environment_id) != "PRODUCTION":
+        place = self._directory.environment(environment_id) if environment_id else None
+        if place and place.type != "PRODUCTION":
             return []
         return [f"'{automation.name}' was migrated, and version {version_number} has not been accepted. Until then it "
                 "runs only in an environment that is not for production."]
@@ -187,7 +210,14 @@ class ExecutionFactory:
         sub-workflow it calls."""
         problems, pending, seen = [], [root], set()
         while pending:
-            for node in pending.pop().nodes:
+            definition = pending.pop()
+            for call in definition.calls:
+                if call not in seen:
+                    seen.add(call)
+                    problems += not_accepted(*call, environment_id)
+                    if sub := environment.sub_workflow(*call):
+                        pending.append(sub.definition)
+            for node in definition.nodes:
                 activity = ACTIVITIES[node.type or ""]
                 if not activity.executable:
                     problems.append(f"'{node.display_name}' ({activity.label}) cannot run yet: {activity.runtime_note}")
@@ -205,15 +235,6 @@ class ExecutionFactory:
                 if node.type == "processDocument" and not environment.document_kinds(kind or None):
                     problems.append(f"'{node.display_name}': there is no document type" + (f" '{kind}'." if kind else
                                     "."))
-                calls = [node.config] if node.type == "invokeWorkflow" else \
-                    node.entries("tools") if node.type == "aiAgent" else []
-                for called in calls:
-                    call = (UUID(str(called.get("automationId"))), int(called.get("version") or 0))
-                    if call not in seen:
-                        seen.add(call)
-                        problems += not_accepted(*call, environment_id)
-                        if sub := environment.sub_workflow(*call):
-                            pending.append(sub.definition)
         return problems
 
     @staticmethod
