@@ -1,6 +1,6 @@
 # Non-functional requirements
 
-**Provisional.** The numbers were proposed by the developers and measured on a laptop. They become binding only when the client has checked them against its own work and agreed ([master specification](master-specification.md), section 10). Measurements: [performance report](../reports/performance-report.md).
+**Provisional.** The numbers were proposed by the developers and measured on a laptop and on a small Linux machine. They become binding only when the client has checked them against its own work and agreed ([master specification](master-specification.md), section 10). Measurements: [performance report](../reports/performance-report.md).
 
 ## Speed
 

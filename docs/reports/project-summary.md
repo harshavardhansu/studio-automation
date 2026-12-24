@@ -29,7 +29,7 @@ People draw a workflow, publish it, and start it by hand, by a schedule or by an
 
 - An automatic test installs the whole product, signs in with a second factor, builds a workflow in the browser, lets a real worker order from a supplier, and restores everything from a backup.
 - Moreover, about 1,650 automatic tests pass with every change, against real databases, mail servers and browsers.
-- 200 people can work at the same time on one laptop. Half of the pages answer within 0.02 seconds, 95 % within 0.05.
+- 200 people can work at the same time on one laptop or on a small Linux machine. 95 % of the answers come within 0.05 seconds.
 - When a server dies in the middle of 1,000 executions, all of them are finished, and none is done twice.
 - Every one of the 219 functions of a tenant refuses strangers.
 

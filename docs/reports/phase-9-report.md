@@ -38,7 +38,7 @@ The example: somebody orders from a new supplier. A robot registers the supplier
 | 8 | Access controls | Production wants a release. The developer cannot approve the own one, the administrator can. A viewer sees no "Run", and the server refuses it. A stranger with an account finds nothing | VERIFIED in the browser |
 | 9 | Audit and evidence | Screenshots of the execution, the evidence package with matching checksums, and the check of the audit history | VERIFIED in the browser |
 | 10 | A legacy automation is migrated | A public example bot of Automation Anywhere: imported, converted, run, and compared with an agreed result. **None of the client's own bots yet** | VERIFIED for this bot |
-| 11 | Claims have evidence | [Performance and recovery](performance-report.md), [security](security-report.md) | VERIFIED on a laptop |
+| 11 | Claims have evidence | [Performance and recovery](performance-report.md), [security](security-report.md) | VERIFIED on a laptop and on a small Linux machine |
 | 12 | Deployment and recovery are documented | The test uses the scripts of the guide. It destroys the installation and builds a new one from the encrypted backup: people, history, credentials and the worker's identity are back, and work goes on | VERIFIED |
 
 ## 3. What was built and how it works
@@ -149,7 +149,7 @@ Most of these showed only when the whole product ran together:
 
 ## 10. Performance and security
 
-- **Performance:** with 200 people at work, half of the answers came within 17 ms and 95 % within 48 ms. Of 500 schedules due in the same second, 95 % had started after 8.3 seconds. The proposed targets are met on one laptop. [Report](performance-report.md)
+- **Performance:** with 200 people at work, half of the answers came within 17 ms and 95 % within 48 ms. Of 500 schedules due in the same second, 95 % had started after 8.3 seconds. On a small Linux machine it is faster still: 95 % of the answers within 10 ms. The proposed targets are met on both. [Report](performance-report.md)
 - **Security:** no known weakness of the levels high or critical in our images and libraries, with one documented exception that does not concern us. All 219 endpoints of a tenant refuse strangers. [Report](security-report.md)
 
 ## 11. Remaining risks

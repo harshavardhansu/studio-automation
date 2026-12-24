@@ -222,7 +222,7 @@ Built 2026-12-24 to 2026-12-25. Design: [ADR-0019](adr/0019-packages-and-extensi
 | Marketplace: templates, signed packages, versions, updates | VERIFIED: `test_packages.py`, live, and in the browser with a package from another company (`e2e/test_acceptance.py`) |
 | Connectors from others, on platform and worker | VERIFIED: `test_extensions.py` and live |
 | Resting connections, limit for open executions | VERIFIED: `test_resilience.py` and live |
-| Performance, bursts, endurance, killed servers, database outage | VERIFIED on one laptop: [performance report](reports/performance-report.md) |
+| Performance, bursts, endurance, killed servers, database outage | VERIFIED on one laptop and, without endurance, on a small Linux machine: [performance report](reports/performance-report.md) |
 | Installation on one host, backup and restore | VERIFIED: `e2e/test_acceptance.py`, on Windows with Docker Desktop and on Linux. The client's servers: UNVERIFIED |
 | Rights of every endpoint, scans of libraries, images, secrets and code | VERIFIED: [security report](reports/security-report.md) |
 | Penetration test | NOT DONE: needs an independent specialist |

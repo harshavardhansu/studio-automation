@@ -90,7 +90,19 @@ Measured by the [acceptance test](../../e2e/test_acceptance.py) in Chrome, witho
 
 ## 6. On Linux
 
-<!-- linux -->
+The whole measurement again on a virtual machine of GitHub: 4 processor threads, 16 GB memory, Ubuntu ([run](https://github.com/harshavardhansu/studio-automation/actions/runs/51667959445)). The client's server will run Linux, too, so this says more than the laptop.
+
+| Question | Result | Target |
+|---|---|---|
+| 200 people at work | half within **5 ms**, 95 % within **10 ms**, none failed | 100 and 500 ms: **met** |
+| Most requests per second | about 470; with 200 callers without a pause 95 % within 0.7 s, none failed | |
+| 2,000 executions as fast as possible | 69 per second, all succeeded | |
+| 500 schedules in the same second: started | 95 % within **4.9 s** | 10 s: **met** |
+| Work queue, 2,000 items | 48 per second | |
+| Handing a waiting task to a free worker | 95 % within **0.6 s** | 2 s: **met** |
+| 1,000 executions with one task each | 33 per second | |
+| One of two servers killed in the middle of 1,000 executions | all succeeded, none done twice. Everything was finished 47 s later; the server was back in 1 s | |
+| Database stopped for 10.8 s during 1,000 executions | 10 page requests failed, none after its return. The first good answer came 3 s after it. All executions succeeded, none done twice | |
 
 ## Recovery
 
