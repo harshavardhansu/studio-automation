@@ -13,10 +13,11 @@ const detail = {
   inputs: { customer: 'STRING', amount: 'NUMBER' },
   outputs: { net: 'NUMBER' },
 } as unknown as MigrationBotDetail
-const run = { id: 'r1', versionNumber: 2, executionId: 'e1', passed: false, differences: [{ what: 'output net', expected: 170, actual: 180 }] }
+const run = { id: 'r1', versionNumber: 2, executionId: 'e1', passed: false, expected: { status: 'SUCCEEDED' }, differences: [{ what: 'output net', expected: 170, actual: 180 }] }
 const cases = [
   { id: 'c1', name: 'Large', origin: 'SPECIFICATION', inputs: { amount: 200 }, expected: { status: 'SUCCEEDED', outputs: { net: 170 }, contains: {}, error: '', maxSeconds: null }, active: true, agreedBy: null, version: 3, lastRun: run },
   { id: 'c2', name: 'Empty name', origin: 'GENERATED', inputs: { customer: '' }, expected: null, active: true, agreedBy: null, version: 0, lastRun: null },
+  { id: 'c3', name: 'Defaults', origin: 'GENERATED', inputs: {}, expected: null, active: true, agreedBy: null, version: 0, lastRun: { ...run, id: 'r2', expected: null } },
 ]
 const sent: { method: string; url: string; body: unknown }[] = []
 
@@ -44,7 +45,8 @@ afterEach(cleanup)
 it('shows where the migrated workflow differs and what is not known yet', async () => {
   expect(await screen.findByText('output net: expected 170, got 180')).toBeTruthy()
   expect(screen.getByText('different')).toBeTruthy()
-  expect(screen.getByText('not known yet')).toBeTruthy()
+  expect(screen.getAllByText('not known yet')).toHaveLength(2)
+  expect(screen.getByText('not compared')).toBeTruthy()
   expect(screen.getByText('customer = empty')).toBeTruthy()
 })
 

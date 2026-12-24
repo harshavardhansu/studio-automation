@@ -215,9 +215,9 @@ _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Su
 _TOKEN = re.compile(r"'((?:[^']|'')*)'|([A-Za-z])\2*|[^A-Za-z']+")
 
 
-def _offset(moment: datetime) -> str:
+def _offset(moment: datetime, separator: str = ":") -> str:
     minutes = int((moment.utcoffset() or timedelta()).total_seconds()) // 60
-    return f"{'-' if minutes < 0 else '+'}{abs(minutes) // 60:02}:{abs(minutes) % 60:02}" if minutes else "Z"
+    return f"{'-' if minutes < 0 else '+'}{abs(minutes) // 60:02}{separator}{abs(minutes) % 60:02}" if minutes else "Z"
 
 
 _WRITE: dict[str, Callable[[datetime], str]] = {
@@ -227,13 +227,15 @@ _WRITE: dict[str, Callable[[datetime], str]] = {
     "d": lambda t: str(t.day), "EEEE": lambda t: _DAYS[t.weekday()], "EEE": lambda t: _DAYS[t.weekday()][:3],
     "HH": lambda t: f"{t.hour:02}", "H": lambda t: str(t.hour), "hh": lambda t: f"{t.hour % 12 or 12:02}",
     "h": lambda t: str(t.hour % 12 or 12), "mm": lambda t: f"{t.minute:02}", "ss": lambda t: f"{t.second:02}",
-    "SSS": lambda t: f"{t.microsecond // 1000:03}", "a": lambda t: "AM" if t.hour < 12 else "PM", "XXX": _offset}
+    "SSS": lambda t: f"{t.microsecond // 1000:03}", "a": lambda t: "AM" if t.hour < 12 else "PM", "XXX": _offset,
+    "XX": lambda t: _offset(t, "")}
 _READ = {"yyyy": r"(?P<year>\d{4})", "yy": r"(?P<short>\d{2})", "MMMM": f"(?P<name>{'|'.join(_MONTHS)})",
          "MMM": f"(?P<name>{'|'.join(m[:3] for m in _MONTHS)})", "MM": r"(?P<month>\d{2})", "M": r"(?P<month>\d{1,2})",
          "dd": r"(?P<day>\d{2})", "d": r"(?P<day>\d{1,2})", "EEEE": f"(?:{'|'.join(_DAYS)})",
          "EEE": f"(?:{'|'.join(d[:3] for d in _DAYS)})", "HH": r"(?P<hour>\d{2})", "H": r"(?P<hour>\d{1,2})",
          "hh": r"(?P<half>\d{2})", "h": r"(?P<half>\d{1,2})", "mm": r"(?P<minute>\d{2})", "ss": r"(?P<second>\d{2})",
-         "SSS": r"(?P<milli>\d{3})", "a": "(?P<noon>AM|PM)", "XXX": r"(?P<offset>Z|[+-]\d{2}:\d{2})"}
+         "SSS": r"(?P<milli>\d{3})", "a": "(?P<noon>AM|PM)", "XXX": r"(?P<offset>Z|[+-]\d{2}:\d{2})",
+         "XX": r"(?P<offset>Z|[+-]\d{4})"}
 
 
 def date_parts(pattern: str) -> list[tuple[bool, str]]:
@@ -283,7 +285,7 @@ def parse_time(source: str, pattern: str, zone: str = "UTC") -> Timestamp:
     year = number("year", 2000 + number("short") if found.get("short") else 1970)
     try:
         if offset := found.get("offset"):
-            minutes = 0 if offset in "Zz" else int(offset[1:3]) * 60 + int(offset[4:])
+            minutes = 0 if offset in "Zz" else int(offset[1:3]) * 60 + int(offset[-2:])
             place: Any = timezone(timedelta(minutes=-minutes if offset[0] == "-" else minutes))
         else:
             place = ZoneInfo(zone)

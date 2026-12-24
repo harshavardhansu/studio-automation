@@ -152,6 +152,12 @@ def title(action: Action) -> str:
     return f"{package}: {words}" if words != package.lower() else package
 
 
+def _labelled(label: str, step: str) -> str:
+    """What an activity does, then the step of the bot it belongs to, as far as there is room."""
+    label = label if len(label) <= 70 else label[:69] + "…"
+    return f"{label} ({step})"[:100] if step and len(label) < 60 else label
+
+
 def described(action: Action) -> str:
     """The settings of an action for people."""
     lines = []
@@ -321,7 +327,7 @@ class Converter:
 
     def add(self, action: Action, type_: str, label: str, config: dict[str, Any], **bodies: list[Item]) -> Item:
         step = self.titles[-1] if self.titles else ""
-        item = Item(action.line, type_, f"{step}: {label}"[:100] if step else label[:100], config, bodies, step)
+        item = Item(action.line, type_, _labelled(label, step), config, bodies, step)
         self.items.append(item)
         self._nodes[action.line] = item
         return item
@@ -353,8 +359,7 @@ class Converter:
         if last and last.type == "assign" and last.title == step and len(last.config["assignments"]) < MAX_ASSIGNMENTS:
             last.config["assignments"].append(entry)
             names = dict.fromkeys(e["variable"] for e in last.config["assignments"])
-            last.label = (f"{step}: " if step else "") + f"Set {', '.join(names)}"
-            last.label = last.label if len(last.label) <= 100 else last.label[:99] + "…"
+            last.label = _labelled(f"Set {', '.join(names)}", step)
             self._nodes[action.line] = last
         else:
             self.add(action, "assign", f"Set {variable}", {"assignments": [entry]})

@@ -82,6 +82,8 @@ def test_same_result_as_java(recorded: dict[str, Any]) -> None:
     ("string(parseTime('03/02/2026', 'dd/MM/yyyy'))", "2026-02-03T00:00:00Z"),
     ("string(parseTime('4 Mar 2026 1:15 pm', 'd MMM yyyy h:mm a', 'Europe/Berlin'))", "2026-03-04T12:15:00Z"),
     ("string(parseTime('2026-01-01T00:00:00+05:30', \"yyyy-MM-dd'T'HH:mm:ssXXX\"))", "2025-12-31T18:30:00Z"),
+    ("formatTime(timestamp('2026-02-03T00:00:00Z'), 'HH XX', 'America/St_Johns')", "20 -0330"),
+    ("string(parseTime('2026-02-03 08:00 +0530', 'yyyy-MM-dd HH:mm XX'))", "2026-02-03T02:30:00Z"),
     ("string(fromBase64(base64('grün')))", "grün")])
 def test_functions_for_text_json_numbers_and_dates(expression: str, expected: Any) -> None:
     assert evaluate(expression) == expected

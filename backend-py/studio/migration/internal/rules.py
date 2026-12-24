@@ -391,13 +391,15 @@ def _pattern(c: Converter, custom: str, prebuilt: str) -> str:
     if prebuilt and prebuilt not in _PREBUILT:
         raise Untranslatable(f"the date format {prebuilt} has no rule")
     pattern = _PREBUILT[prebuilt] if prebuilt else custom
+    if prebuilt == "RFC_1123_DATE_TIME" and c.zone != "UTC":
+        pattern = pattern.replace("'GMT'", "XX")
     try:
         date_parts(pattern)
     except EvaluationError as e:
         raise Untranslatable(str(e)) from None
     if not pattern:
         raise Untranslatable("the date format is not fixed")
-    zone = "UTC" if prebuilt in ("ISO_INSTANT", "RFC_1123_DATE_TIME") else c.zone
+    zone = "UTC" if prebuilt == "ISO_INSTANT" else c.zone
     return quote(pattern) + ("" if zone == "UTC" else f", {quote(zone)}")
 
 
@@ -411,7 +413,10 @@ def _time_text(c: Converter, a: Action) -> None:
     pattern = _pattern(c, a.text("patternInput"), prebuilt)
     if c.zone == "UTC":
         c.note("Dates are written in UTC. Name the time zone in the project if the bot's machine used another one.")
-    c.result(a, Term(f"formatTime({_time(c, a, 'source')}, {pattern})", "STRING"))
+    result = f"formatTime({_time(c, a, 'source')}, {pattern})"
+    if prebuilt == "RFC_1123_DATE_TIME" and c.zone != "UTC":
+        result += ".replace(' Z', ' GMT')"  # as this format writes an offset of zero
+    c.result(a, Term(result, "STRING"))
 
 
 @rule("Datetime.assign")

@@ -612,7 +612,7 @@ def test_every_line_has_a_result_and_open_points_say_what_to_do() -> None:
     points = {x.id: x for x in definition.nodes if x.type == "openPoint"}
     assert len(points) == 6 and all(p.text("note") for p in points.values())
     assert "functionName = magic" in points["line1"].text("original")
-    assert conversion.report[5].node_id == "line6" and points["line6"].label == "Prepare: String: assign"
+    assert conversion.report[5].node_id == "line6" and points["line6"].label == "String: assign (Prepare)"
     # Actions inside a frame that has to be rebuilt are converted all the same.
     assert sum(x.type == "assign" for x in definition.nodes) == 2
     assert not validate(definition, EmptyEnvironment()).valid
@@ -768,6 +768,14 @@ def test_published_bots_are_converted_except_for_known_points(name: str, lines: 
 def test_the_date_bot_understands_the_same_formats(given: str, expected: str) -> None:
     trace = run(checked(Converter(sample("DateResolver.json")).convert()), {"sDate": given}, EmptyEnvironment())
     assert trace.outputs == {"sResolvedDate": expected}, trace.error
+
+
+@pytest.mark.parametrize("zone, expected", [
+    ("Asia/Kolkata", "Tue, 3 Feb 2026 00:00:00 +0530"), ("Europe/London", "Tue, 3 Feb 2026 00:00:00 GMT")])
+def test_dates_follow_the_time_zone_of_the_bots_machine(zone: str, expected: str) -> None:
+    trace = run(checked(Converter(sample("DateResolver.json"), zone=zone).convert()), {"sDate": "2026-02-03"},
+                EmptyEnvironment())
+    assert trace.outputs == {"sResolvedDate": expected}
 
 
 def test_the_excel_bot_counts_and_adds_up_every_row() -> None:

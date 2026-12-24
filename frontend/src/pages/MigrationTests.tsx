@@ -117,21 +117,23 @@ function TestForm({ form, setForm, bot, saving, onSave }: { form: Form; setForm:
 function LastRun({ run }: { run: TestCase['lastRun'] }) {
   const tenantId = useTenantId()
   if (!run) return <Text size="sm" c="dimmed">not run</Text>
+  const [color, text] = run.passed === null ? ['blue', 'running'] : run.passed ? ['green', 'same'] : run.expected ? ['red', 'different'] : ['gray', 'not compared']
   return (
     <Stack gap={2}>
       <Group gap={6} wrap="nowrap">
-        <Badge color={run.passed === null ? 'blue' : run.passed ? 'green' : 'red'} variant="light">
-          {run.passed === null ? 'running' : run.passed ? 'same' : 'different'}
+        <Badge color={color} variant="light">
+          {text}
         </Badge>
         <Anchor component={Link} size="xs" to={`/t/${tenantId}/executions/${run.executionId}`}>
           version {run.versionNumber}
         </Anchor>
       </Group>
-      {(run.differences ?? []).map((d) => (
-        <Text key={d.what} size="xs">
-          {d.what}: {d.expected === null ? String(d.actual) : `expected ${shown(asText(d.expected))}, got ${shown(asText(d.actual ?? ''))}`}
-        </Text>
-      ))}
+      {run.expected &&
+        (run.differences ?? []).map((d) => (
+          <Text key={d.what} size="xs">
+            {d.what}: expected {shown(asText(d.expected))}, got {shown(asText(d.actual ?? ''))}
+          </Text>
+        ))}
     </Stack>
   )
 }

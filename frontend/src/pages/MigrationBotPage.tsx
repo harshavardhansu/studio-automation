@@ -43,7 +43,7 @@ function Lines({ detail }: { detail: MigrationBotDetail }) {
                     {r.title}
                   </Text>
                 </Table.Td>
-                <Table.Td>
+                <Table.Td miw={130}>
                   <ResultBadge value={r.result} />
                 </Table.Td>
                 <Table.Td>
