@@ -22,7 +22,7 @@ _SETTINGS = {"STRING", "INTEGER", "HOST", "DECIMAL"}
 _CREDENTIALS = {"BEARER_TOKEN", "API_KEY", "BASIC", "OAUTH2_SECRET", "OAUTH2_CERTIFICATE", "SSH_KEY"}
 
 
-def trusted(folder: Path) -> dict[str, str]:
+def accepted_publishers(folder: Path) -> dict[str, str]:
     """The publishers this installation trusts: name by fingerprint."""
     file = folder / TRUSTED
     return dict(json.loads(file.read_text(encoding="utf-8"))) if file.is_file() else {}
@@ -70,8 +70,13 @@ def _problem(m: dict[str, Any]) -> str | None:
 def load(folder: Path, platform_version: str) -> list[str]:
     """Adds the connectors of all packages in the folder. A package that cannot be used is skipped, so that it
     cannot stop the platform; the reason goes to the log. Returns the keys that were added."""
-    publishers, found = trusted(folder), dict[str, tuple[Package, dict[str, Any]]]()
-    for file in sorted(folder.glob("*.studiopkg")):
+    found = dict[str, tuple[Package, dict[str, Any]]]()
+    try:
+        publishers, files = accepted_publishers(folder), sorted(folder.glob("*.studiopkg"))
+    except (OSError, ValueError) as e:
+        log.error("No extensions were loaded, because their folder %s cannot be read: %s", folder, e)
+        return []
+    for file in files:
         try:
             package = unpack(file.read_bytes())
             if package.fingerprint not in publishers:

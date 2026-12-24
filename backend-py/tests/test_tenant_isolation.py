@@ -72,8 +72,9 @@ def test_runtime_role_cannot_modify_audit_history_or_schema(postgres: str, tenan
             app.execute("delete from audit_event")
         with pytest.raises(psycopg.Error, match="must be owner"):
             app.execute("drop table workspace")
+        app.execute("select count(*) from flyway_schema_history")  # may look whether the schema fits, but not change it
         with pytest.raises(psycopg.Error, match="permission denied"):
-            app.execute("select count(*) from flyway_schema_history")
+            app.execute("delete from flyway_schema_history")
     with psycopg.connect(postgres) as owner:
         row = owner.execute("select count(*) from audit_event").fetchone()
         assert row and row[0] > 0

@@ -30,7 +30,9 @@ from studio_worker.connectors.sdk import Connector, ConnectorError, Session
 from studio_worker.connectors.sqlserver import SqlServer
 
 MAX_ITEMS = 10_000
+MAX_STATEMENT = 50_000  # characters. The search for parameters gets slow with much longer ones
 MAX_RESULT_CHARACTERS = 1_500_000
+_NOTHING = ";" + "".join(c for c in map(chr, range(0x3001)) if c.isspace())  # at the end of a statement
 _READS = ("select", "with", "values", "table")
 _CHANGES = ("insert", "update", "delete", "merge", "replace", "with")
 # Text in which ':name' and ';' mean nothing: strings, quoted names, comments, PostgreSQL's $$ and ::type.
@@ -162,7 +164,7 @@ class _PostgreSql:
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]:
-        config, context = session.config, session.tls("tls", "host")
+        config, context = session.config, session.tls_of_database()
         with tempfile.TemporaryDirectory(prefix="studio-worker-") as folder:
             options: dict[str, Any] = {"sslmode": "disable"}
             if context:
@@ -215,7 +217,7 @@ class _MySql:
 
     @contextmanager
     def connect(self, session: Session, read_only: bool) -> Iterator[Any]:
-        config, context = session.config, session.tls("tls", "host")
+        config, context = session.config, session.tls_of_database()
         try:
             connection = pymysql.connect(
                 host=config["host"], port=config.get("port", 3306), database=config["name"],
@@ -267,7 +269,9 @@ def _prepare(statement: str, parameters: dict[str, Any], allowed: tuple[str, ...
              ) -> tuple[str, dict[str, Any]]:
     """Turns ``:name`` into the drivers' ``%(name)s`` and checks that the text is one allowed statement."""
     used: dict[str, Any] = {}
-    text = re.sub(r"[;\s]+\Z", "", statement)
+    if len(statement) > MAX_STATEMENT:
+        raise ConnectorError("InvalidInput", f"The statement is longer than {MAX_STATEMENT:,} characters.")
+    text = statement.rstrip(_NOTHING)
 
     def replace(m: re.Match[str]) -> str:
         if m["skip"]:
@@ -283,7 +287,8 @@ def _prepare(statement: str, parameters: dict[str, Any], allowed: tuple[str, ...
         return f"%({name})s"
 
     sql = database.tokens.sub(replace, text)
-    word = re.match(r"(?:\s|--[^\n]*\n|/\*.*?\*/|\()*([A-Za-z]+)", text, re.DOTALL)
+    # What was skipped once is not tried again in another way (?>...), or "/**//**/..." would take for ever.
+    word = re.match(r"(?>\s|--[^\n]*\n|/\*.*?\*/|\()*+([A-Za-z]+)", text, re.DOTALL)
     if not word or word[1].lower() not in allowed:
         raise ConnectorError("InvalidInput", f"The statement must start with {', '.join(w.upper() for w in allowed)}.")
     if allowed is _READS and database.refused_in_queries:

@@ -1,0 +1,4 @@
+# Programs that only test the platform. They use certificates that they made themselves a minute before.
+paths-ignore:
+  - '**/tests/**'
+  - 'e2e/**'

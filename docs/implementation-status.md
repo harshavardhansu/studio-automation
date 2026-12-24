@@ -169,8 +169,8 @@ Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.
 | Item | State |
 |---|---|
 | Connector framework, connections, tests and monitoring, Connections page | VERIFIED: `test_connections.py`, `test_connector_contract.py` and live |
-| SQL connector | VERIFIED for PostgreSQL, SQL Server 2022 and MySQL 8.4 (MySQL in CI only). MariaDB: UNVERIFIED |
-| Email connector (SMTP, IMAP) | VERIFIED against a test server without encryption |
+| SQL connector | VERIFIED for PostgreSQL, SQL Server 2022, MySQL 8.4 and, since 2026-12-25, MariaDB 11.8 (MySQL and MariaDB in CI only) |
+| Email connector (SMTP, IMAP) | VERIFIED against a test server, since 2026-12-25 also over TLS and STARTTLS |
 | SFTP connector | VERIFIED against OpenSSH 10.3 and live. Design: [ADR-0013](adr/0013-sftp-connector.md) |
 | OAuth2 credentials (secret or certificate) and the Microsoft 365 connector | SIMULATED: tested against a stand-in only. Design: [ADR-0012](adr/0012-oauth2-and-microsoft-365.md); to finish: [setup guide and checklist](operations/microsoft-365.md) |
 | Further connectors | Not built |
@@ -212,4 +212,19 @@ Built 2026-12-24. Design: [ADR-0017](adr/0017-governance.md), [ADR-0018](adr/001
 | Insights: measured, calculated and estimated figures | VERIFIED: `test_insights.py`; live compared with direct queries. Savings on real processes: UNKNOWN |
 | Traces, metrics, structured logs, limits | VERIFIED: `test_telemetry.py`, and live with Jaeger |
 
-## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: in progress
+## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: built, not yet reviewed by the client
+
+Built 2026-12-24 to 2026-12-25. Design: [ADR-0019](adr/0019-packages-and-extensions.md), [ADR-0020](adr/0020-resilience.md). Evidence and open points: [Phase 9 report](reports/phase-9-report.md). **Assessment: ready for a pilot in a test environment, not for production.**
+
+| Item | State |
+|---|---|
+| The twelve points of the final acceptance, on the production installation | VERIFIED: `e2e/test_acceptance.py` in Chrome, Edge and Firefox, with limits named in the report |
+| Marketplace: templates, signed packages, versions, updates | VERIFIED: `test_packages.py`, live, and in the browser with a package from another company (`e2e/test_acceptance.py`) |
+| Connectors from others, on platform and worker | VERIFIED: `test_extensions.py` and live |
+| Resting connections, limit for open executions | VERIFIED: `test_resilience.py` and live |
+| Performance, bursts, endurance, killed servers, database outage | VERIFIED on one laptop and, without endurance, on a small Linux machine: [performance report](reports/performance-report.md) |
+| Installation on one host, backup and restore | VERIFIED: `e2e/test_acceptance.py`, on Windows with Docker Desktop and on Linux. The client's servers: UNVERIFIED |
+| Rights of every endpoint, scans of libraries, images, secrets and code | VERIFIED: [security report](reports/security-report.md) |
+| Penetration test | NOT DONE: needs an independent specialist |
+| High availability across several hosts | Not built |
+| Guides, runbooks, plan for pilot and training | Written. Nobody outside the developers has used them yet |

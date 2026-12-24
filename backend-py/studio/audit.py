@@ -76,50 +76,59 @@ class AuditLog:
     def _append(self, record: AuditRecord) -> None:
         if record.tenant_id != TenantContext.current():
             raise RuntimeError("Audit record tenant does not match the active tenant context")
-        key = _chain_key(record.tenant_id)
+        # Details may be changed by the caller later on, so they are written down now.
+        details = json.dumps(record.details, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        self._db.collect(self._write, (record, details, datetime.now(UTC)))
+
+    def _write(self, records: list[tuple[AuditRecord, str, datetime]]) -> None:
+        """At the end of the transaction, because everybody else who writes to this chain has to wait from here on."""
+        chains: dict[str, list[tuple[AuditRecord, str, datetime]]] = {}
+        for record in records:
+            chains.setdefault(_chain_key(record[0].tenant_id), []).append(record)
+        for key in sorted(chains):  # always in the same order, so that two transactions cannot wait for each other
+            if len(chains) > 1:  # a new tenant: one entry for the platform, others for the tenant
+                self._db.execute("select set_config('app.tenant_id', :t, true)",
+                                 t=str(chains[key][0][0].tenant_id or ""))
+            self._link(key, chains[key])
+
+    def _link(self, key: str, records: list[tuple[AuditRecord, str, datetime]]) -> None:
         # One writer per chain at a time, so sequence numbers and hash links are never forked.
         self._db.execute("select pg_advisory_xact_lock(hashtextextended(:key, 0))", key=f"audit:{key}")
-        tail = self._db.optional(
-            "select chain_seq, hash from audit_event where chain_key = :key order by chain_seq desc limit 1", key=key)
-        event: Row = {
-            "id": self._db.scalar("select uuidv7()"),
-            "tenant_id": record.tenant_id,
-            "chain_key": key,
-            "chain_seq": tail["chain_seq"] + 1 if tail else 1,
-            "occurred_at": datetime.now(UTC),
-            "actor_user_id": record.actor.user_id,
-            "actor_label": record.actor.label,
-            "action": record.action,
-            "resource_type": record.resource_type,
-            "resource_id": record.resource_id,
-            "outcome": record.outcome,
-            "details": json.dumps(record.details, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
-            "client_ip": record.client_ip,
-            "prev_hash": tail["hash"] if tail else GENESIS,
-        }
-        event["hash"] = event_hash(event)
-        columns = ", ".join(event)
-        values = ", ".join(f":{name}" for name in event)
-        self._db.execute(f"insert into audit_event ({columns}) values ({values})", **event)
+        tail = self._db.one("""
+            select array(select uuidv7() from generate_series(1, :n)) as ids, t.chain_seq, t.hash
+              from (values (1)) one left join lateral (
+                   select chain_seq, hash from audit_event where chain_key = :key order by chain_seq desc limit 1) t
+                on true""", key=key, n=len(records))
+        previous, events = tail["hash"] or GENESIS, list[Row]()
+        for n, (record, details, at) in enumerate(records):
+            event: Row = {
+                "id": tail["ids"][n], "tenant_id": record.tenant_id, "chain_key": key,
+                "chain_seq": (tail["chain_seq"] or 0) + 1 + n, "occurred_at": at,
+                "actor_user_id": record.actor.user_id, "actor_label": record.actor.label, "action": record.action,
+                "resource_type": record.resource_type, "resource_id": record.resource_id, "outcome": record.outcome,
+                "details": details, "client_ip": record.client_ip, "prev_hash": previous,
+            }
+            previous = event["hash"] = event_hash(event)
+            events.append(event)
+        columns, values = ", ".join(events[0]), ", ".join(f":{name}" for name in events[0])
+        self._db.execute_many(f"insert into audit_event ({columns}) values ({values})", events)
 
     def verify_current_chain(self) -> Verification:
         """Re-computes the current scope's whole chain and reports the first inconsistency, if any."""
-        events = self._db.all("select * from audit_event where chain_key = :key order by chain_seq",
-                              key=_chain_key(TenantContext.current()))
-        previous = GENESIS
-        for expected_seq, event in enumerate(events, start=1):
+        previous, checked = GENESIS, 0
+        for event in self.export():  # in parts: it may be long
             seq = event["chain_seq"]
-            if seq != expected_seq:
-                problem = f"Sequence gap: expected {expected_seq}"
+            if seq != checked + 1:
+                problem = f"Sequence gap: expected {checked + 1}"
             elif event["prev_hash"] != previous:
                 problem = "Previous-hash link is broken"
             elif event_hash(event) != event["hash"]:
                 problem = "Event content does not match its hash"
             else:
-                previous = event["hash"]
+                previous, checked = event["hash"], seq
                 continue
-            return Verification(valid=False, events_checked=len(events), first_invalid_seq=seq, problem=problem)
-        return Verification(valid=True, events_checked=len(events))
+            return Verification(valid=False, events_checked=checked, first_invalid_seq=seq, problem=problem)
+        return Verification(valid=True, events_checked=checked)
 
     def check_part(self) -> str | None:
         """Verifies the next part of the current tenant's chain, over and over, and that its end is still the one
@@ -197,7 +206,9 @@ class AuditLog:
         page, size = safe_paging(page, size)
         where, params = self._where(**filters)
         with self._db.tx(readonly=True):
-            total = self._db.scalar(f"select count(*) from audit_event where {where}", **params)
+            # Entries are numbered without gaps, so without a filter nothing has to be counted.
+            total = self._db.scalar(f"select {'count(*)' if ' and ' in where else 'coalesce(max(chain_seq), 0)'} "
+                                    f"from audit_event where {where}", **params)
             rows = self._db.all(
                 f"select * from audit_event where {where} order by chain_seq desc limit :limit offset :offset",
                 limit=size, offset=page * size, **params)

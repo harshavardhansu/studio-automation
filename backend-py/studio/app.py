@@ -3,6 +3,8 @@
 import json
 import logging
 import os
+import signal
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -95,6 +97,7 @@ class Platform:
     def __init__(self, settings: Settings, verifier: TokenVerifier | None = None, clock: Clock = system_clock) -> None:
         self.settings = settings
         self.closing: Callable[[], None] = lambda: None
+        self.ending = threading.Event()  # somebody asked this process to end
         self.db = db = Database(settings.db_url, settings.db_app_username, settings.db_app_password,
                                 settings.db_pool_size)
         self.events = events = EventBus()
@@ -107,7 +110,7 @@ class Platform:
         # Signing in happens before any endpoint opens a transaction (see Database).
         platform_api = APIRouter(prefix="/api/v1", dependencies=[Depends(self._sign_in)])
         tenant_api = APIRouter(prefix="/api/v1/tenants/{tenantId}",
-                               dependencies=[Depends(TenantGate(db, user, publisher))])
+                               dependencies=[Depends(TenantGate(user, publisher))])
 
         identity_web.platform_routes(platform_api, db, user,
                                      TenantAdministration(db, access, user, publisher, events))
@@ -205,7 +208,7 @@ class Platform:
         worker_api = APIRouter(prefix="/api/v1/worker", dependencies=[Depends(self._worker_sign_in)])
         workforce_web.registration_routes(registration_api, workers)
         workforce_web.tenant_routes(tenant_api, workers)
-        worker_web.worker_routes(worker_api, worker_tasks, workers)
+        worker_web.worker_routes(worker_api, worker_tasks, workers, self.ending)
         worker_web.tenant_routes(tenant_api, worker_tasks)
         connections_web.worker_routes(worker_api, connections, workers)
         assistants_web.worker_routes(worker_api, assistants, workers)
@@ -222,7 +225,8 @@ class Platform:
         web.include_router(worker_api)
         web.add_middleware(LimitMiddleware, per_minute=settings.limits.per_minute, burst=settings.limits.burst)
         web.add_middleware(AuthenticationMiddleware,
-                           verifier=verifier or TokenVerifier(settings.oidc_issuer, settings.oidc_audience))
+                           verifier=verifier or TokenVerifier(
+                               settings.oidc_issuer, settings.oidc_audience, discovery=settings.oidc_discovery))
 
     def _history_of_execution(self, execution_id: UUID) -> list[dict[str, Any]] | None:
         if not self.access.has(Permission.AUDIT_READ):
@@ -238,10 +242,12 @@ class Platform:
 
     def start(self) -> None:
         s = self.settings
-        applied = migrate(conninfo(s.db_url, s.db_migration_username, s.db_migration_password), s.migrations_dir)
-        log.info("Database schema is current (%d migrations applied now)", applied)
         self.db.schema_version = max(load(s.migrations_dir), key=lambda m: m.order).version
+        if s.db_migration_password:
+            applied = migrate(conninfo(s.db_url, s.db_migration_username, s.db_migration_password), s.migrations_dir)
+            log.info("Database schema is current (%d migrations applied now)", applied)
         self.db.open()
+        self.db.verify_schema()
         self.db.verify_restricted_role()
         bootstrap_platform_admin(self.db, self.audit, s.bootstrap_platform_admin_email)
         self.engine.start()
@@ -254,11 +260,27 @@ class Platform:
 
     @asynccontextmanager
     async def _lifespan(self, _: FastAPI) -> AsyncIterator[None]:
+        self._notice_the_end()
         await to_thread.run_sync(self.start)
         try:
             yield
         finally:
             await to_thread.run_sync(self.stop)
+
+    def _notice_the_end(self) -> None:
+        """A server ends when all its requests are answered. Workers that wait for a task are told at once, or they
+        would keep it from ending for up to 25 seconds."""
+        if threading.current_thread() is not threading.main_thread():
+            return  # part of another program, such as a test
+        for number in (signal.SIGTERM, signal.SIGINT):
+            before = signal.getsignal(number)
+
+            def noticed(n: int, frame: Any, before: Any = before) -> None:
+                self.ending.set()
+                if callable(before):
+                    before(n, frame)
+
+            signal.signal(number, noticed)
 
     def _health(self) -> APIRouter:
         router = APIRouter(prefix="/actuator", include_in_schema=False)

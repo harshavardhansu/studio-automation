@@ -57,12 +57,15 @@ class Session:
 
     def tls(self, setting: str, host_setting: str) -> ssl.SSLContext | None:
         """The TLS settings for a security option: None for ``off``, which only the worker's own
-        machine may use. ``encrypt`` does not check who the server is."""
-        mode = self.config.get(setting)
-        if mode == "off":
+        machine may use. With everything else, the server has to prove who it is."""
+        if self.config.get(setting) == "off":
             if self.config[host_setting] not in LOCAL_HOSTS:
                 raise ConnectorError("ConnectionFailed", "Unencrypted connections are allowed only to this machine.")
             return None
+        return self.checked_tls()
+
+    def checked_tls(self) -> ssl.SSLContext:
+        """Trusts the authorities of this machine, and the private one that the connection names."""
         context = ssl.create_default_context()
         if authority := self.config.get("caCertificate"):
             try:
@@ -70,7 +73,13 @@ class Session:
             except (ssl.SSLError, ValueError):
                 raise ConnectorError("ConnectionFailed", "The private certificate authority is not valid PEM text."
                                      ) from None
-        if mode == "encrypt":
+        return context
+
+    def tls_of_database(self) -> ssl.SSLContext | None:
+        """As ``tls``. Only databases also offer ``encrypt``, which does not check who the server is: many of them have
+        a certificate that they made themselves."""
+        context = self.tls("tls", "host")
+        if context and self.config["tls"] == "encrypt":
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
         return context

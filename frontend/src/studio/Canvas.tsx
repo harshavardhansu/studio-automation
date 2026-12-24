@@ -17,9 +17,9 @@ import {
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { categoryColors, connect, connectionId, DRAG_TYPE, fallbackPosition, moveNode, nodeSummary, portsOf, removeConnections, removeNodes } from './model'
-import type { ActivitySpec, StepStatus, ValidationIssue, WorkflowDefinition } from './types'
+import type { ActivitySpec, StepStatus, ValidationIssue, WorkflowDefinition, WorkflowNode } from './types'
 import './studio.css'
 
 /** What node components need to render; provided by the Studio page. */
@@ -32,9 +32,10 @@ export type StudioView = {
   pausedAt: string | null
 }
 
-const StudioViewContext = createContext<StudioView | null>(null)
+/** With the nodes by id: hundreds of them ask for theirs at the same time. */
+const StudioViewContext = createContext<(StudioView & { nodes: Map<string, WorkflowNode> }) | null>(null)
 
-function useStudioView(): StudioView {
+function useStudioView() {
   const view = useContext(StudioViewContext)
   if (!view) throw new Error('Studio node rendered outside the Studio')
   return view
@@ -50,21 +51,52 @@ const statusColor: Record<StepStatus, string> = {
 
 type ActivityFlowNode = Node<Record<string, never>, 'activity'>
 
+const NO_ISSUES: ValidationIssue[] = []
+
+/** Finds what belongs to this node. The card below is only drawn again when that has changed. */
 function ActivityNode({ id, selected }: NodeProps<ActivityFlowNode>) {
   const view = useStudioView()
-  const node = view.definition.nodes.find((n) => n.id === id)
-  const spec = node ? view.specs.get(node.type) : undefined
-  const ports = node ? portsOf(node, spec) : []
-  const portKey = ports.map((p) => p.name).join('|')
-  const updateNodeInternals = useUpdateNodeInternals()
-  useEffect(() => updateNodeInternals(id), [id, portKey, updateNodeInternals])
+  const node = view.nodes.get(id)
   if (!node) return null
+  return (
+    <NodeCard
+      node={node}
+      spec={view.specs.get(node.type)}
+      issues={view.issues.get(id) ?? NO_ISSUES}
+      status={view.stepStatus.get(id)}
+      paused={view.pausedAt === id}
+      breakpoint={view.breakpoints.has(id)}
+      selected={selected}
+    />
+  )
+}
 
-  const issues = view.issues.get(id) ?? []
+type NodeCardProps = {
+  node: WorkflowNode
+  spec: ActivitySpec | undefined
+  issues: ValidationIssue[]
+  status: StepStatus | undefined
+  paused: boolean
+  breakpoint: boolean
+  selected: boolean
+}
+
+const NodeCard = memo(function NodeCard({ node, spec, issues, status, paused, breakpoint, selected }: NodeCardProps) {
+  const id = node.id
+  const ports = portsOf(node, spec)
+  const portKey = ports.map((p) => p.name).join('|')
+  // React Flow measures a new node by itself. Later it has to be told when the ports have changed. Telling it at the
+  // start as well would make it calculate the whole drawing once per node.
+  const measured = useRef(portKey)
+  const updateNodeInternals = useUpdateNodeInternals()
+  useEffect(() => {
+    if (measured.current === portKey) return
+    measured.current = portKey
+    updateNodeInternals(id)
+  }, [id, portKey, updateNodeInternals])
+
   const errors = issues.filter((i) => i.severity === 'ERROR').length
   const warnings = issues.length - errors
-  const status = view.stepStatus.get(id)
-  const paused = view.pausedAt === id
   const color = categoryColors[spec?.category ?? ''] ?? 'gray'
   const border = paused
     ? statusColor.PAUSED
@@ -89,7 +121,7 @@ function ActivityNode({ id, selected }: NodeProps<ActivityFlowNode>) {
             {node.label || spec?.label || node.type}
           </Text>
           <Group gap={4} wrap="nowrap">
-            {view.breakpoints.has(id) && (
+            {breakpoint && (
               <Tooltip label="Breakpoint">
                 <span className="studio-breakpoint" aria-label="Breakpoint" />
               </Tooltip>
@@ -141,7 +173,7 @@ function ActivityNode({ id, selected }: NodeProps<ActivityFlowNode>) {
       )}
     </div>
   )
-}
+})
 
 const nodeTypes: NodeTypes = { activity: ActivityNode as NodeTypes[string] }
 
@@ -162,6 +194,8 @@ type CanvasProps = {
 export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate, onAddActivity }: CanvasProps) {
   const { definition, specs } = view
   const flow = useReactFlow()
+  const byId = useMemo(() => new Map(definition.nodes.map((n) => [n.id, n])), [definition.nodes])
+  const context = useMemo(() => ({ ...view, nodes: byId }), [view, byId])
   // Initialised from the definition on first render so that fitView sees every node.
   const [nodes, setNodes] = useState<ActivityFlowNode[]>(() =>
     definition.nodes.map((n, index) => ({
@@ -188,10 +222,10 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
     // React Flow owns measured sizes and drag state, so its node list is synchronised rather than derived.
     // oxlint-disable-next-line react/set-state-in-effect
     setNodes((previous) => {
-      const byId = new Map(previous.map((n) => [n.id, n]))
+      const shown = new Map(previous.map((n) => [n.id, n]))
       return definition.nodes.map((n, index) => {
         const position = definition.layout?.[n.id] ?? fallbackPosition(definition, index)
-        const existing = byId.get(n.id)
+        const existing = shown.get(n.id)
         const selected = n.id === selectedNodeId
         if (existing) {
           const moved = !existing.dragging && (existing.position.x !== position.x || existing.position.y !== position.y)
@@ -206,7 +240,7 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
   const edges = useMemo<Edge[]>(
     () =>
       (definition.connections ?? []).map((c) => {
-        const source = definition.nodes.find((n) => n.id === c.source)
+        const source = byId.get(c.source)
         const port = source ? portsOf(source, specs.get(source.type)).find((p) => p.name === c.sourcePort) : undefined
         const id = connectionId(c)
         return {
@@ -222,15 +256,15 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
           className: port?.kind === 'REGION' ? 'studio-edge-region' : undefined,
         }
       }),
-    [definition.connections, definition.nodes, specs, selectedEdges, readOnly],
+    [definition.connections, byId, specs, selectedEdges, readOnly],
   )
 
   const isValidConnection = useCallback(
     (c: Edge | FlowConnection) => {
       if (!c.sourceHandle || c.source === c.target) return false
-      return definition.nodes.find((n) => n.id === c.target)?.type !== 'start'
+      return byId.get(c.target)?.type !== 'start'
     },
-    [definition.nodes],
+    [byId],
   )
 
   const onDrop = useCallback(
@@ -244,7 +278,7 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
   )
 
   return (
-    <StudioViewContext.Provider value={view}>
+    <StudioViewContext.Provider value={context}>
       <ReactFlow<ActivityFlowNode, Edge>
         nodes={nodes}
         edges={edges}

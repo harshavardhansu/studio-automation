@@ -371,7 +371,7 @@ def test_an_evidence_package_holds_everything_with_checksums(studio: Studio) -> 
 
 def test_only_platform_administrators_see_the_state_of_the_platform(studio: Studio, api: Api) -> None:
     status = api.get("/api/v1/platform/status", PLATFORM_ADMIN)
-    assert status["schemaVersion"] == "12" and status["database"].startswith("18")
+    assert status["schemaVersion"] == "13" and status["database"].startswith("18")
     assert (status["secretStore"], status["tracing"]) == ("NOT_CONFIGURED", False)
     assert status["connections"]["mainMost"] == 10
     api.get("/api/v1/platform/status", studio.admin, 403)

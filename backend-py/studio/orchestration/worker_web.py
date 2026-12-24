@@ -2,6 +2,7 @@
 credentials; ``tenant_routes`` is for members."""
 
 import asyncio
+import threading
 import time
 from typing import Annotated, Any
 from urllib.parse import quote
@@ -45,7 +46,9 @@ async def _evidence_body(request: Request) -> bytes:
     return bytes(content)
 
 
-def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry) -> None:
+def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry, ending: threading.Event) -> None:
+    """``ending``: set when this server is asked to end."""
+
     @router.post("/heartbeat")
     def worker_heartbeat(request: HeartbeatRequest) -> HeartbeatResponse:
         return tasks.heartbeat(workers.current(), request.agent, request.running_task_ids or [], request.sessions)
@@ -55,7 +58,7 @@ def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry
         """Waits up to 25 seconds for a task. Waiting does not occupy a thread or a database connection."""
         worker = workers.current()
         deadline = time.monotonic() + min(max(waitSeconds, 0), 25)
-        while not await request.is_disconnected():
+        while not (ending.is_set() or await request.is_disconnected()):
             assignment = await run_in_threadpool(tasks.claim, worker)
             if assignment:
                 return assignment

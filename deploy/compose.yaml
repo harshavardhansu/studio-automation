@@ -1,0 +1,142 @@
+# STUDIO AUTOMATION on one Linux host. Guide: docs/operations/deployment.md
+#   ./setup.sh                      creates the secrets and asks for the names (once)
+#   docker compose up -d            starts everything; the platform waits until Vault is unsealed
+name: studio-automation-prod
+
+x-hardened: &hardened
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "10" }
+
+services:
+  gateway:
+    <<: *hardened
+    image: ${STUDIO_REGISTRY:-studio-automation}/gateway:${STUDIO_VERSION:?}
+    build: { context: .., dockerfile: frontend/Dockerfile }
+    read_only: true
+    environment:
+      STUDIO_HOST: ${STUDIO_HOST:?}
+      AUTH_HOST: ${AUTH_HOST:?}
+      STUDIO_TLS: ${STUDIO_TLS:?}
+      ADMIN_NETWORK: ${ADMIN_NETWORK:?}
+    ports: ["${HTTPS_PORT:-443}:443", "${HTTP_PORT:-80}:80"]
+    volumes: [caddy-data:/data, caddy-config:/config, "${CERTIFICATES:-./certs}:/certs:ro"]
+    networks: [edge, inside]
+    depends_on: [backend, keycloak]
+
+  backend:
+    <<: *hardened
+    image: ${STUDIO_REGISTRY:-studio-automation}/backend:${STUDIO_VERSION:?}
+    build: ../backend-py
+    read_only: true
+    tmpfs: [/tmp]
+    deploy:
+      replicas: ${STUDIO_SERVERS:-2}
+      resources: { limits: { memory: 1g } }
+    environment: &backend
+      STUDIO_DB_URL: postgresql://postgres:5432/studio_automation
+      STUDIO_DB_APP_PASSWORD_FILE: /run/secrets/db_app
+      STUDIO_OIDC_ISSUER_URI: https://${AUTH_HOST}/realms/studio-automation
+      # Asked inside the network. The name in the tokens stays the public one.
+      STUDIO_OIDC_DISCOVERY_URI: http://keycloak:8080/realms/studio-automation
+      STUDIO_BOOTSTRAP_PLATFORM_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:?}
+      STUDIO_VAULT_ADDRESS: http://vault:8200
+      STUDIO_VAULT_SECRET_ID_FILE: /run/secrets/vault_approle
+      STUDIO_EXTENSIONS_DIR: /extensions
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    secrets: [db_app, vault_approle]
+    volumes: ["${EXTENSIONS:-./extensions}:/extensions:ro"]
+    networks: [inside]
+    stop_grace_period: 40s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      vault: { condition: service_started }
+
+  # Changes the database for a new version, once, before the servers start. Only this job knows the password of the
+  # owner of the tables.
+  migrate:
+    image: ${STUDIO_REGISTRY:-studio-automation}/backend:${STUDIO_VERSION:?}
+    command: [python, -m, studio.migrate]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    environment:
+      STUDIO_DB_URL: postgresql://postgres:5432/studio_automation
+      STUDIO_DB_MIGRATION_PASSWORD_FILE: /run/secrets/db_owner
+    secrets: [db_owner]
+    networks: [inside]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *hardened
+    image: postgres:18.7
+    user: "999:999"  # the image's own user "postgres"; otherwise it would start as root and change over later
+    shm_size: 256m
+    command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, max_connections=200, -c, log_min_duration_statement=1000]
+    environment:
+      POSTGRES_DB: studio_automation
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner
+    secrets: [db_owner, db_app, db_keycloak]
+    volumes: [postgres-data:/var/lib/postgresql, ./postgres-init.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro]
+    networks: [inside]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U studio -d studio_automation"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    <<: *hardened
+    image: quay.io/keycloak/keycloak:26.8.4
+    entrypoint: [/bin/bash, -c]
+    command:
+      - >-
+        KC_DB_PASSWORD="$$(cat /run/secrets/db_keycloak)" KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)"
+        exec /opt/keycloak/bin/kc.sh start --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: https://${AUTH_HOST}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      STUDIO_HOST: ${STUDIO_HOST}
+    secrets: [db_keycloak, keycloak_admin]
+    volumes: [./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro]
+    networks: [inside]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  vault:
+    <<: *hardened
+    image: hashicorp/vault:2.2.3
+    command: [vault, server, -config=/vault/config/vault.hcl]
+    environment: { SKIP_SETCAP: "true", SKIP_CHOWN: "true", VAULT_ADDR: "http://127.0.0.1:8200" }
+    user: "100:1000"
+    volumes: [vault-data:/vault/file, ./vault:/vault/config:ro]
+    networks: [inside]
+
+networks:
+  edge:
+  # Without a way out to the internet. Only the gateway is reachable from outside.
+  inside: { internal: true }
+
+volumes:
+  postgres-data:
+  vault-data:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  db_owner: { file: ./secrets/db_owner }
+  db_app: { file: ./secrets/db_app }
+  db_keycloak: { file: ./secrets/db_keycloak }
+  keycloak_admin: { file: ./secrets/keycloak_admin }
+  vault_approle: { file: ./secrets/vault_approle }

@@ -1,47 +1,86 @@
 # Backup and recovery
 
-Scope: the platform database (PostgreSQL). It holds every Phase 1 record: organizations, tenants, users, memberships, roles, workspaces, projects, environments, automations, versions, configuration, notifications and the audit log.
+For whoever runs the platform. How it was tested: [performance and recovery report](../reports/performance-report.md#recovery).
 
-Not covered here:
+## What has to be saved
 
-- **Identity provider.** Locally, Keycloak runs in dev mode and re-imports the realm file whenever its container is recreated, so there is nothing to back up. A production deployment needs Keycloak on its own persistent database with its own backups. The platform stores only the link (issuer and subject) to each identity.
-- **Production storage.** The deployment target is not decided. Point-in-time recovery (continuous WAL archiving), off-site copies, encryption at rest and retention are decided with it. Until then this procedure is VERIFIED only on the local stack.
+| What | Why | Saved by |
+|---|---|---|
+| Database of the platform | everything except credentials | `backup.sh` |
+| Database of the identity provider | people, passwords, second factors | `backup.sh` |
+| Vault | values of credentials | `backup.sh` |
+| `.env` | settings | `backup.sh` |
+| `secrets/vault_approle` | the platform's access to Vault | **by hand, once** |
+| Private key for backups | without it, no backup can be read | **by hand, once** |
+| Three of the five Vault keys | without them, Vault stays closed | their holders |
 
-## Take a backup
+**Keep the last three apart from the backups.** Whoever has the backup and all of them has everything.
+
+## Production
+
+### Every day
 
 ```bash
-scripts/db-backup.sh
+0 2 * * *  /opt/studio-automation/deploy/backup/backup.sh /mnt/backups 30
 ```
 
-Writes `backups/studio_automation-<UTC timestamp>.dump` (PostgreSQL custom format, compressed) and confirms that `pg_restore` can read it. The file is readable only by your user, and `backups/` is git-ignored. A backup contains tenant data, so treat it like the database itself.
+The script writes one encrypted file, checks that both databases can be read again, and deletes files older than 30 days. The folder should lie on another machine. Let your monitoring raise an alarm when no new file has arrived for 26 hours.
 
-Database roles are not part of the dump. The init script `infra/postgres/init/01-create-app-role.sh` creates them in every new database cluster.
+Its access to Vault ends after 32 days without a backup. Then make a new one: `vault token create -policy=backup -period=768h -orphan` as an administrator of Vault, into `secrets/vault_backup`.
 
-## Prove a backup restores
+### Every quarter: try it
+
+Restore the newest file on another machine, as below, sign in, and look at yesterday's executions. Then remove that installation.
+
+### The host is lost
+
+On a new host with the same names:
 
 ```bash
-scripts/db-restore-check.sh backups/studio_automation-<timestamp>.dump
+./setup.sh                                                  # creates new secrets
+docker compose up -d --wait postgres && docker compose up -d vault
+./backup/restore.sh /mnt/backups/studio-<time>.tar.cms /media/key/backup-private-key.pem
+install -m 444 /media/key/vault_approle secrets/            # the old access to Vault
+./vault-unseal.sh                                           # three of the OLD five keys
+docker compose up -d
 ```
 
-The script restores the dump into a temporary database next to the live one. It then compares the row count of every table and the latest audit hash of every audit chain against the live database, and finally drops the temporary database. The live database is only read. Run it straight after a backup: any write in between, including a sign-in (which is audited), makes the comparison fail, as intended.
+Then:
 
-It was last run on 2026-12-04 against the local stack and passed: 18 tables, 3 audit chains. It also failed correctly when an audit event was written after the backup was taken.
+1. Sign in, and check **Audit history > Verify integrity** in each tenant.
+2. Look at executions that ran after the backup: they are missing here, but the work in the other systems was done. **Compare with those systems before anything is started again.** To be safe, stop new executions first: **Environments > Change**.
+3. Workers go on by themselves when the name leads to the new host. With certificates of your own authority nothing changes for them.
 
-## Restore (replace the live database)
+`restore.sh` refuses a database that is not empty. It never overwrites anything.
 
-This discards everything written after the backup was taken.
+### One tenant or one automation by mistake
 
-1. Stop the backend, so nothing writes during the restore.
-2. Recreate the database and restore into it (as the schema owner):
-   ```bash
-   docker-compose exec -T postgres psql -U studio -d postgres -c "drop database studio_automation with (force)"
-   docker-compose exec -T postgres psql -U studio -d postgres -c "create database studio_automation"
-   docker-compose exec -T postgres pg_restore -U studio -d studio_automation --exit-on-error < backups/<file>.dump
+Not possible from a backup without restoring everything beside it. An older version of a workflow is in **Studio > More**; archived things can be made active again.
+
+## How much can be lost, and how long does it take?
+
+| | With daily backups | To make it better |
+|---|---|---|
+| Lost data | up to 24 hours | more frequent backups; continuous archiving of PostgreSQL (WAL), which is not set up here |
+| Time | minutes for the restore itself, plus the time for a new host and for finding three key holders | a second host that is ready; a standby database |
+
+The client has to decide what is acceptable: [non-functional requirements](../product/non-functional-requirements.md).
+
+## Local development
+
+```bash
+scripts/db-backup.sh                                        # writes backups/studio_automation-<time>.dump
+scripts/db-restore-check.sh backups/studio_automation-<time>.dump
+```
+
+The second script restores the file into a temporary database, compares every table and every audit chain with the running one, and removes it again. Run it straight after a backup: any write in between makes the comparison fail.
+
+To replace the local database:
+
+1. Stop the backend.
+2. ```bash
+   docker compose exec -T postgres psql -U studio -d postgres -c "drop database studio_automation with (force)"
+   docker compose exec -T postgres psql -U studio -d postgres -c "create database studio_automation"
+   docker compose exec -T postgres pg_restore -U studio -d studio_automation --exit-on-error < backups/<file>.dump
    ```
-   (Use `docker compose` instead of `docker-compose` if that is how Compose is installed.)
-3. Start the backend. It checks that the restored schema history matches the code. The startup guard checks that the application role still cannot bypass row-level security.
-4. Check integrity: sign in as a platform administrator and choose **Verify integrity** under Platform administration → Platform audit. Then do the same as an auditor or administrator of each tenant, under Audit history. Each audit chain must report "Chain intact".
-
-## Recovery objectives
-
-Not yet defined. They depend on the deployment target and on business requirements. With manual backups as above, the recovery point is the time of the last backup.
+3. Start the backend. It checks the schema and that its login cannot go around the separation of tenants.

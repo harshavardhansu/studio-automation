@@ -15,6 +15,7 @@ from studio.shared.settings import VaultSettings
 log = logging.getLogger(__name__)
 _PATH = re.compile(r"tenants/[0-9a-f-]{36}/credentials/[0-9a-f-]{36}")
 _RENEW_BEFORE = 300
+CLOSED = "The secret store is closed or not ready. After a restart, the holders of its keys have to open it."
 
 
 class VaultSecretStore:
@@ -80,7 +81,8 @@ class VaultSecretStore:
         if response.status_code == 404:
             raise _unavailable("The credential value was not found in the secret store.")
         log.error("Vault answered %s %s with HTTP %d", method, url, response.status_code)
-        raise _unavailable(f"The secret store answered with HTTP {response.status_code}.")
+        raise _unavailable(CLOSED if response.status_code == 503 else
+                           f"The secret store answered with HTTP {response.status_code}.")
 
     def _login(self, refused: str | None = None) -> str:
         with self._lock:
@@ -91,7 +93,8 @@ class VaultSecretStore:
             if response.status_code != 200:
                 self._token = ""
                 log.error("Vault refused the platform's AppRole login (HTTP %d)", response.status_code)
-                raise _unavailable("The secret store refused the platform's login. Check the Vault AppRole settings.")
+                raise _unavailable(CLOSED if response.status_code == 503 else "The secret store refused the platform's "
+                                   "login. Check the Vault AppRole settings.")
             auth = response.json()["auth"]
             token: str = auth["client_token"]
             self._token = token

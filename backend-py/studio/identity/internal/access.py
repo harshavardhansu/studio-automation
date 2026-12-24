@@ -32,31 +32,44 @@ class CurrentUserService:
 
     def get(self) -> CurrentUser:
         scope = current_request()
-        if scope is None or scope.claims is None:
-            raise ApiError(401, "unauthenticated", "Unauthenticated", "Authentication is required.")
-        user = scope.cache.get(CurrentUserService)
+        user = scope.cache.get(CurrentUserService) if scope else None
         if user is None:
-            # Users are resolved at platform scope, independent of any tenant being accessed.
-            with TenantContext.run_as(None), self._db.tx(new=True):
-                user = self._resolve(scope.claims)
-            scope.cache[CurrentUserService] = user
+            user = self.member(None)[0]
         assert isinstance(user, CurrentUser)
         return user
 
-    def _resolve(self, claims: dict[str, Any]) -> CurrentUser:
+    def member(self, tenant_id: UUID | None) -> tuple[CurrentUser, Row]:
+        """The user, and ``tenant_status`` and ``member_status`` for the tenant: every request about a tenant needs
+        both, so the database is asked once."""
+        scope = current_request()
+        if scope is None or scope.claims is None:
+            raise ApiError(401, "unauthenticated", "Unauthenticated", "Authentication is required.")
+        # Users are resolved at platform scope, independent of any tenant being accessed.
+        with TenantContext.run_as(None), self._db.tx(new=True):
+            user, row = self._resolve(scope.claims, tenant_id)
+        scope.cache[CurrentUserService] = user
+        return user, row
+
+    def _resolve(self, claims: dict[str, Any], tenant_id: UUID | None) -> tuple[CurrentUser, Row]:
         issuer, subject = claims["iss"], claims["sub"]
-        user = self._find(issuer, subject) or self._link_on_first_sign_in(claims, issuer, subject)
+        user = self._find(issuer, subject, tenant_id) or self._link_on_first_sign_in(claims, issuer, subject,
+                                                                                     tenant_id)
         if user["status"] == "DISABLED":
             raise _not_allowed("Your account is disabled.")
         self._record_sign_in(user, claims.get("sid"))
-        return CurrentUser(user["id"], user["email"], user["display_name"], user["platform_admin"])
+        return CurrentUser(user["id"], user["email"], user["display_name"], user["platform_admin"]), user
 
-    def _find(self, issuer: str, subject: str) -> Row | None:
+    def _find(self, issuer: str, subject: str, tenant_id: UUID | None) -> Row | None:
         return self._db.optional("""
-            select id, email, display_name, status, platform_admin, last_session_id
-              from app_user where idp_issuer = :issuer and idp_subject = :subject""", issuer=issuer, subject=subject)
+            select u.id, u.email, u.display_name, u.status, u.platform_admin, u.last_session_id,
+                   t.status as tenant_status, m.status as member_status
+              from app_user u
+              left join tenant t on t.id = cast(:tenant as uuid)
+              left join tenant_membership m on m.tenant_id = t.id and m.user_id = u.id
+             where u.idp_issuer = :issuer and u.idp_subject = :subject""", issuer=issuer, subject=subject,
+                                 tenant=tenant_id)
 
-    def _link_on_first_sign_in(self, claims: dict[str, Any], issuer: str, subject: str) -> Row:
+    def _link_on_first_sign_in(self, claims: dict[str, Any], issuer: str, subject: str, tenant_id: UUID | None) -> Row:
         email = claims.get("email")
         email = email.lower() if isinstance(email, str) else None
         if email is None or claims.get("email_verified") is not True:
@@ -69,7 +82,7 @@ class CurrentUserService:
              where email = :email and idp_subject is null""", issuer=issuer, subject=subject, email=email)
         if not linked:
             self._reject(email, "No provisioned, unlinked user with this email")
-        user = self._find(issuer, subject)
+        user = self._find(issuer, subject, tenant_id)
         assert user is not None
         self._audit.record_platform(Actor(user["id"], user["email"]), "USER_IDENTITY_LINKED", "user", user["id"],
                                     {"issuer": issuer})
@@ -82,7 +95,7 @@ class CurrentUserService:
                            "Ask an administrator for access.")
 
     def _record_sign_in(self, user: Row, session_id: str | None) -> None:
-        if session_id is None:
+        if session_id is None or session_id == user["last_session_id"]:
             return
         updated = self._db.execute("""
             update app_user set last_session_id = :sid, last_sign_in_at = now()
@@ -177,8 +190,7 @@ class TenantGate:
     administrators get no implicit tenant access.
     """
 
-    def __init__(self, db: Database, current_user: CurrentUserProvider, audit: AuditPublisher) -> None:
-        self._db = db
+    def __init__(self, current_user: CurrentUserService, audit: AuditPublisher) -> None:
         self._current_user = current_user
         self._audit = audit
 
@@ -187,13 +199,8 @@ class TenantGate:
             tenant_id = UUID(request.path_params["tenantId"])
         except ValueError:
             raise not_found("Tenant") from None
-        user = self._current_user.get()
-        access = self._db.optional("""
-            select t.status as tenant_status, m.status as member_status
-              from tenant t
-              left join tenant_membership m on m.tenant_id = t.id and m.user_id = :user_id
-             where t.id = :tenant_id""", user_id=user.id, tenant_id=tenant_id)
-        if access is None or access["member_status"] is None:
+        user, access = self._current_user.member(tenant_id)
+        if access["member_status"] is None:
             self._audit.record_independently(None, user.actor, "TENANT_ACCESS_DENIED", "tenant", tenant_id, "DENIED",
                                              {"reason": "not a member"})
             raise not_found("Tenant")

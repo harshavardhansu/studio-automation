@@ -26,6 +26,7 @@ from studio.shared.errors import ApiError, bad_request, conflict, not_found
 from studio.shared.models import ApiModel, Page, Timestamp, safe_paging
 
 START_SCOPE = "execution.start"
+MOST_COUNTED = 10_000  # entries of a list; a longer one takes longer to count than to read
 
 
 class StartRequest(ApiModel):
@@ -222,7 +223,7 @@ class ExecutionService:
             where += " and status = any(:statuses)"
             params["statuses"] = statuses
         with self._db.tx(readonly=True):
-            total = self._db.scalar("select count(*)" + where, **params)
+            total = self._db.scalar(f"select count(*) from (select 1 {where} limit {MOST_COUNTED}) x", **params)
             rows = self._db.all(f"select {EXECUTION_COLUMNS}{where} order by created_at desc, id desc "
                                 "limit :limit offset :offset", limit=size, offset=page * size, **params)
             return Page(items=self._views([to_execution(r) for r in rows]), page=page, size=size, total_items=total)

@@ -82,8 +82,8 @@ def register(home: Path, server: str, key: str) -> None:
     r = ControlPlane(server).register(key.strip(), describe(home, 1, None))
     file = WorkerConfig(server, r["workerId"], r["tenantId"], r["name"], r["pool"],
                         dpapi.protect(r["secret"])).save(home)
-    print(f"Registered as worker '{r['name']}' (pool {r['pool']}). Settings: {file}; the secret is encrypted with "
-          "Windows DPAPI.")
+    kept = "encrypted with Windows DPAPI" if dpapi.PROTECTION.startswith("dpapi") else "readable for this user only"
+    print(f"Registered as worker '{r['name']}' (pool {r['pool']}). Settings: {file}; the secret is {kept}.")
 
 
 def run(home: Path, slots: int, session: str | None) -> None:

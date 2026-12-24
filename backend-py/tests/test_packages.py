@@ -89,6 +89,20 @@ def test_a_changed_or_harmful_package_is_refused(change: Callable[[dict[str, byt
         unpack(rewritten(package(), change))
 
 
+def test_damage_anywhere_is_refused_or_harmless() -> None:
+    """A changed date in the archive, for example, changes nothing that the signature covers."""
+    good = package()
+    refused = 0
+    for position in range(0, len(good), 11):
+        content = bytearray(good)
+        content[position] ^= 0x55
+        try:
+            assert unpack(bytes(content)) == unpack(good)
+        except PackageError:
+            refused += 1
+    assert refused > len(good) // 11 // 2
+
+
 def test_only_the_key_that_signed_fits() -> None:
     def swap(files: dict[str, bytes]) -> None:
         signature = json.loads(files["signature.json"])
@@ -516,6 +530,9 @@ def test_the_operator_decides_whom_to_trust(built: Path, capsys: pytest.CaptureF
     # A package that nobody trusts, or that was changed, does not stop the platform from starting.
     folder.mkdir(exist_ok=True)
     (folder / "a.studiopkg").write_bytes(built.read_bytes())
+    (folder / "trusted.json").write_text("not JSON")
+    assert load(folder, "0.1.0") == []
+    (folder / "trusted.json").unlink()
     (folder / "b.studiopkg").write_bytes(b"broken")
     assert load(folder, "0.1.0") == []
 

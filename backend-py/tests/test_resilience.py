@@ -45,6 +45,11 @@ class Outage:
         found: dict[str, Any] = self.studio.get(self.path)
         return found
 
+    def waits_for(self) -> set[str]:
+        """What the tasks that nobody has yet say about themselves."""
+        return {t["waitsFor"] for e in self.executions for t in self.studio.get(f"/executions/{e}/worker-tasks")
+                if t["status"] == "QUEUED"}
+
     def rest(self) -> float:
         """How many seconds the connection still rests."""
         until = datetime.fromisoformat(self.view["restsUntil"])
@@ -68,15 +73,13 @@ def test_a_connection_that_keeps_failing_rests_and_is_tried_carefully(outage: Ou
     outage.studio.run()
     states = [outage.studio.execution(e)["status"] for e in outage.executions]
     assert (states.count("FAILED"), states.count("RUNNING")) == (5, 9)
-    [task] = outage.studio.get(f"/executions/{outage.executions[-1]}/worker-tasks")
-    assert task["waitsFor"] == "The connection 'erp' rests, because it failed several times in a row."
+    assert outage.waits_for() == {"The connection 'erp' rests, because it failed several times in a row."}
 
     # After the rest one task tries; the others still wait. The rest doubles when it fails too.
     [check] = outage.wait(31)["connectionChecks"]
     trial = outage.take()
     assert trial and outage.take() is None
-    [task] = outage.studio.get(f"/executions/{outage.executions[-1]}/worker-tasks")
-    assert "One task at a time" in task["waitsFor"]
+    assert ["One task at a time" in reason for reason in outage.waits_for()] == [True]
     outage.fail(trial)
     assert outage.view["failuresInRow"] == 6 and 55 < outage.rest() <= 60
     finish(outage.w, check, "FAILED", "still down")

@@ -1,0 +1,450 @@
+{
+ "$defs": {
+  "Argument": {
+   "additionalProperties": false,
+   "description": "IN arguments are supplied by the caller and read-only. OUT arguments are set by End.\n\n``constraint`` is an optional boolean expression over ``value`` that inputs must satisfy.",
+   "properties": {
+    "constraint": {
+     "default": "",
+     "title": "Constraint",
+     "type": "string"
+    },
+    "defaultValue": {
+     "default": null,
+     "title": "Defaultvalue"
+    },
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "direction": {
+     "default": "IN",
+     "enum": [
+      "IN",
+      "OUT"
+     ],
+     "title": "Direction",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "required": {
+     "title": "Required",
+     "type": "boolean"
+    },
+    "type": {
+     "$ref": "#/$defs/DataType",
+     "default": "ANY"
+    }
+   },
+   "required": [
+    "required"
+   ],
+   "title": "Argument",
+   "type": "object"
+  },
+  "Connection": {
+   "additionalProperties": false,
+   "description": "Control flow from an output port of one node to another node.",
+   "properties": {
+    "source": {
+     "default": "",
+     "title": "Source",
+     "type": "string"
+    },
+    "sourcePort": {
+     "default": "",
+     "title": "Sourceport",
+     "type": "string"
+    },
+    "target": {
+     "default": "",
+     "title": "Target",
+     "type": "string"
+    }
+   },
+   "title": "Connection",
+   "type": "object"
+  },
+  "Credential": {
+   "additionalProperties": false,
+   "description": "A named reference to a credential in the secret store. Definitions never contain secret values.",
+   "properties": {
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    }
+   },
+   "title": "Credential",
+   "type": "object"
+  },
+  "DataType": {
+   "description": "Data types of workflow arguments, variables and parameters.",
+   "enum": [
+    "STRING",
+    "INTEGER",
+    "NUMBER",
+    "BOOLEAN",
+    "LIST",
+    "OBJECT",
+    "ANY"
+   ],
+   "title": "DataType",
+   "type": "string"
+  },
+  "ErrorPolicy": {
+   "additionalProperties": false,
+   "properties": {
+    "retry": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RetryPolicy"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "timeoutSeconds": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Timeoutseconds"
+    }
+   },
+   "title": "ErrorPolicy",
+   "type": "object"
+  },
+  "Node": {
+   "additionalProperties": false,
+   "description": "An activity. ``config`` holds its settings as described by the activity catalog.",
+   "properties": {
+    "config": {
+     "additionalProperties": true,
+     "default": {},
+     "title": "Config",
+     "type": "object"
+    },
+    "errorPolicy": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ErrorPolicy"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Id"
+    },
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    },
+    "type": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Type"
+    }
+   },
+   "title": "Node",
+   "type": "object"
+  },
+  "Parameter": {
+   "additionalProperties": false,
+   "description": "Bound to a tenant configuration key and read in expressions as ``params.<name>``.",
+   "properties": {
+    "configKey": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Configkey"
+    },
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "type": {
+     "$ref": "#/$defs/DataType",
+     "default": "ANY"
+    }
+   },
+   "title": "Parameter",
+   "type": "object"
+  },
+  "Permissions": {
+   "additionalProperties": false,
+   "description": "Roles allowed to start executions (empty: anyone allowed to run the automation).",
+   "properties": {
+    "runnerRoleIds": {
+     "default": [],
+     "items": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "title": "Runnerroleids",
+     "type": "array"
+    }
+   },
+   "title": "Permissions",
+   "type": "object"
+  },
+  "Position": {
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y"
+   ],
+   "title": "Position",
+   "type": "object"
+  },
+  "RetryPolicy": {
+   "additionalProperties": false,
+   "description": "Waits ``initial_interval_seconds * backoff_coefficient ** (attempt - 1)`` between attempts.",
+   "properties": {
+    "backoffCoefficient": {
+     "title": "Backoffcoefficient",
+     "type": "number"
+    },
+    "initialIntervalSeconds": {
+     "title": "Initialintervalseconds",
+     "type": "integer"
+    },
+    "maxAttempts": {
+     "title": "Maxattempts",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "maxAttempts",
+    "initialIntervalSeconds",
+    "backoffCoefficient"
+   ],
+   "title": "RetryPolicy",
+   "type": "object"
+  },
+  "Settings": {
+   "additionalProperties": false,
+   "description": "``timeout_seconds`` limits a whole execution.",
+   "properties": {
+    "timeoutSeconds": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Timeoutseconds"
+    }
+   },
+   "title": "Settings",
+   "type": "object"
+  },
+  "Variable": {
+   "additionalProperties": false,
+   "description": "``initial_value`` is an optional expression.",
+   "properties": {
+    "description": {
+     "default": "",
+     "title": "Description",
+     "type": "string"
+    },
+    "initialValue": {
+     "default": "",
+     "title": "Initialvalue",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "type": {
+     "$ref": "#/$defs/DataType",
+     "default": "ANY"
+    }
+   },
+   "title": "Variable",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "arguments": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Argument"
+   },
+   "title": "Arguments",
+   "type": "array"
+  },
+  "connections": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Connection"
+   },
+   "title": "Connections",
+   "type": "array"
+  },
+  "credentials": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Credential"
+   },
+   "title": "Credentials",
+   "type": "array"
+  },
+  "description": {
+   "default": "",
+   "title": "Description",
+   "type": "string"
+  },
+  "layout": {
+   "additionalProperties": {
+    "$ref": "#/$defs/Position"
+   },
+   "default": {},
+   "title": "Layout",
+   "type": "object"
+  },
+  "nodes": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Node"
+   },
+   "title": "Nodes",
+   "type": "array"
+  },
+  "parameters": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Parameter"
+   },
+   "title": "Parameters",
+   "type": "array"
+  },
+  "permissions": {
+   "$ref": "#/$defs/Permissions",
+   "default": {
+    "runnerRoleIds": []
+   }
+  },
+  "schemaVersion": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Schemaversion"
+  },
+  "settings": {
+   "$ref": "#/$defs/Settings",
+   "default": {
+    "timeoutSeconds": null
+   }
+  },
+  "variables": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Variable"
+   },
+   "title": "Variables",
+   "type": "array"
+  }
+ },
+ "title": "WorkflowDefinition",
+ "type": "object"
+}

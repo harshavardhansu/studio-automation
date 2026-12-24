@@ -26,8 +26,9 @@ _connection: ContextVar[psycopg.Connection[Row] | None] = ContextVar("studio_con
 
 @dataclass
 class _Hooks:
-    """Work to do once the outcome of a transaction is certain."""
+    """Work to do at the end of a transaction (``last``, while it can still fail), and once its outcome is certain."""
 
+    last: dict[Callable[[list[Any]], None], list[Any]] = field(default_factory=dict)
     committed: list[Callable[[], None]] = field(default_factory=list)
     rolled_back: list[Callable[[], None]] = field(default_factory=list)
 
@@ -108,16 +109,17 @@ class Database:
         pool = self._pool if current is None else self._independent
         hooks = _Hooks()
         try:
-            with pool.connection() as connection, connection.transaction():
-                if readonly:
-                    connection.execute("set transaction read only")
-                # Transaction-local, so a pooled connection can never carry a tenant into its next use.
+            with pool.connection() as connection:  # which commits, or rolls back after an exception
+                # Transaction-local, so a pooled connection can never carry a tenant into its next use. Both
+                # statements go in one trip to the database; a tenant id is a UUID and needs no escaping.
                 tenant_id = TenantContext.current()
-                connection.execute("select set_config('app.tenant_id', %s, true)",
-                                   [str(tenant_id) if tenant_id else ""])
+                connection.execute(f"begin{' read only' if readonly else ''}; "
+                                   f"select set_config('app.tenant_id', '{tenant_id or ''}', true)")
                 token, hooks_token = _connection.set(connection), _hooks.set(hooks)
                 try:
                     yield
+                    for action, collected in hooks.last.items():
+                        action(collected)
                 finally:
                     _connection.reset(token)
                     _hooks.reset(hooks_token)
@@ -125,6 +127,14 @@ class Database:
             hooks.run(hooks.rolled_back)
             raise
         hooks.run(hooks.committed)
+
+    @staticmethod
+    def collect(action: Callable[[list[Any]], None], item: Any) -> None:
+        """Keeps the item until the current transaction is about to commit. Then ``action`` gets all of its items,
+        still inside the transaction: for work that needs a lock which many others wait for."""
+        hooks = _hooks.get()
+        assert hooks is not None
+        hooks.last.setdefault(action, []).append(item)
 
     @staticmethod
     def after_commit(action: Callable[[], None]) -> None:
@@ -180,6 +190,19 @@ class Database:
 
     def scalars(self, sql: str, **params: Any) -> list[Any]:
         return [next(iter(row.values())) for row in self.all(sql, **params)]
+
+    def verify_schema(self) -> None:
+        """Refuses a database that is behind this program. One that is ahead is fine: during an update, the servers
+        of the version before go on until they are replaced."""
+        try:
+            found = self.scalar(
+                "select max(string_to_array(version, '.')::int[]) from flyway_schema_history where success")
+        except psycopg.errors.InsufficientPrivilege:  # version 13 is the first that lets the program look
+            found = None
+        if found is None or found < [int(part) for part in self.schema_version.split(".")]:
+            raise RuntimeError(f"The database does not have the schema {self.schema_version} that this program needs "
+                               f"(it has {'.'.join(map(str, found)) if found else 'an older one'}). Run python -m "
+                               "studio.migrate as the owner of the tables first.")
 
     def verify_restricted_role(self) -> None:
         """Superusers and BYPASSRLS roles ignore row-level security, which would silently disable

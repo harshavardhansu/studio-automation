@@ -131,16 +131,21 @@ class ExecutionLifecycle:
         assert self._db.in_transaction()
         if not e.status.can_move_to(to):
             raise RuntimeError(f"Execution {e.id} cannot move from {e.status} to {to}")
-        now = self.now()
-        self._db.execute("""
-            update execution
-               set status = :s, updated_at = :now, version = version + 1,
-                   queued_at = case when :s = 'QUEUED' then :now else queued_at end,
-                   started_at = case when :s = 'RUNNING' and started_at is null then :now else started_at end,
-                   ended_at = case when :terminal then :now else ended_at end
-             where id = :id""", s=to, now=now, terminal=to.terminal, id=e.id)
-        self._history(e, to, reason, actor, now)
-        return self.get(e.id)
+        # One statement for the change, its history and the new state: this happens several times per execution.
+        return to_execution(self._db.one(f"""
+            with moved as (
+                update execution
+                   set status = :s, updated_at = :now, version = version + 1,
+                       queued_at = case when :s = 'QUEUED' then :now else queued_at end,
+                       started_at = case when :s = 'RUNNING' and started_at is null then :now else started_at end,
+                       ended_at = case when :terminal then :now else ended_at end
+                 where id = :id returning {EXECUTION_COLUMNS}),
+            noted as (
+                insert into execution_transition (tenant_id, execution_id, from_status, to_status, reason,
+                                                  actor_user_id, actor_label, occurred_at)
+                values (:t, :id, :from, :s, :reason, :uid, :label, :now))
+            select * from moved""", s=to, now=self.now(), terminal=to.terminal, id=e.id, t=e.tenant_id, reason=reason,
+                                         uid=actor.user_id, label=actor.label, **{"from": e.status}))
 
     def note(self, e: Execution, reason: str, actor: Actor) -> None:
         """Records something that does not change the status, such as a pause."""

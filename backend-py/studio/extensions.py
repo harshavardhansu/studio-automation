@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
 )
 
-from studio.connectors.extensions import TRUSTED, manifest_of, trusted
+from studio.connectors.extensions import TRUSTED, accepted_publishers, manifest_of
 from studio.shared.packages import Package, PackageError, fingerprint, pack, public_key, unpack
 
 
@@ -109,7 +109,7 @@ def add(package: Package, file: Path, folder: Path | None, trust: str | None) ->
         raise PackageError("Name the folder with --folder or STUDIO_EXTENSIONS_DIR.")
     folder.mkdir(parents=True, exist_ok=True)
     manifest_of(package)
-    publishers, mark = trusted(folder), str(package.fingerprint)
+    publishers, mark = accepted_publishers(folder), str(package.fingerprint)
     if mark not in publishers:
         if trust != mark:
             raise PackageError(f"Nobody trusts this publisher here. Compare the key {mark} with the publisher over "

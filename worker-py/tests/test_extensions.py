@@ -70,10 +70,18 @@ def test_an_extension_is_installed_used_and_removed(package: Path, tmp_path: Pat
 
 
 def test_a_damaged_package_is_not_loaded(package: Path, tmp_path: Path) -> None:
-    content = bytearray(package.read_bytes())
-    content[len(content) // 2] ^= 1
-    with pytest.raises(extensions.ExtensionError):
-        extensions.read(bytes(content))
+    """Wherever the damage is: it is refused, or it changed nothing that matters, such as a date in the archive."""
+    good = package.read_bytes()
+    description, files, _ = extensions.read(good)
+    refused = 0
+    for position in range(0, len(good), 23):
+        content = bytearray(good)
+        content[position] ^= 0x55
+        try:
+            assert extensions.read(bytes(content))[:2] == (description, files)
+        except extensions.ExtensionError:
+            refused += 1
+    assert refused > len(good) // 23 // 2
 
 
 def test_code_has_to_fit_the_manifest(package: Path, tmp_path: Path) -> None:

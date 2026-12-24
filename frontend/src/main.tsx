@@ -32,7 +32,7 @@ function onSigninCallback(user: User | void) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider defaultColorScheme="auto">
-      <Notifications position="top-right" />
+      <Notifications position="bottom-right" />
       <AuthProvider {...oidcConfig} onSigninCallback={onSigninCallback}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />

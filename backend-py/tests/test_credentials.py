@@ -213,6 +213,21 @@ def test_without_a_working_vault_nothing_is_stored(studio: Studio, vault: VaultS
     assert SECRET_ID not in repr(vault)
 
 
+def test_a_closed_vault_is_named(vault: VaultSettings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a restart Vault answers 503 to everything until somebody opens it."""
+    store = VaultSecretStore(vault)
+    path = f"tenants/{uuid.uuid4()}/credentials/{uuid.uuid4()}"
+    store.write(path, {"password": "x"})
+    closed = httpx.Client(base_url="http://vault.test", transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    monkeypatch.setattr(store, "_http", closed)
+    for signed_in in (True, False):
+        if not signed_in:
+            monkeypatch.setattr(store, "_token", "")
+        with pytest.raises(ApiError, match="closed or not ready"):
+            store.read(path, 1)
+    assert store.state() == "SEALED"
+
+
 def test_a_refused_token_is_replaced_and_the_platform_policy_is_narrow(vault: VaultSettings) -> None:
     store = VaultSecretStore(vault)
     path = f"tenants/{uuid.uuid4()}/credentials/{uuid.uuid4()}"
