@@ -580,7 +580,7 @@ function Editor({
             <Tabs.Tab value="problems">
               Problems{' '}
               {issues.length > 0 && (
-                <Badge size="xs" color={errors.length ? 'red' : 'yellow'}>
+                <Badge size="xs" flex="none" color={errors.length ? 'red' : 'yellow'}>
                   {issues.length}
                 </Badge>
               )}
@@ -590,7 +590,7 @@ function Editor({
               <Tabs.Tab value="debug">
                 Debug{' '}
                 {run && (
-                  <Badge size="xs" color={run.trace.status === 'COMPLETED' ? 'green' : run.trace.status === 'FAILED' ? 'red' : 'orange'}>
+                  <Badge size="xs" flex="none" color={run.trace.status === 'COMPLETED' ? 'green' : run.trace.status === 'FAILED' ? 'red' : 'orange'}>
                     {run.trace.status.toLowerCase()}
                   </Badge>
                 )}

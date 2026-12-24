@@ -99,7 +99,7 @@ export function Palette({
                           {a.label}
                         </Text>
                         {a.runtime === 'DESIGN_ONLY' && (
-                          <Badge size="xs" variant="outline" color="gray" tt="none">
+                          <Badge size="xs" flex="none" variant="outline" color="gray" tt="none">
                             design only
                           </Badge>
                         )}
@@ -697,8 +697,8 @@ export function WorkflowProperties({
   const tabLabel = (label: string, field: string, n: number) => (
     <Group gap={4} wrap="nowrap">
       {label}
-      {n > 0 && <Badge size="xs" variant="light">{n}</Badge>}
-      {count(field) > 0 && <Badge size="xs" color="red">{count(field)}</Badge>}
+      {n > 0 && <Badge size="xs" flex="none" variant="light">{n}</Badge>}
+      {count(field) > 0 && <Badge size="xs" flex="none" color="red">{count(field)}</Badge>}
     </Group>
   )
 

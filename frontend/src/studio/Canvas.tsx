@@ -127,12 +127,12 @@ const NodeCard = memo(function NodeCard({ node, spec, issues, status, paused, br
               </Tooltip>
             )}
             {errors > 0 && (
-              <Badge size="xs" color="red" variant="filled" title={issues.map((i) => i.message).join('\n')}>
+              <Badge size="xs" flex="none" color="red" variant="filled" title={issues.map((i) => i.message).join('\n')}>
                 {errors}
               </Badge>
             )}
             {errors === 0 && warnings > 0 && (
-              <Badge size="xs" color="yellow" variant="filled" title={issues.map((i) => i.message).join('\n')}>
+              <Badge size="xs" flex="none" color="yellow" variant="filled" title={issues.map((i) => i.message).join('\n')}>
                 {warnings}
               </Badge>
             )}
@@ -143,12 +143,12 @@ const NodeCard = memo(function NodeCard({ node, spec, issues, status, paused, br
             {spec?.label ?? `Unknown activity "${node.type}"`}
           </Text>
           {spec?.runtime === 'DESIGN_ONLY' && (
-            <Badge size="xs" variant="outline" color="gray" tt="none">
+            <Badge size="xs" flex="none" variant="outline" color="gray" tt="none">
               design only
             </Badge>
           )}
           {status && (
-            <Badge size="xs" variant="light" color={status === 'COMPLETED' ? 'green' : status === 'FAILED' ? 'red' : 'gray'} tt="none">
+            <Badge size="xs" flex="none" variant="light" color={status === 'COMPLETED' ? 'green' : status === 'FAILED' ? 'red' : 'gray'} tt="none">
               {paused ? 'paused' : status.toLowerCase()}
             </Badge>
           )}
