@@ -1,5 +1,6 @@
 """Workers and their tasks end to end (ADR-0007), with the test acting as the worker program. Ports WorkforceIT."""
 
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -209,6 +210,20 @@ def test_a_worker_that_restarts_does_not_keep_its_lost_task_alive(studio: Studio
     w.heartbeat()
     studio.run(30)
     assert studio.execution(e)["status"] == "UNKNOWN"
+
+
+def test_waiting_workers_are_sent_away_when_the_server_ends(studio: Studio) -> None:
+    """Otherwise it could not end for up to 25 seconds, because it answers all open requests first."""
+    worker, ending = new_worker(studio), studio.platform.ending
+    asked = threading.Timer(0.7, ending.set)
+    asked.start()
+    begin = time.monotonic()
+    try:
+        assert worker.claim(20) is None
+        assert time.monotonic() - begin < 5
+    finally:
+        asked.join()
+        ending.clear()
 
 
 def test_a_lost_worker_ends_an_execution_that_also_waits_for_an_approval(studio: Studio) -> None:

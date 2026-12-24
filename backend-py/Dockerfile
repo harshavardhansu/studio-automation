@@ -16,7 +16,7 @@ COPY --from=build /opt/studio /opt/studio
 ENV PATH=/opt/studio/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 STUDIO_PROFILE=prod STUDIO_LOG_FORMAT=json
 USER 10001
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --start-interval=2s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/actuator/health/readiness', timeout=4)"]
 CMD ["uvicorn", "--factory", "studio.app:create_app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", \
      "--timeout-keep-alive", "75", "--timeout-graceful-shutdown", "30"]

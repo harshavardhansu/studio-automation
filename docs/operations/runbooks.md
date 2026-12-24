@@ -37,7 +37,7 @@ Vault is closed after a restart. Three key holders: `./vault-unseal.sh`. Failed 
 ## No worker takes tasks
 
 1. **Workers:** online? Right pool? Paused, or in quarantine after failures? The reason is on its page.
-2. On the machine: is the program running? `%LOCALAPPDATA%\StudioAutomation\worker\logs\worker.log`.
+2. On the machine: is the program running? `%LOCALAPPDATA%\StudioAutomation\worker\logs\worker.log`, on Linux `~/.studio-worker/logs/worker.log`.
 3. Tasks with a connection: does the connection rest? **Connections** says why.
 
 ## An execution ended as "unclear"

@@ -78,22 +78,24 @@ Secrets lie as files in `deploy/secrets/`. A new password for `db_app`: write it
 1. Read the [release notes](../release-notes.md).
 2. **Take a backup** (`backup/backup.sh`).
 3. Try the new version in a test environment, with a copy of the settings.
-4. Set `STUDIO_VERSION`, then:
+4. Take over the new files of `deploy/`. Your own settings are in `.env`, `secrets/`, `certs/`, `extensions/` and `compose.override.yaml`; keep those.
+5. Then:
 
 ```bash
-docker compose pull                     # or: docker compose build
-docker compose up -d                    # changes the database first, then replaces the servers
+STUDIO_VERSION=0.2.0 docker compose build    # not needed if your registry has the images
+./update.sh 0.2.0
 ```
 
-Running executions go on: their state is in the database. During the change, people may see an error for some seconds.
+The script changes the database, starts new servers **beside** the old ones, and waits until they answer. Only then do the old ones leave. **If the new servers do not answer, they are removed, and the version before goes on.**
+
+Running executions go on: their state is in the database. At the end the gateway is replaced; for a moment the pages do not answer.
 
 **Then the workers**, one after the other: stop it with Ctrl+C and wait until it has ended. It takes no new tasks then, and the running ones have 60 seconds to finish. Install the new files with the two `pip install` commands from above and start it again. The page **Workers** shows its version.
 
 ## Back to the version before
 
 ```bash
-STUDIO_VERSION=<old>                    # in .env
-docker compose up -d
+./update.sh 0.1.0                            # the version before
 ```
 
 This works if the release notes do not say otherwise, because changes to the database are made so that the version before can still run. The database itself does not go back. If its content was damaged, restore the backup.

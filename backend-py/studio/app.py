@@ -3,6 +3,8 @@
 import json
 import logging
 import os
+import signal
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -95,6 +97,7 @@ class Platform:
     def __init__(self, settings: Settings, verifier: TokenVerifier | None = None, clock: Clock = system_clock) -> None:
         self.settings = settings
         self.closing: Callable[[], None] = lambda: None
+        self.ending = threading.Event()  # somebody asked this process to end
         self.db = db = Database(settings.db_url, settings.db_app_username, settings.db_app_password,
                                 settings.db_pool_size)
         self.events = events = EventBus()
@@ -205,7 +208,7 @@ class Platform:
         worker_api = APIRouter(prefix="/api/v1/worker", dependencies=[Depends(self._worker_sign_in)])
         workforce_web.registration_routes(registration_api, workers)
         workforce_web.tenant_routes(tenant_api, workers)
-        worker_web.worker_routes(worker_api, worker_tasks, workers)
+        worker_web.worker_routes(worker_api, worker_tasks, workers, self.ending)
         worker_web.tenant_routes(tenant_api, worker_tasks)
         connections_web.worker_routes(worker_api, connections, workers)
         assistants_web.worker_routes(worker_api, assistants, workers)
@@ -257,11 +260,27 @@ class Platform:
 
     @asynccontextmanager
     async def _lifespan(self, _: FastAPI) -> AsyncIterator[None]:
+        self._notice_the_end()
         await to_thread.run_sync(self.start)
         try:
             yield
         finally:
             await to_thread.run_sync(self.stop)
+
+    def _notice_the_end(self) -> None:
+        """A server ends when all its requests are answered. Workers that wait for a task are told at once, or they
+        would keep it from ending for up to 25 seconds."""
+        if threading.current_thread() is not threading.main_thread():
+            return  # part of another program, such as a test
+        for number in (signal.SIGTERM, signal.SIGINT):
+            before = signal.getsignal(number)
+
+            def noticed(n: int, frame: Any, before: Any = before) -> None:
+                self.ending.set()
+                if callable(before):
+                    before(n, frame)
+
+            signal.signal(number, noticed)
 
     def _health(self) -> APIRouter:
         router = APIRouter(prefix="/actuator", include_in_schema=False)

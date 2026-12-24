@@ -744,21 +744,20 @@ def test_an_update_keeps_everything_and_can_be_taken_back(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """As the guide for the deployment says it. The next version here is this one with one more change of the
-    database."""
-    developer, newer = person(DEVELOPER), f"{version}-next"
+    database. Another one is broken: its servers never answer."""
+    developer, next_one, broken = person(DEVELOPER), f"{version}-next", f"{version}-broken"
     (tmp_path / "V99__next.sql").write_text("ALTER TABLE automation ADD COLUMN of_the_next_version text;")
-    (tmp_path / "Dockerfile").write_text(
-        f"FROM studio-automation/backend:{version}\n"
-        "COPY V99__next.sql /opt/studio/lib/python3.12/site-packages/studio/migrations/\n")
-    run("docker", "build", "-q", "-t", f"studio-automation/backend:{newer}", str(tmp_path))
-    run("docker", "tag", f"studio-automation/gateway:{version}", f"studio-automation/gateway:{newer}")
+    for name, difference in {
+        next_one: "COPY V99__next.sql /opt/studio/lib/python3.12/site-packages/studio/migrations/\n",
+        broken: 'HEALTHCHECK --interval=1s --retries=2 CMD ["false"]\nCMD ["sleep", "600"]\n',
+    }.items():
+        (tmp_path / "Dockerfile").write_text(f"FROM studio-automation/backend:{version}\n{difference}")
+        run("docker", "build", "-q", "-t", f"studio-automation/backend:{name}", str(tmp_path))
+        run("docker", "tag", f"studio-automation/gateway:{version}", f"studio-automation/gateway:{name}")
 
-    def change_to(target: str) -> float:
+    def change_to(target: str, runs_then: str) -> float:
         """Returns for how many seconds the platform did not answer."""
-        settings, stop, silent = installation.folder / ".env", threading.Event(), list[float]()
-        lines = [f"STUDIO_VERSION={target}" if line.startswith("STUDIO_VERSION=") else line
-                 for line in settings.read_text(encoding="utf-8").splitlines()]
-        settings.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        stop, silent, failure = threading.Event(), list[float](), None
 
         def watch() -> None:
             with httpx.Client(verify=False, timeout=2) as client:
@@ -772,37 +771,46 @@ def test_an_update_keeps_everything_and_can_be_taken_back(
 
         watching = threading.Thread(target=watch)
         watching.start()
-        installation.start()
+        try:
+            installation.script("update.sh", target)
+        except AssertionError as e:
+            failure = str(e)
         installation.ready()
         time.sleep(3)
         stop.set()
         watching.join()
+        assert (failure is None) == (target == runs_then), failure
         images = installation.compose("ps", "--format", "{{.Image}}", "backend").split()
-        assert images == [f"studio-automation/backend:{target}"] * 2
+        assert images == [f"studio-automation/backend:{runs_then}"] * 2
+        assert f"STUDIO_VERSION={runs_then}\n" in (installation.folder / ".env").read_text(encoding="utf-8")
         return silent[-1] - silent[0] if silent else 0
 
+    def order(vendor: str) -> None:
+        done = run_it(developer, world, "Production", {"vendor": company(vendor), "amount": 5})
+        assert done["status"] == "SUCCEEDED", done["error"]
+
     try:
+        for useless in ("does-not-exist", broken):
+            assert change_to(useless, runs_then=version) < 3
         waiting = started(developer, world, "Waiting", {
             "schemaVersion": "1.0", "arguments": [], "variables": [], "parameters": [], "layout": {}, "nodes": [
                 {"id": "start", "type": "start", "label": "Start", "config": {}},
-                {"id": "wait", "type": "delay", "label": "Wait", "config": {"seconds": "20"}},
+                {"id": "wait", "type": "delay", "label": "Wait", "config": {"seconds": "15"}},
                 {"id": "end", "type": "end", "label": "End", "config": {"outputs": {}}}],
             "connections": [{"source": "start", "sourcePort": "next", "target": "wait"},
                             {"source": "wait", "sourcePort": "next", "target": "end"}]})
-        there = change_to(newer)
-        assert installation.sql("select max(version::int) from flyway_schema_history") == ["99"]
+        there = change_to(next_one, runs_then=next_one)
         assert ended(developer, world, waiting["id"])["status"] == "SUCCEEDED"
-        done = run_it(developer, world, "Production", {"vendor": company("Updated"), "amount": 5})
-        assert done["status"] == "SUCCEEDED", done["error"]
+        order("Updated")
         # The servers of this version again, on the database of the next one.
-        back = change_to(version)
+        back = change_to(version, runs_then=version)
         assert installation.sql("select max(version::int) from flyway_schema_history") == ["99"]
-        done = run_it(developer, world, "Production", {"vendor": company("Taken back"), "amount": 6})
-        assert done["status"] == "SUCCEEDED", done["error"]
+        order("Taken back")
         assert person(BOSS).api("GET", world.path("/audit-events/verification"))["valid"]
     finally:
         with contextlib.suppress(AssertionError):
-            run("docker", "image", "rm", f"studio-automation/backend:{newer}", f"studio-automation/gateway:{newer}")
+            run("docker", "image", "rm", *(
+                f"studio-automation/{part}:{name}" for part in ("backend", "gateway") for name in (next_one, broken)))
     with capsys.disabled():
-        print(f"\n[measured] an update: the platform did not answer for {there:.0f} s, and for {back:.0f} s on the way "
-              "back")
+        print(f"\n[measured] an update: the platform did not answer for {there:.1f} s, and for {back:.1f} s on the "
+              "way back")

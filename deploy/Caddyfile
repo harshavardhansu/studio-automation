@@ -53,6 +53,9 @@
 			lb_policy least_conn
 			lb_try_duration 5s
 			fail_duration 10s
+			transport http {
+				dial_timeout 1s  # everything is on this host; a server that has just left does not answer at all
+			}
 			header_up X-Real-IP {remote_host}
 		}
 	}
