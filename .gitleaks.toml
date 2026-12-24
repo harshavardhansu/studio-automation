@@ -1,0 +1,14 @@
+# Search for passwords and keys in the whole history. Only values made for tests are allowed.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Values that exist only in tests and in the development realm"
+paths = [
+  '''backend-py/tests/.*''',
+  '''worker-py/tests/.*''',
+  '''e2e/.*''',
+  '''infra/keycloak/realm-studio-automation\.json''',
+  '''frontend/src/.*\.test\.tsx?''',
+  '''(backend|worker)/src/test/.*''',
+]

@@ -59,7 +59,8 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "fullScopeAllowed": false
     }
   ],
   "requiredActions": [

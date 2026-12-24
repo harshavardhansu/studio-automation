@@ -29,7 +29,6 @@ import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
 
 
-
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -59,7 +58,9 @@ def run(*command: str, folder: Path = ROOT, text: str | None = None, data: bytes
                           input=text.encode() if text is not None else data)
     out = done.stdout.decode("utf-8", "replace")
     if done.returncode:
-        raise AssertionError(f"{' '.join(command)[:300]}\n{out[-3000:]}\n{done.stderr.decode('utf-8', 'replace')[-3000:]}")
+        raise AssertionError(
+            f"{' '.join(command)[:300]}\n{out[-3000:]}\n{done.stderr.decode('utf-8', 'replace')[-3000:]}"
+        )
     return out
 
 
@@ -99,8 +100,10 @@ class Installation:
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             try:
-                if httpx.get(f"https://{STUDIO}/actuator/health/readiness", verify=False, timeout=5).status_code == 200 \
-                        and httpx.get(f"https://{AUTH}/realms/studio-automation", verify=False, timeout=5).is_success:
+                if (
+                    httpx.get(f"https://{STUDIO}/actuator/health/readiness", verify=False, timeout=5).status_code == 200
+                    and httpx.get(f"https://{AUTH}/realms/studio-automation", verify=False, timeout=5).is_success
+                ):
                     return
             except httpx.HTTPError:
                 pass
@@ -116,13 +119,21 @@ class Installation:
     def person(self, email: str, password: str) -> None:
         """Somebody the company knows already, without a second factor, for tests only."""
         admin = (self.folder / "secrets" / "keycloak_admin").read_text()
-        self.compose("exec", "-T", "keycloak", "bash", "-c", f"""
+        self.compose(
+            "exec",
+            "-T",
+            "keycloak",
+            "bash",
+            "-c",
+            f"""
             set -e; k() {{ /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/k; }}
-            k config credentials --server http://localhost:8080 --realm master --user admin --password {admin} 2>/dev/null
+            k config credentials --server http://localhost:8080 --realm master --user admin \\
+              --password {admin} 2>/dev/null
             id=$(k create users -r studio-automation -s username={email} -s email={email} -s emailVerified=true \
                  -s enabled=true -s firstName=Test -s lastName=Person -i)
             k set-password -r studio-automation --username {email} --new-password '{password}'
-            k update users/$id -r studio-automation -s 'requiredActions=[]'""")
+            k update users/$id -r studio-automation -s 'requiredActions=[]'""",
+        )
 
     def sql(self, statement: str) -> list[str]:
         return self.compose("exec", "-T", "postgres", "psql", "-U", "studio", "-d", "studio_automation", "-Atc",
@@ -202,7 +213,9 @@ class Person:
     def token(self) -> str:
         """The page's own token, for questions that no page asks."""
         found: str = self.page.evaluate(
-            "JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('oidc.user')))).access_token")
+            "JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('oidc.user'))))"
+            ".access_token"
+        )
         return found
 
     def api(self, method: str, path: str, body: Any = None, expected: int = 200, **headers: str) -> Any:
