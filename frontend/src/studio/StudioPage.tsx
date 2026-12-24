@@ -28,6 +28,7 @@ import {
   IconDownload,
   IconGitCompare,
   IconRocket,
+  IconSparkles,
   IconUpload,
 } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -39,6 +40,7 @@ import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Automation, AutomationVersion, Role } from '../api/types'
 import { StatusBadge } from '../components/common'
 import { formatDateTime } from '../components/helpers'
+import { AdvicePanel, DraftModal } from './AssistantPanels'
 import { Canvas, type StudioView } from './Canvas'
 import { DebugPanel } from './DebugPanel'
 import {
@@ -185,6 +187,7 @@ function Editor({
   const [bottomTab, setBottomTab] = useState<string | null>('problems')
   const [publishOpen, setPublishOpen] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
+  const [drafting, setDrafting] = useState(false)
   const canvasRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -486,6 +489,11 @@ function Editor({
                   Import from JSON…
                 </Menu.Item>
               )}
+              {!readOnly && permissions.can('assistant:use', automation.workspaceId) && (
+                <Menu.Item leftSection={<IconSparkles size={14} />} onClick={() => setDrafting(true)}>
+                  Draft with AI…
+                </Menu.Item>
+              )}
               <VersionMenuItems tenantId={tenantId} automationId={automationId} onOpen={(id) => navigate(`${studioPath}?version=${id}`)} />
             </Menu.Dropdown>
           </Menu>
@@ -572,6 +580,7 @@ function Editor({
                 </Badge>
               )}
             </Tabs.Tab>
+            <Tabs.Tab value="advice">Recommendations</Tabs.Tab>
             {canManage && (
               <Tabs.Tab value="debug">
                 Debug{' '}
@@ -591,6 +600,11 @@ function Editor({
           <Tabs.Panel value="problems">
             <ScrollArea h={190} type="auto">
               <ProblemsPanel issues={issues} nodeLabel={nodeLabel} onSelect={selectIssueTarget} />
+            </ScrollArea>
+          </Tabs.Panel>
+          <Tabs.Panel value="advice">
+            <ScrollArea h={190} type="auto">
+              {bottomTab === 'advice' && <AdvicePanel tenantId={tenantId} automationId={automationId} workspaceId={automation.workspaceId} definition={definition} nodeLabel={nodeLabel} onSelect={selectIssueTarget} />}
             </ScrollArea>
           </Tabs.Panel>
           {canManage && (
@@ -632,6 +646,19 @@ function Editor({
         onInvalid={(found) => {
           setIssues(found)
           setBottomTab('problems')
+        }}
+      />
+      <DraftModal
+        opened={drafting}
+        onClose={() => setDrafting(false)}
+        tenantId={tenantId}
+        automationId={automationId}
+        onUse={(drafted) => {
+          setDefinition(drafted)
+          setSelectedNodeId(null)
+          setRun(null)
+          setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1 }), 50)
+          notifications.show({ message: 'The AI draft is in the editor. Check every step, then save it if you want to keep it.' })
         }}
       />
       <CompareModal opened={compareOpen} onClose={() => setCompareOpen(false)} tenantId={tenantId} automationId={automationId} />

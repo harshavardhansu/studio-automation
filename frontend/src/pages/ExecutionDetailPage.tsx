@@ -26,6 +26,7 @@ import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/c
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { formatDuration, triggerLabel } from '../components/executions'
 import { EvidencePanel } from '../components/EvidencePanel'
+import { Explanation } from '../components/Explanation'
 
 const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'UNKNOWN', 'NEEDS_REVIEW']
 
@@ -273,10 +274,11 @@ export function ExecutionDetailPage() {
                 )}
               </Alert>
             )}
-            {waits.some((w) => w.kind === 'APPROVAL' && w.status === 'PENDING') && (
+            {e.error && e.endedAt && <Explanation tenantId={tenantId} execution={e} />}
+            {waits.some((w) => (w.kind === 'APPROVAL' || w.kind === 'REVIEW') && w.status === 'PENDING') && (
               <Alert color="yellow" title="Waiting for a decision">
                 {waits
-                  .filter((w) => w.kind === 'APPROVAL' && w.status === 'PENDING')
+                  .filter((w) => (w.kind === 'APPROVAL' || w.kind === 'REVIEW') && w.status === 'PENDING')
                   .map((w) => String(w.request.title ?? w.label))
                   .join(', ')}{' '}
                 — approvers decide in{' '}
@@ -396,7 +398,9 @@ export function ExecutionDetailPage() {
                           </Table.Td>
                           <Table.Td>
                             <Text size="sm">
-                              {w.resolution && 'decision' in w.resolution
+                              {w.resolution && w.kind === 'REVIEW'
+                                ? `${String(w.resolution.status)}${w.resolution.reviewed ? ` by ${String(w.resolution.decidedBy)}` : ' without a review'}`
+                                : w.resolution && 'decision' in w.resolution
                                 ? `${String(w.resolution.decision)} by ${String(w.resolution.decidedBy)}${w.resolution.comment ? `: ${String(w.resolution.comment)}` : ''}`
                                 : w.resolvedAt
                                   ? `Fired ${formatDateTime(w.resolvedAt)}`

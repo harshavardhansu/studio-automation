@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import activities from '../../../backend-py/studio/workflow/activities.json'
+import ai from '../../../backend-py/studio/connectors/ai.json'
 import email from '../../../backend-py/studio/connectors/email.json'
 import microsoft365 from '../../../backend-py/studio/connectors/microsoft365.json'
 import sftp from '../../../backend-py/studio/connectors/sftp.json'
@@ -20,9 +21,9 @@ describe('connection forms', () => {
   })
 
   it('know every setting and input type', () => {
-    const manifests = [sql, email, microsoft365, sftp] as unknown as Connector[]
+    const manifests = [ai, sql, email, microsoft365, sftp] as unknown as Connector[]
     const types = manifests.flatMap((m) => [...m.config, ...m.operations.flatMap((o) => o.inputs)]).map((p) => p.type)
-    expect([...new Set(types)].sort()).toEqual(['BOOLEAN', 'HOST', 'INTEGER', 'LIST', 'OBJECT', 'STRING'])
+    expect([...new Set(types)].sort()).toEqual(['ANY', 'BOOLEAN', 'DECIMAL', 'HOST', 'INTEGER', 'LIST', 'OBJECT', 'STRING'])
   })
 })
 

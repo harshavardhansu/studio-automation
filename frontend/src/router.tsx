@@ -3,6 +3,7 @@ import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/AppLayout'
 import { RouteError } from './components/RouteError'
 import { AccessPage } from './pages/AccessPage'
+import { AiPage } from './pages/AiPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ExecutionDetailPage } from './pages/ExecutionDetailPage'
 import { ExecutionsPage } from './pages/ExecutionsPage'
@@ -17,10 +18,13 @@ import { ConfigurationPage } from './pages/ConfigurationPage'
 import { ConnectionsPage } from './pages/ConnectionsPage'
 import { CredentialsPage } from './pages/CredentialsPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { DocumentPage } from './pages/DocumentPage'
+import { DocumentsPage } from './pages/DocumentsPage'
 import { EnvironmentsPage } from './pages/EnvironmentsPage'
 import { HomePage } from './pages/HomePage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { PlatformPage } from './pages/PlatformPage'
+import { ReviewPage } from './pages/ReviewPage'
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage'
 import { WorkspacesPage } from './pages/WorkspacesPage'
 
@@ -51,6 +55,10 @@ export const router = createBrowserRouter([
           { path: 'executions', element: <ExecutionsPage /> },
           { path: 'executions/:executionId', element: <ExecutionDetailPage /> },
           { path: 'approvals', element: <ApprovalsPage /> },
+          { path: 'reviews/:reviewId', element: <ReviewPage /> },
+          { path: 'documents', element: <DocumentsPage /> },
+          { path: 'documents/:documentId', element: <DocumentPage /> },
+          { path: 'ai', element: <AiPage /> },
           { path: 'queues', element: <QueuesPage /> },
           { path: 'queues/:queueId', element: <QueueDetailPage /> },
           { path: 'workers', element: <WorkersPage /> },

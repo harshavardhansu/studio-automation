@@ -28,7 +28,8 @@ import { useApi } from '../api/client'
 import { tenantApi, useAccess } from '../api/hooks'
 import type { Automation, AutomationVersion, Connection, Connector, Page } from '../api/types'
 import { ExpressionInput, FieldEditor, MappingRows, type FieldContext } from './fields'
-import { categoryColors, DRAG_TYPE } from './model'
+import { IntelligenceField } from './IntelligenceFields'
+import { categoryColors, DRAG_TYPE, INTELLIGENCE_KINDS } from './model'
 import {
   DATA_TYPES,
   type ActivitySpec,
@@ -401,7 +402,7 @@ function ConnectorFields({
       <Select
         label="Operation"
         required
-        data={(connector?.operations ?? []).map((o) => ({ value: o.name, label: o.label }))}
+        data={(connector?.operations ?? []).filter((o) => !o.internal).map((o) => ({ value: o.name, label: o.label }))}
         value={text('operation') || null}
         onChange={(v) => change({ operation: v ?? undefined, inputs: undefined })}
         description={operation?.description}
@@ -540,16 +541,19 @@ export function NodeProperties({
       ) : spec?.type === 'connectorOperation' ? (
         <ConnectorFields tenantId={tenantId} node={node} spec={spec} issues={issues} ctx={ctx} onUpdate={onUpdate} />
       ) : (
-        spec?.fields.map((field) => (
-          <FieldEditor
-            key={field.name}
-            field={field}
-            value={node.config?.[field.name]}
-            onChange={(v) => setConfig(field.name, v === '' && !field.required ? undefined : v)}
-            issues={issues.filter((i) => i.field === field.name)}
-            ctx={ctx}
-          />
-        ))
+        spec?.fields.map((field) => {
+          const common = {
+            field,
+            value: node.config?.[field.name],
+            onChange: (v: unknown) => setConfig(field.name, v === '' && !field.required ? undefined : v),
+            issues: issues.filter((i) => i.field === field.name),
+          }
+          return INTELLIGENCE_KINDS.includes(field.kind) ? (
+            <IntelligenceField key={field.name} {...common} tenantId={tenantId} automationId={automationId} readOnly={ctx.readOnly} />
+          ) : (
+            <FieldEditor key={field.name} {...common} ctx={ctx} />
+          )
+        })
       )}
       {spec && (spec.supportsRetry || spec.supportsTimeout) && (
         <>

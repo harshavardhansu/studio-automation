@@ -67,6 +67,24 @@ function ApprovalCard({ tenantId, approval }: { tenantId: string; approval: Appr
   )
 }
 
+function ReviewCard({ tenantId, approval }: { tenantId: string; approval: Approval }) {
+  return (
+    <Card withBorder padding="lg">
+      <Group justify="space-between">
+        <Stack gap={2}>
+          <Text fw={600}>{approval.title}</Text>
+          <Text size="sm" c="dimmed">
+            {approval.automationName} v{approval.versionNumber} · document to check · requested {formatDateTime(approval.requestedAt)}
+          </Text>
+        </Stack>
+        <Button component={Link} to={`/t/${tenantId}/reviews/${approval.id}`}>
+          Check document
+        </Button>
+      </Group>
+    </Card>
+  )
+}
+
 export function ApprovalsPage() {
   const tenantId = useTenantId()
   const api = useApi()
@@ -79,7 +97,7 @@ export function ApprovalsPage() {
     <>
       <PageHeader
         title="Approvals"
-        description="Human approval steps waiting for a decision from a role you hold. The execution continues as soon as you decide."
+        description="Decisions and documents waiting for a role you hold. The execution continues as soon as you decide."
       />
       <QueryState query={inbox}>
         {(items) =>
@@ -87,9 +105,9 @@ export function ApprovalsPage() {
             <EmptyState>Nothing is waiting for your decision.</EmptyState>
           ) : (
             <Stack>
-              {items.map((a) => (
-                <ApprovalCard key={a.id} tenantId={tenantId} approval={a} />
-              ))}
+              {items.map((a) =>
+                a.kind === 'REVIEW' ? <ReviewCard key={a.id} tenantId={tenantId} approval={a} /> : <ApprovalCard key={a.id} tenantId={tenantId} approval={a} />,
+              )}
             </Stack>
           )
         }

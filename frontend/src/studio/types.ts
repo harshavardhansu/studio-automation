@@ -66,6 +66,10 @@ export type FieldKind =
   | 'CONNECTOR_REF'
   | 'OPERATION_REF'
   | 'CONNECTION_REF'
+  | 'AI_CONNECTION_REF'
+  | 'DOCUMENT_TYPE_REF'
+  | 'AGENT_TOOLS'
+  | 'AGENT_ANSWER'
 
 export type PortSpec = { name: string; label: string; kind: 'FLOW' | 'REGION' }
 export type FieldSpec = {

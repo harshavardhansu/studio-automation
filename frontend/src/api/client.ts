@@ -91,6 +91,17 @@ export function useApi() {
       put: <T,>(path: string, body?: unknown) => request<T>('PUT', path, body),
       patch: <T,>(path: string, body: unknown) => request<T>('PATCH', path, body),
       del: (path: string) => request<void>('DELETE', path),
+      /** Sends a file as it is. The server decides by its content what kind of file it is. */
+      upload: async <T,>(path: string, file: Blob): Promise<T> => {
+        const response = await fetch(`/api/v1${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: file,
+        })
+        const answer = (await response.json().catch(() => undefined)) as Record<string, unknown> | undefined
+        if (!response.ok) throw new ApiError(response.status, answer)
+        return answer as T
+      },
       /** Fetches a binary response (for example an evidence screenshot) as a blob. */
       blob: async (path: string) => {
         const response = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
@@ -111,7 +122,8 @@ export function useApi() {
           throw new ApiError(response.status, problem)
         }
         const disposition = response.headers.get('Content-Disposition') ?? ''
-        const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
+        const encoded = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1]
+        const name = encoded ? decodeURIComponent(encoded) : (/filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName)
         saveFile(await response.blob(), name)
       },
     }),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import activities from '../../../backend-py/studio/workflow/activities.json'
 import {
   addNode,
+  INTELLIGENCE_KINDS,
   connect,
   connectionId,
   defaultConfig,
@@ -13,6 +15,7 @@ import {
   removeConnections,
   removeNodes,
   sameDefinition,
+  toolName,
 } from './model'
 import type { ActivitySpec, WorkflowDefinition } from './types'
 
@@ -129,5 +132,27 @@ describe('workflow editing model', () => {
       'x = x + 1 (+1)',
     )
     expect(nodeSummary({ id: 'f', type: 'forEach', config: { itemVariable: 'invoice', items: 'invoices' } })).toBe('invoice in invoices')
+  })
+})
+
+describe('documents and agents', () => {
+  it('names tools after their workflow', () => {
+    expect(toolName('Find invoice', [])).toBe('find_invoice')
+    expect(toolName('Find invoice', ['find_invoice', 'find_invoice_2'])).toBe('find_invoice_3')
+    expect(toolName('3-way match!', [])).toBe('t_3_way_match')
+    expect(toolName('€€', [])).toBe('tool')
+  })
+
+  it('summarizes the activities', () => {
+    expect(nodeSummary({ id: 'a', type: 'processDocument', config: { document: 'file' } })).toBe('any type · file')
+    expect(nodeSummary({ id: 'a', type: 'aiAgent', config: { task: "'Sort'", tools: [{}] } })).toBe("1 tool · 'Sort'")
+  })
+
+  it('has an editor for every setting in the catalog', () => {
+    const kinds = new Set((activities as unknown as ActivitySpec[]).flatMap((a) => a.fields.map((f) => f.kind)))
+    // Edited together by the forms for sub-workflows and connectors.
+    const together = ['AUTOMATION_REF', 'INPUT_MAPPINGS', 'RESULT_MAPPINGS', 'CONNECTOR_REF', 'OPERATION_REF', 'CONNECTION_REF']
+    const simple = ['EXPRESSION', 'TEXT', 'MULTILINE_TEXT', 'IDENTIFIER', 'INTEGER', 'SELECT', 'DATA_TYPE', 'VARIABLE_REF', 'CREDENTIAL_REF', 'ROLE_REF', 'ASSIGNMENTS', 'CASES', 'HEADERS', 'BROWSER_STEPS', 'DESKTOP_STEPS', 'OUTPUT_MAPPINGS']
+    expect([...kinds].filter((k) => ![...together, ...simple, ...INTELLIGENCE_KINDS].includes(k))).toEqual([])
   })
 })

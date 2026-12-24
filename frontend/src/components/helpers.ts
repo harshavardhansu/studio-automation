@@ -8,6 +8,11 @@ export function formatDateTime(value: string | null | undefined): string {
   return new Date(value).toLocaleString()
 }
 
+/** A value from a document for display. */
+export function shown(value: unknown): string {
+  return value === null || value === undefined || value === '' ? '—' : String(value)
+}
+
 /**
  * A mutation that reports failures as notifications (with the server's problem detail) and
  * invalidates the given queries after success so the screen shows persisted state.

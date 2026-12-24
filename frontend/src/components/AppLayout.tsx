@@ -24,6 +24,7 @@ import {
   IconDeviceDesktop,
   IconBell,
   IconBuildingSkyscraper,
+  IconFileText,
   IconFolders,
   IconGauge,
   IconHistory,
@@ -31,6 +32,7 @@ import {
   IconLogout,
   IconRobot,
   IconServer2,
+  IconSparkles,
   IconUsers,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -75,10 +77,12 @@ export function AppLayout() {
         { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
         { label: 'Executions', to: `${base}/executions`, icon: <IconPlayerPlay size={18} />, visible: p.canAnywhere('execution:read') },
         { label: 'Approvals', to: `${base}/approvals`, icon: <IconChecklist size={18} />, visible: true, badge: approvals.data?.length },
+        { label: 'Documents', to: `${base}/documents`, icon: <IconFileText size={18} />, visible: p.canAnywhere('document:read') || p.can('document:design') },
         { label: 'Work queues', to: `${base}/queues`, icon: <IconStack2 size={18} />, visible: p.canAnywhere('queue:read') },
         { label: 'Workers', to: `${base}/workers`, icon: <IconDeviceDesktop size={18} />, visible: p.can('worker:read') },
         { label: 'Connections', to: `${base}/connections`, icon: <IconPlugConnected size={18} />, visible: p.can('connection:read') },
         { label: 'Credentials', to: `${base}/credentials`, icon: <IconKey size={18} />, visible: p.can('credential:read') },
+        { label: 'AI', to: `${base}/ai`, icon: <IconSparkles size={18} />, visible: p.canAnywhere('assistant:use') || p.can('connection:read') },
         { label: 'Environments', to: `${base}/environments`, icon: <IconServer2 size={18} />, visible: p.can('environment:read') },
         { label: 'Users & access', to: `${base}/access`, icon: <IconUsers size={18} />, visible: p.can('user:read') || p.can('role:read') },
         { label: 'Audit history', to: `${base}/audit`, icon: <IconHistory size={18} />, visible: p.can('audit:read') },

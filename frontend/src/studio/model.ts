@@ -5,6 +5,7 @@ import type {
   ActivitySpec,
   Argument,
   Connection,
+  FieldKind,
   PortSpec,
   Position,
   ValidationIssue,
@@ -220,6 +221,19 @@ export function parseImportedDefinition(text: string): WorkflowDefinition {
   return parsed as WorkflowDefinition
 }
 
+/** Settings of the activities that use documents and language models; edited by IntelligenceField. */
+export const INTELLIGENCE_KINDS: FieldKind[] = ['AI_CONNECTION_REF', 'DOCUMENT_TYPE_REF', 'AGENT_TOOLS', 'AGENT_ANSWER']
+
+/** A valid tool name from an automation's name, for example "Find invoice" -> "find_invoice". */
+export function toolName(name: string, taken: string[]): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 50) || 'tool'
+  const start = /^[a-z_]/.test(base) ? base : `t_${base}`
+  for (let i = 1; ; i++) {
+    const candidate = i === 1 ? start : `${start}_${i}`
+    if (!taken.includes(candidate)) return candidate
+  }
+}
+
 export const DRAG_TYPE = 'application/x-studio-activity'
 
 export const categoryColors: Record<string, string> = {
@@ -232,6 +246,7 @@ export const categoryColors: Record<string, string> = {
   Integration: 'orange',
   People: 'yellow',
   Automation: 'cyan',
+  Intelligence: 'indigo',
 }
 
 function shorten(value: unknown, length = 38): string {
@@ -279,6 +294,12 @@ export function nodeSummary(node: WorkflowNode): string {
     case 'desktopActions': {
       const steps = Array.isArray(c.steps) ? c.steps.length : 0
       return shorten(`${steps} step${steps === 1 ? '' : 's'} · ${String(c.application ?? '')}`)
+    }
+    case 'processDocument':
+      return shorten([c.documentType ?? 'any type', c.document].filter(Boolean).join(' · '))
+    case 'aiAgent': {
+      const tools = Array.isArray(c.tools) ? c.tools.length : 0
+      return shorten(`${tools} tool${tools === 1 ? '' : 's'} · ${String(c.task ?? '')}`)
     }
     case 'connectorOperation':
       return shorten([c.connection, c.operation].filter(Boolean).join(' · '))

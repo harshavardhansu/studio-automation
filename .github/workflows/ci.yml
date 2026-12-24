@@ -69,6 +69,11 @@ jobs:
           cache: pip
           cache-dependency-path: worker-py/pyproject.toml
       - run: pip install -e ".[dev]"
+      # The open language model for the AI connector's tests, 1.1 GB. The tests download it when it is missing.
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: qwen2.5-1.5b-instruct-q4_k_m-6a1a2eb6
       - run: pytest -rs tests/test_connector_*.py tests/test_oauth2.py
 
   frontend:

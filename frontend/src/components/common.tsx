@@ -88,6 +88,10 @@ const statusColors: Record<string, string> = {
   TIMED_OUT: 'red',
   UNKNOWN: 'grape',
   NEEDS_REVIEW: 'grape',
+  // Documents and questions to assistants
+  ACCEPTED: 'green',
+  UNRELIABLE: 'orange',
+  DONE: 'green',
   // Steps, waits and work items
   COMPLETED: 'green',
   SKIPPED: 'gray',

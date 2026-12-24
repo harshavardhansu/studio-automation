@@ -49,7 +49,9 @@ type Form = {
 }
 
 function SettingInput({ parameter: p, value, onChange }: { parameter: ConnectorParameter; value: unknown; onChange: (v: unknown) => void }) {
-  const common = { label: p.label, description: p.help, required: p.required }
+  // A setting with a default may stay empty; the default is shown instead.
+  const usual = p.default === undefined ? undefined : String(p.default)
+  const common = { label: p.label, description: p.help, required: p.required && usual === undefined, placeholder: usual }
   const text = typeof value === 'string' ? value : ''
   if (p.options) {
     return (

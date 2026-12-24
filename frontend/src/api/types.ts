@@ -244,7 +244,7 @@ export type ExecutionTransition = { fromStatus: string | null; toStatus: string;
 export type ExecutionWait = {
   id: string
   key: string
-  kind: 'TIMER' | 'APPROVAL' | 'DEADLINE'
+  kind: 'TIMER' | 'APPROVAL' | 'DEADLINE' | 'WORKER' | 'REVIEW'
   nodeId: string
   label: string
   status: 'PENDING' | 'RESOLVED' | 'CANCELLED'
@@ -282,6 +282,9 @@ export type ExecutionSummary = { active: number; waitingForApproval: number; suc
 
 export type Approval = {
   id: string
+  /** REVIEW: a person has to check a document. */
+  kind: 'APPROVAL' | 'REVIEW'
+  documentId: string | null
   executionId: string
   automationId: string
   automationName: string
@@ -477,7 +480,7 @@ export type CredentialStore = { configured: boolean; kind: string }
 export type ConnectorParameter = {
   name: string
   label: string
-  type: 'STRING' | 'INTEGER' | 'NUMBER' | 'BOOLEAN' | 'LIST' | 'OBJECT' | 'ANY' | 'HOST'
+  type: 'STRING' | 'INTEGER' | 'NUMBER' | 'BOOLEAN' | 'LIST' | 'OBJECT' | 'ANY' | 'HOST' | 'DECIMAL'
   required: boolean
   options?: string[]
   default?: string | number
@@ -494,6 +497,10 @@ export type ConnectorOperation = {
   label: string
   description: string
   repeatable: boolean
+  /** May change something in the other system. */
+  changes: boolean
+  /** Used by the platform itself; not offered in workflows. */
+  internal?: boolean
   inputs: ConnectorParameter[]
   outputs: ConnectorParameter[]
 }
@@ -538,4 +545,134 @@ export type ConnectionCheck = {
   durationMs: number | null
   createdAt: string
   finishedAt: string | null
+}
+
+// Language models and assistants (ADR-0014)
+
+export type ModelUsage = {
+  month: string
+  connectionId: string
+  connectionName: string
+  model: string
+  purpose: string
+  answers: number
+  inputTokens: number
+  outputTokens: number
+  /** Null when no price is known. */
+  cost: string | null
+  answersWithoutPrice: number
+}
+
+export type Assistant = {
+  key: string
+  name: string
+  purpose: string
+  sees: string
+  tools: string
+  permission: string
+  delivers: string
+  checks: string
+  onFailure: string
+  recorded: string
+}
+
+export type Question<T = Record<string, unknown>> = {
+  id: string
+  assistant: string
+  subjectId: string
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED'
+  round: number
+  answer: T | null
+  error: string | null
+  model: string | null
+  createdAt: string
+  finishedAt: string | null
+}
+
+export type KnownCause = { code: string; meaning: string; advice: string[] }
+export type Advice = { severity: 'WARNING' | 'INFO'; nodeId: string | null; message: string }
+
+// Documents (ADR-0015)
+
+export type ValueType = 'STRING' | 'NUMBER' | 'DATE'
+export type DocumentField = {
+  name: string
+  label: string
+  type: ValueType
+  required: boolean
+  captions: string[]
+  pattern: string
+  description: string
+}
+export type DocumentColumn = { name: string; heading: string; type: ValueType }
+export type DocumentTable = { name: string; label: string; required: boolean; columns: DocumentColumn[]; until: string[] }
+export type DocumentTypeDefinition = {
+  keywords: string[]
+  decimalSeparator: '.' | ','
+  dateOrder: 'DMY' | 'MDY' | 'YMD'
+  fields: DocumentField[]
+  tables: DocumentTable[]
+  rules: { check: string; message: string }[]
+  /** Empty: no language model is asked. */
+  aiConnection: string
+  acceptAt: number
+}
+export type DocumentType = { id: string; key: string; name: string; definition: DocumentTypeDefinition; updatedAt: string; version: number }
+export type DocumentTypeAccuracy = {
+  checked: number
+  acceptedWithoutReview: number
+  fields: { name: string; checked: number; unchanged: number }[]
+}
+
+export type DocumentStatus = 'NEW' | 'NEEDS_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'UNRELIABLE'
+export type StoredDocument = {
+  id: string
+  workspaceId: string
+  name: string
+  mediaType: string
+  sizeBytes: number
+  sha256: string
+  status: DocumentStatus
+  typeKey: string | null
+  executionId: string | null
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+export type FoundValue = {
+  value: string | number | null
+  written: string
+  page: number | null
+  /** Left, top, right and bottom as fractions of the page. */
+  box: [number, number, number, number] | null
+  confidence: number
+  found: '' | 'CAPTION' | 'PATTERN' | 'AI' | 'PERSON'
+  reasons: string[]
+}
+export type TableRow = Record<string, string | number | null>
+export type FoundTable = { rows: TableRow[]; page: number | null; confidence: number; reasons: string[] }
+export type DocumentProblem = { code: 'MISSING' | 'DOUBTFUL' | 'RULE' | 'DIFFERENT' | 'NOTE'; field: string | null; message: string }
+export type DocumentReading = {
+  number: number
+  source: 'MACHINE' | 'PERSON'
+  executionId: string
+  workerTaskId: string | null
+  typeKey: string
+  typeVersion: number
+  data: { fields: Record<string, FoundValue>; tables: Record<string, FoundTable>; reference: Record<string, unknown>; definition: DocumentTypeDefinition }
+  problems: DocumentProblem[]
+  changes: { field: string; from: unknown; to: unknown }[]
+  decision: 'ACCEPTED' | 'REJECTED' | null
+  comment: string
+  createdBy: string
+  createdAt: string
+}
+export type DocumentDetail = { document: StoredDocument; kind: DocumentTypeDefinition | null; readings: DocumentReading[] }
+export type DocumentReview = { review: Approval; document: DocumentDetail; pages: string[] }
+export type DocumentComparison = {
+  left: StoredDocument
+  right: StoredDocument
+  fields: { name: string; left: unknown; right: unknown; same: boolean }[]
+  lines: { side: 'LEFT' | 'RIGHT'; text: string }[]
+  more: boolean
 }
