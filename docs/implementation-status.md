@@ -199,6 +199,17 @@ Built 2026-12-24. Design: [ADR-0016](adr/0016-automation-anywhere-migration.md).
 | Side-by-side run with the original in a Control Room | UNVERIFIED: no access to one |
 | Files and Excel connector, browsers that stay open | VERIFIED: `test_connector_files.py`, `test_browser.py` and live |
 
-## Phase 8 — Governance, Observability and Business Insights: in progress
+## Phase 8 — Governance, Observability and Business Insights: built, not yet reviewed by the client
 
-## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: not started
+Built 2026-12-24. Design: [ADR-0017](adr/0017-governance.md), [ADR-0018](adr/0018-monitoring-insights-telemetry.md). Evidence and open points: [Phase 8 report](reports/phase-8-report.md). The exit criterion is met on the live stack; the threat model and the scans follow with the security tests of Phase 9.
+
+| Item | State |
+|---|---|
+| Releases, rules of environments, rollback, emergency stop | VERIFIED: `test_governance.py` and live |
+| Access reviews, audit search and export | VERIFIED: `test_governance.py`. Completing a review: not done live |
+| Alerts, service levels, evidence package | VERIFIED: `test_operations.py` and live |
+| Retention | VERIFIED: `test_operations.py`. Live there was nothing old enough to delete |
+| Insights: measured, calculated and estimated figures | VERIFIED: `test_insights.py`; live compared with direct queries. Savings on real processes: UNKNOWN |
+| Traces, metrics, structured logs, limits | VERIFIED: `test_telemetry.py`, and live with Jaeger |
+
+## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: in progress

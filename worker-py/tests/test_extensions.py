@@ -1,11 +1,13 @@
-"""Connectors from others on a worker (ADR-0019), with a package built by the platform's own tool."""
+"""Connectors from others on a worker (ADR-0019), with a package built by the platform's own code."""
 
+import importlib.util
 import json
-import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from studio_worker import extensions
 from studio_worker.connectors import CONNECTORS
@@ -13,20 +15,27 @@ from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.results import Context
 
 ROOT = Path(__file__).resolve().parents[2]
-BACKEND = ROOT / "backend-py"
-PYTHON = next((p for p in (BACKEND / ".venv/Scripts/python.exe", BACKEND / ".venv/bin/python") if p.exists()), None)
+EXAMPLE = ROOT / "examples" / "extensions" / "format-checks"
+
+
+def platform_format() -> Any:
+    """The platform's module for packages. It needs nothing else of the platform."""
+    spec = importlib.util.spec_from_file_location("studio_packages", ROOT / "backend-py/studio/shared/packages.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["studio_packages"] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture(scope="module")
 def package(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    if PYTHON is None:
-        pytest.skip("needs the backend's environment to build the package")
-    folder = tmp_path_factory.mktemp("package")
-    for arguments in (["keygen", str(folder / "key.pem")],
-                      ["build", str(ROOT / "examples/extensions/format-checks"), "--key", str(folder / "key.pem"),
-                       "--out", str(folder)]):
-        subprocess.run([str(PYTHON), "-m", "studio.extensions", *arguments], cwd=BACKEND, check=True)
-    return next(folder.glob("*.studiopkg"))
+    files = {f.relative_to(EXAMPLE).as_posix(): f.read_bytes() for f in EXAMPLE.rglob("*")
+             if f.is_file() and "__pycache__" not in f.parts}
+    manifest = json.loads(files.pop("package.json"))
+    file = tmp_path_factory.mktemp("package") / "format-checks.studiopkg"
+    file.write_bytes(platform_format().pack(manifest, files, Ed25519PrivateKey.generate()))
+    return file
 
 
 def call(connector: Any, operation: str, config: dict[str, Any] | None = None, **inputs: Any) -> Any:
