@@ -16,7 +16,6 @@ services:
     <<: *hardened
     image: ${STUDIO_REGISTRY:-studio-automation}/gateway:${STUDIO_VERSION:?}
     build: { context: .., dockerfile: frontend/Dockerfile }
-    cap_add: [NET_BIND_SERVICE]
     read_only: true
     environment:
       STUDIO_HOST: ${STUDIO_HOST:?}
@@ -73,9 +72,9 @@ services:
       postgres: { condition: service_healthy }
 
   postgres:
+    <<: *hardened
     image: postgres:18.7
-    restart: unless-stopped
-    security_opt: ["no-new-privileges:true"]
+    user: "999:999"  # the image's own user "postgres"; otherwise it would start as root and change over later
     shm_size: 256m
     command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, max_connections=200, -c, log_min_duration_statement=1000]
     environment:

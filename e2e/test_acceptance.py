@@ -583,8 +583,14 @@ def test_11_the_pages_are_guarded(installation: Installation, world: World, pers
     for someone in world.people.values():
         blocked = [p for p in someone.problems if "security policy" in p.lower().replace("-", " ") or "Refused to" in p]
         assert blocked == [], blocked
-    # The servers run without rights, on a disk they cannot write to, and without the owner's password.
-    for check, expected in (("id -u", "10001"), ("touch /opt/studio/x 2>&1 || true", "Read-only file system"),
+    # No container runs as administrator, has special rights or can get them.
+    for service in ("gateway", "backend", "postgres", "keycloak", "vault"):
+        status = dict(line.split(":\t", 1) for line in installation.compose(
+            "exec", "-T", service, "cat", "/proc/1/status").splitlines() if ":\t" in line)
+        assert status["Uid"].split()[0] != "0" and int(status["CapEff"], 16) == 0, (service, status)
+        assert status["NoNewPrivs"] == "1", service
+    # The servers cannot write to their disk, and do not know the owner's password.
+    for check, expected in (("touch /opt/studio/x 2>&1 || true", "Read-only file system"),
                             ("ls /run/secrets", "db_app\nvault_approle")):
         assert expected in installation.compose("exec", "-T", "backend", "sh", "-c", check)
     # Values of credentials are nowhere in the database, in the logs of the containers, or in the settings.

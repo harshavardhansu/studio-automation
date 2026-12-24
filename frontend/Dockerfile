@@ -19,10 +19,12 @@ RUN CGO_ENABLED=0 xcaddy build v2.11.9 --output /caddy \
 FROM alpine:3.25.1
 RUN apk upgrade --no-cache \
  && apk add --no-cache ca-certificates mailcap \
- && mkdir -p /config/caddy /data/caddy
+ && mkdir -p /config/caddy /data/caddy && chown -R 10002:10002 /config /data
 COPY --from=gateway /caddy /usr/bin/caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/frontend/dist /srv
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
+# Docker lets every user open the ports 80 and 443 inside a container (since version 20.10).
+USER 10002:10002
 EXPOSE 80 443
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

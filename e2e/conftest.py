@@ -96,7 +96,9 @@ class Installation:
         self.script("setup.sh")
 
     def script(self, name: str, *arguments: str, text: str | None = None) -> str:
-        return run(BASH, name, *arguments, folder=self.folder, text=text)
+        # On Linux as the guide says it, which also shows that the script may be executed.
+        command = [BASH, name] if sys.platform == "win32" else [f"./{name}"]
+        return run(*command, *arguments, folder=self.folder, text=text)
 
     def compose(self, *arguments: str, data: bytes | None = None) -> str:
         return run("docker", "compose", *arguments, folder=self.folder, data=data)

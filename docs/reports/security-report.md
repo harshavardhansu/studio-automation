@@ -33,7 +33,13 @@ They run on GitHub. If one of them finds something, the build is red.
 
 **Images of others.** The installation also uses PostgreSQL, Keycloak and Vault as their makers publish them. We cannot correct those, only take newer ones:
 
-<!-- images -->
+| Image | Known weaknesses of the levels high and critical that can be corrected, on 2026-12-25 |
+|---|---|
+| Vault 2.2.3 | none |
+| Keycloak 26.8.4 | none |
+| PostgreSQL 18.7 | none in PostgreSQL itself. 30 in `gosu`, a small helper in the image that changes the user at the start. The installation starts the database directly with the right user, so this helper never runs |
+
+The scan lists them on every push. That is how you see when a newer version is worth taking.
 
 ## 3. Rights
 
@@ -58,7 +64,7 @@ Checked on the production installation, which the acceptance test sets up from n
 
 - Signing in needs a **second factor**. The first password has to be changed.
 - The values of credentials and all secrets of the installation are **nowhere** in the database, in the logs, or in the settings of the containers.
-- The servers run without administrator rights, on a disk that they cannot write to, and do not know the password of the database's owner.
+- **No container runs as administrator**, none has special rights, and none can get them. The servers cannot write to their disk and do not know the password of the database's owner.
 - Only the gateway can be reached from outside. The network of the other containers has no way out.
 - The pages allow scripts only from the platform itself, and no other page can show them in a frame. The browser reported no violation during the whole test.
 - The worker checks the certificate of the platform.
@@ -70,6 +76,8 @@ Checked on the production installation, which the acceptance test sets up from n
 |---|---|---|
 | The ready-made gateway image had 21 weaknesses of the level high | Trivy | The gateway is built from corrected parts |
 | Installation scripts passed keys on command lines, where other users of the host can see them for a moment | review | They go through a pipe or the environment |
+| Gateway and database started as administrator inside their containers | review | They have users of their own |
+| Vault 2.2.2 and Keycloak 26.8.2 had 15 known weaknesses of the level high | Trivy | Versions 2.2.3 and 26.8.4, which have none |
 | After a restore, Vault closed itself some seconds later, although the script had said "open" | acceptance test | The restore ends with a closed Vault, and it says so |
 | A damaged package led to an internal error instead of a refusal | test with changed bytes at every place | It is refused with a reason, on the platform and on the worker |
 | Asking for the tasks of a worker that does not exist gave an empty list instead of "not found" | endpoint test | "not found" |
