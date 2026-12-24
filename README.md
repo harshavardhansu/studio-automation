@@ -2,7 +2,7 @@
 
 Enterprise automation and orchestration platform: **Build. Orchestrate. Execute. Govern. Improve.**
 
-> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phase 5 (Enterprise Connectors) is built and waits for the client's review; see the [Phase 5 report](docs/reports/phase-5-report.md).
+> **Status:** Phases 1 (Platform Foundation and Control Center), 2 (Studio Workflow Designer), 3 (Orchestration Engine and Execution Management) and 4 (Digital Workforce and Automation Runtime) are approved; see the [build report](docs/reports/build-report.md). See also the [Phase 4 report](docs/reports/phase-4-report.md). Phases 5 (Enterprise Connectors) and 6 (AI and Documents) are built and wait for the client's review; see the [Phase 5 report](docs/reports/phase-5-report.md) and the [Phase 6 report](docs/reports/phase-6-report.md).
 > The backend and worker were migrated from Java to Python ([ADR-0009](docs/adr/0009-migration-to-python.md)); commit `86c87dc` is the last one with the Java code.
 > See [docs/implementation-status.md](docs/implementation-status.md) for what is built and how each item was verified.
 
@@ -16,7 +16,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 | `infra/` | Local PostgreSQL init script and Keycloak development realm |
 | `scripts/` | API smoke test, database backup and restore check |
 | `docs/adr/` | Architecture decision records |
-| `docs/operations/` | Backup and recovery, connecting Microsoft 365 |
+| `docs/operations/` | Backup and recovery, connecting Microsoft 365, connecting an AI model |
 | `docs/engineering/` | Coding standards, API conventions, writing a connector |
 | `docs/reports/` | Phase build reports |
 | `.github/workflows/` | Continuous integration |

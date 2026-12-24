@@ -175,6 +175,18 @@ Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.
 | OAuth2 credentials (secret or certificate) and the Microsoft 365 connector | SIMULATED: tested against a stand-in only. Design: [ADR-0012](adr/0012-oauth2-and-microsoft-365.md); to finish: [setup guide and checklist](operations/microsoft-365.md) |
 | Further connectors | Not built |
 
-## Phases 6–9
+## Phase 6 — AI, Agents and Document Processing: built, not yet reviewed by the client
+
+Built 2026-12-23 to 2026-12-24. Design: [ADR-0014](adr/0014-ai-models-agents-assistants.md), [ADR-0015](adr/0015-documents.md). Evidence and open points: [Phase 6 report](reports/phase-6-report.md). The exit criterion is met in a controlled environment.
+
+| Item | State |
+|---|---|
+| AI connector with an OpenAI-compatible server | VERIFIED: Qwen2.5 1.5B on llama.cpp, in tests and live |
+| AI connector with Claude | SIMULATED: tested against a stand-in only. To finish: [guide](operations/ai-models.md) and an API key |
+| AI agent activity with approvals | VERIFIED: `test_agents.py` and live |
+| Assistants | VERIFIED: `test_assistants.py`; failure analyst also live. Quality of drafts and reviews: UNVERIFIED |
+| Documents: reading, review, history, comparison, accuracy | VERIFIED: `test_documents.py` and live, with generated documents in English |
+
+## Phases 7–9
 
 Not started.
