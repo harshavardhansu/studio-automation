@@ -1,0 +1,583 @@
+{
+  "key": "files",
+  "name": "Files and Excel",
+  "version": "1.0",
+  "description": "Files, Excel and CSV in a folder of the worker's machine. The worker's owner has to allow the folder there first: studio-worker allow-folder <name> <path>.",
+  "credentialTypes": [],
+  "localOnly": {},
+  "config": [
+    {
+      "name": "folder",
+      "label": "Folder name",
+      "type": "STRING",
+      "required": true,
+      "help": "The name under which the worker's owner allowed the folder, for example invoices. Set the worker pool too, if only some workers have it."
+    },
+    {
+      "name": "downloadHosts",
+      "label": "Download servers",
+      "type": "STRING",
+      "required": false,
+      "help": "Servers files may be downloaded from without signing in, separated by spaces, for example files.example.com. Empty: none."
+    }
+  ],
+  "operations": [
+    {
+      "name": "listFiles",
+      "label": "List files",
+      "description": "Lists a folder, sorted by name.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "folder",
+          "label": "Folder",
+          "type": "STRING",
+          "required": false,
+          "help": "Empty: the connection's folder."
+        },
+        {
+          "name": "pattern",
+          "label": "Name pattern",
+          "type": "STRING",
+          "required": false,
+          "help": "For example *.xlsx."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "items",
+          "label": "Files and folders",
+          "type": "LIST",
+          "required": false,
+          "help": "Each with name, path, isFolder, sizeBytes and modified."
+        },
+        {
+          "name": "more",
+          "label": "There are more",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "fileInfo",
+      "label": "Look for a file",
+      "description": "Says whether a file or folder exists, and its size and date.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File or folder",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "exists",
+          "label": "Exists",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "isFolder",
+          "label": "Is a folder",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        },
+        {
+          "name": "modified",
+          "label": "Changed on",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "readFile",
+      "label": "Read a file",
+      "description": "Reads a file of at most 1 MB.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "asText",
+          "label": "As text",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Default true. Otherwise the content is Base64."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "content",
+          "label": "Content",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "writeFile",
+      "label": "Write a file",
+      "description": "Writes text or Base64 content. The file appears complete or not at all. Missing folders are created.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "content",
+          "label": "Content",
+          "type": "STRING",
+          "required": true
+        },
+        {
+          "name": "isBase64",
+          "label": "Content is Base64",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "overwrite",
+          "label": "Replace an existing file",
+          "type": "BOOLEAN",
+          "required": false
+        },
+        {
+          "name": "append",
+          "label": "Add to the end",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "moveFile",
+      "label": "Move or rename a file",
+      "description": "Moves a file within the folder, for example to an archive.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "target",
+          "label": "New path",
+          "type": "STRING",
+          "required": true,
+          "help": "If it is a folder, the file keeps its name."
+        },
+        {
+          "name": "overwrite",
+          "label": "Replace an existing file",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "copyFile",
+      "label": "Copy a file",
+      "description": "Copies a file within the folder.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "target",
+          "label": "New path",
+          "type": "STRING",
+          "required": true,
+          "help": "If it is a folder, the file keeps its name."
+        },
+        {
+          "name": "overwrite",
+          "label": "Replace an existing file",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "deleteFile",
+      "label": "Delete a file",
+      "description": "Deletes one file. This cannot be undone.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "deleted",
+          "label": "Deleted",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "createFolder",
+      "label": "Create a folder",
+      "description": "Creates a folder, with the folders above it. Nothing happens if it exists.",
+      "repeatable": true,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "Folder",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "created",
+          "label": "Is new",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "download",
+      "label": "Download a file",
+      "description": "Saves a file from the web, without signing in, of at most 20 MB.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "url",
+          "label": "Address",
+          "type": "STRING",
+          "required": true,
+          "help": "https. The server must be one of the connection's download servers."
+        },
+        {
+          "name": "path",
+          "label": "Save as",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "overwrite",
+          "label": "Replace an existing file",
+          "type": "BOOLEAN",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "sizeBytes",
+          "label": "Size",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "readSheet",
+      "label": "Read a table",
+      "description": "Reads a sheet of an Excel file (.xlsx) or a CSV file. Formulas have the values Excel last saved.",
+      "repeatable": true,
+      "changes": false,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": false,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "content",
+          "label": "Or its content",
+          "type": "STRING",
+          "required": false,
+          "help": "Base64, for example from an SFTP server. Excel only."
+        },
+        {
+          "name": "sheet",
+          "label": "Sheet",
+          "type": "STRING",
+          "required": false,
+          "help": "Empty: the sheet that was open when the file was saved."
+        },
+        {
+          "name": "header",
+          "label": "First row has titles",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Default true: each row becomes an object by title. Otherwise by column letter: row.B."
+        },
+        {
+          "name": "cells",
+          "label": "Also by address",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Also returns the texts of the cells by address: cells['B7']."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "rows",
+          "label": "Rows",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "columns",
+          "label": "Columns",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "count",
+          "label": "Number of rows",
+          "type": "INTEGER",
+          "required": false
+        },
+        {
+          "name": "sheets",
+          "label": "Sheets",
+          "type": "LIST",
+          "required": false
+        },
+        {
+          "name": "cells",
+          "label": "Cells by address",
+          "type": "OBJECT",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "writeSheet",
+      "label": "Write a table",
+      "description": "Writes rows to a sheet of an Excel file or to a CSV file, which is created if needed. Text never becomes a formula.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "rows",
+          "label": "Rows",
+          "type": "LIST",
+          "required": true,
+          "help": "Objects or lists, for example the rows of another table."
+        },
+        {
+          "name": "sheet",
+          "label": "Sheet",
+          "type": "STRING",
+          "required": false,
+          "help": "Created if needed. Empty: the first one."
+        },
+        {
+          "name": "header",
+          "label": "Write titles",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Default true, for rows that are objects."
+        },
+        {
+          "name": "append",
+          "label": "Add below",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Adds the rows below the existing ones."
+        },
+        {
+          "name": "startCell",
+          "label": "First cell",
+          "type": "STRING",
+          "required": false,
+          "help": "Empty: A1."
+        },
+        {
+          "name": "overwrite",
+          "label": "Start a new file",
+          "type": "BOOLEAN",
+          "required": false,
+          "help": "Replaces the whole file."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "count",
+          "label": "Rows written",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "writeCells",
+      "label": "Write cells",
+      "description": "Writes single cells of an Excel file.",
+      "repeatable": false,
+      "changes": true,
+      "inputs": [
+        {
+          "name": "path",
+          "label": "File",
+          "type": "STRING",
+          "required": true,
+          "help": "Within the connection's folder, such as in/orders.xlsx. A full path is accepted if it lies in that folder."
+        },
+        {
+          "name": "cells",
+          "label": "Cells",
+          "type": "OBJECT",
+          "required": true,
+          "help": "Values by address: {'B7': total, 'C7': 'paid'}."
+        },
+        {
+          "name": "sheet",
+          "label": "Sheet",
+          "type": "STRING",
+          "required": false,
+          "help": "Created if needed. Empty: the sheet that was open when the file was saved."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "path",
+          "label": "Path",
+          "type": "STRING",
+          "required": false
+        },
+        {
+          "name": "count",
+          "label": "Cells written",
+          "type": "INTEGER",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "FolderNotAllowed": "The owner of the worker has not allowed the folder.",
+    "NotFound": "The file, folder or sheet does not exist.",
+    "AlreadyExists": "The file exists already. Nothing was changed.",
+    "AccessDenied": "The path leads out of the folder, or the folder may only be read.",
+    "FileInUse": "The file is open in another program, or the worker's user has no right to it.",
+    "InvalidFile": "The file is not a table that can be read, or would lose something when written.",
+    "InvalidInput": "A path, a cell or the content cannot be used.",
+    "HostNotAllowed": "The server is not one of the connection's download servers.",
+    "DownloadFailed": "The file could not be downloaded."
+  }
+}

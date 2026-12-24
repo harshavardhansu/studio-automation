@@ -26,8 +26,8 @@ class ControlPlane:
     def register(self, key: str, agent: dict[str, Any]) -> dict[str, Any]:
         return self._post("/register", {"registrationKey": key, "agent": agent}) or {}
 
-    def heartbeat(self, agent: dict[str, Any], running: list[str]) -> dict[str, Any]:
-        return self._post("/heartbeat", {"agent": agent, "runningTaskIds": running}) or {}
+    def heartbeat(self, agent: dict[str, Any], running: list[str], sessions: list[str]) -> dict[str, Any]:
+        return self._post("/heartbeat", {"agent": agent, "runningTaskIds": running, "sessions": sessions}) or {}
 
     def claim(self, wait_seconds: int) -> dict[str, Any] | None:
         return self._post(f"/tasks/claim?waitSeconds={wait_seconds}", timeout=wait_seconds + 15)

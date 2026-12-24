@@ -20,7 +20,8 @@ class AutomationDirectoryService:
 
     def automation(self, automation_id: UUID) -> AutomationRef | None:
         row = self._db.optional("""
-            select id, workspace_id, project_id, name, status from automation where tenant_id = :t and id = :id""",
+            select id, workspace_id, project_id, name, status, acceptance_required, accepted_version
+              from automation where tenant_id = :t and id = :id""",
                                 t=TenantContext.require(), id=automation_id)
         return AutomationRef(**row) if row else None
 
@@ -37,6 +38,11 @@ class AutomationDirectoryService:
         status: str | None = self._db.scalar("select status from environment where tenant_id = :t and id = :id",
                                              t=TenantContext.require(), id=environment_id)
         return status
+
+    def environment_type(self, environment_id: UUID) -> str | None:
+        kind: str | None = self._db.scalar("select type from environment where tenant_id = :t and id = :id",
+                                           t=TenantContext.require(), id=environment_id)
+        return kind
 
     def latest_published_version(self, automation_id: UUID) -> int | None:
         number: int | None = self._db.scalar("""

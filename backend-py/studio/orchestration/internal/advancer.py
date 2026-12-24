@@ -19,6 +19,7 @@ from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycl
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.shared.db import Database
 from studio.shared.events import EventBus
+from studio.shared.models import iso_instant
 from studio.workflow import Options, Trace, content_hash, read_definition, run
 
 # Step variables larger than this are stored as a size marker instead of their values.
@@ -83,7 +84,8 @@ class Advancer:
             environment = self._factory.environment(e.snapshot, e)
             host = DurableHost(self._db, e, now, self._services)
             try:
-                trace = run(definition, e.inputs, environment, Options(e.environment_id, host=host))
+                trace = run(definition, e.inputs, environment, Options(
+                    e.environment_id, host=host, about={"id": str(e.id), "startedAt": iso_instant(e.created_at)}))
             except NonDeterminism as problem:
                 self._review(e, "NonDeterminism", str(problem), "Replay did not match the stored history")
                 return

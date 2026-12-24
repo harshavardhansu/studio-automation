@@ -300,6 +300,32 @@
     "supportsTimeout": false
   },
   {
+    "type": "exitLoop",
+    "label": "Exit loop",
+    "category": "Loops",
+    "description": "Leaves the innermost For each or While. The workflow goes on behind the loop.",
+    "ports": [],
+    "dynamicPorts": null,
+    "fields": [],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "nextItem",
+    "label": "Next item",
+    "category": "Loops",
+    "description": "Skips the rest of this round and goes on with the next item of the innermost loop.",
+    "ports": [],
+    "dynamicPorts": null,
+    "fields": [],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
     "type": "parallel",
     "label": "Parallel",
     "category": "Control",
@@ -430,6 +456,46 @@
     ],
     "runtime": "EXECUTABLE",
     "runtimeNote": "Executions wait durably, across restarts. Debug runs do not wait; they record the delay and continue.",
+    "supportsRetry": false,
+    "supportsTimeout": false
+  },
+  {
+    "type": "openPoint",
+    "label": "Open point",
+    "category": "Flow",
+    "description": "A note about something that is still to be built, for example after a migration. A workflow with an open point cannot be published.",
+    "ports": [
+      {
+        "name": "next",
+        "label": "Next",
+        "kind": "FLOW"
+      }
+    ],
+    "dynamicPorts": null,
+    "fields": [
+      {
+        "name": "note",
+        "label": "What is to be done",
+        "kind": "MULTILINE_TEXT",
+        "required": true,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": null
+      },
+      {
+        "name": "original",
+        "label": "Original action",
+        "kind": "MULTILINE_TEXT",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "For migrated workflows: what the original did here."
+      }
+    ],
+    "runtime": "EXECUTABLE",
+    "runtimeNote": null,
     "supportsRetry": false,
     "supportsTimeout": false
   },
@@ -706,21 +772,31 @@
         "name": "startUrl",
         "label": "Start URL",
         "kind": "EXPRESSION",
-        "required": true,
+        "required": false,
         "expectedType": "STRING",
         "options": null,
         "defaultValue": null,
-        "help": "http or https."
+        "help": "http or https. Empty: go on in the open browser of the same name."
       },
       {
         "name": "steps",
         "label": "Steps",
         "kind": "BROWSER_STEPS",
-        "required": true,
+        "required": false,
         "expectedType": null,
         "options": null,
         "defaultValue": null,
         "help": "Up to 100 steps. Selectors are Playwright selectors, values are expressions."
+      },
+      {
+        "name": "session",
+        "label": "Keep open as",
+        "kind": "IDENTIFIER",
+        "required": false,
+        "expectedType": null,
+        "options": null,
+        "defaultValue": null,
+        "help": "A name for the browser. Later Browser activities with the same name go on where this one stopped. It is closed at the end of the execution, by a step 'close', or after 10 minutes without use. Empty: close it right away."
       },
       {
         "name": "browser",

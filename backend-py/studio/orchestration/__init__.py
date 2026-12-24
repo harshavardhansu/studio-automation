@@ -5,11 +5,13 @@ from studio.orchestration.api import (
     ApprovalRequested,
     ExecutionFinished,
     ExecutionReader,
+    ExecutionResult,
+    ExecutionRunner,
     ExecutionStatus,
     ExecutionStory,
     QuestionAssignment,
     QuestionSource,
 )
 
-__all__ = ["ApprovalRequested", "ExecutionFinished", "ExecutionReader", "ExecutionStatus", "ExecutionStory",
-           "QuestionAssignment", "QuestionSource"]
+__all__ = ["ApprovalRequested", "ExecutionFinished", "ExecutionReader", "ExecutionResult", "ExecutionRunner",
+           "ExecutionStatus", "ExecutionStory", "QuestionAssignment", "QuestionSource"]

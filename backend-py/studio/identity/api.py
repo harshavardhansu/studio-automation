@@ -46,6 +46,9 @@ class Permission(Enum):
     DOCUMENT_READ = ("document:read", True)
     DOCUMENT_MANAGE = ("document:manage", True)
     DOCUMENT_DESIGN = ("document:design", False)
+    MIGRATION_READ = ("migration:read", True)
+    MIGRATION_MANAGE = ("migration:manage", True)
+    MIGRATION_ACCEPT = ("migration:accept", True)
 
     def __init__(self, code: str, workspace_scoped: bool) -> None:
         self.code = code

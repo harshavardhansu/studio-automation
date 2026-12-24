@@ -82,7 +82,7 @@ def work(server: Server, runner: Callable[..., Result], **settings: Any) -> None
 
 
 def task(type_: str = "browser") -> dict[str, Any]:
-    return {"taskId": "t1", "label": "Register", "payload": {"type": type_}}
+    return {"taskId": "t1", "executionId": "e1", "label": "Register", "payload": {"type": type_}}
 
 
 def test_a_task_is_started_run_and_reported_with_its_evidence() -> None:
@@ -107,7 +107,7 @@ def test_running_tasks_are_reported_and_cancelled_on_request() -> None:
         return Result(error_code="Cancelled" if context.cancelled() else "NotCancelled")
 
     work(server, runner)
-    assert {"agent": REPORT, "runningTaskIds": ["t1"]} in server.sent("heartbeat")
+    assert {"agent": REPORT, "runningTaskIds": ["t1"], "sessions": []} in server.sent("heartbeat")
     assert server.sent("result")[0]["errorCode"] == "Cancelled"
 
 

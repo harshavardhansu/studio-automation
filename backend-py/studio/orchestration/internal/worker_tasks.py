@@ -11,6 +11,7 @@ Locks are always taken in this order: execution, task, engine task, worker.
 
 import hashlib
 import re
+from contextlib import suppress
 from datetime import timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -56,6 +57,7 @@ class HeartbeatResponse(ApiModel):
     lease_seconds: int
     connection_checks: list[CheckAssignment]
     questions: list[QuestionAssignment]
+    end_sessions: list[str]  # browsers to close, because their executions are over
 
 
 class ResultRequest(ApiModel):
@@ -134,9 +136,10 @@ class WorkerTasks:
 
     # Worker API (in the worker's tenant context)
 
-    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None, running: list[UUID]) -> HeartbeatResponse:
+    def heartbeat(self, worker: WorkerPrincipal, report: AgentReport | None, running: list[UUID],
+                  sessions: list[str] | None = None) -> HeartbeatResponse:
         """Renews only what the worker says it is running. A worker that crashed and restarted no
-        longer runs its earlier tasks, so their leases expire."""
+        longer runs its earlier tasks, so their leases expire. ``sessions``: the browsers it keeps open."""
         with self._db.tx():
             until = self._lifecycle.now() + self._lease
             renewed = set(self._db.scalars("""
@@ -147,10 +150,23 @@ class WorkerTasks:
                 self._tasks.schedule("WORKER_LEASE", worker.tenant_id, task_id, until, _LEASE_PRIORITY)
             abort = [task_id for task_id in dict.fromkeys(running[:100]) if task_id not in renewed]
             state = self._workers.heartbeat(worker, report)
+            ended = self._ended(worker, sessions or [])
         # Apart from the heartbeat, so a problem with a connection cannot make a worker look offline.
         return HeartbeatResponse(worker=state, abort=abort, lease_seconds=self._lease.seconds,
                                  connection_checks=self._connections.assign_checks(worker, state),
-                                 questions=self.questions.assign(worker, state) if self.questions else [])
+                                 questions=self.questions.assign(worker, state) if self.questions else [],
+                                 end_sessions=ended)
+
+    def _ended(self, worker: WorkerPrincipal, sessions: list[str]) -> list[str]:
+        """Sessions are named ``execution id:name``. Those of finished or unknown executions are over."""
+        executions: dict[str, UUID] = {}
+        for session in sessions[:100]:
+            with suppress(ValueError):
+                executions[session] = UUID(session.partition(":")[0])
+        going_on = set(self._db.scalars("""
+            select id from execution where tenant_id = :t and id = any(:ids) and ended_at is null""",
+                                        t=worker.tenant_id, ids=list(executions.values())))
+        return [s for s in sessions[:100] if executions.get(s) not in going_on]
 
     def claim(self, worker: WorkerPrincipal) -> Assignment | None:
         """Assigns the most urgent queued task this worker may take, if it has a free slot."""
@@ -161,20 +177,25 @@ class WorkerTasks:
             now = self._lifecycle.now()
             minute = {"minute_ago": now - timedelta(minutes=1)}
             found = self._db.optional("""
-                select id, connection_id from worker_task q
+                select id, connection_id, execution_id, session from worker_task q
                  where tenant_id = :t and status = 'QUEUED' and capability = any(:capabilities)
                    and (pool is null or pool = :pool) and (not interactive or :interactive)
                    and (operations_per_minute is null or operations_per_minute > (
                         select count(*) from worker_task r
                          where r.tenant_id = q.tenant_id and r.connection_id = q.connection_id
                            and r.assigned_at > :minute_ago))
+                   and not exists (select 1 from worker_task o  -- the open browser is on another machine
+                                    where o.tenant_id = q.tenant_id and o.execution_id = q.execution_id
+                                      and o.session = q.session and o.worker_id <> :w)
                  order by priority desc, created_at limit 1 for update skip locked""",
                                       t=worker.tenant_id, capabilities=state.capabilities, pool=state.pool,
-                                      interactive=state.interactive_session, **minute)
+                                      interactive=state.interactive_session, w=worker.id, **minute)
             if found is None:
                 return None
             task_id = found["id"]
             if found["connection_id"] and not self._within_limit(worker.tenant_id, found["connection_id"], minute):
+                return None
+            if found["session"] and not self._same_worker(worker, found):
                 return None
             # Simultaneous claims of one worker must not take more tasks than it has slots.
             self._workers.lock(worker.id)
@@ -194,6 +215,15 @@ class WorkerTasks:
                                 ENGINE.label)
             return Assignment(task_id=task_id, execution_id=task["execution_id"], label=task["label"],
                               payload=task["payload"], lease_seconds=self._lease.seconds)
+
+    def _same_worker(self, worker: WorkerPrincipal, task: Row) -> bool:
+        """Checks again while no other worker can take a task of the same session."""
+        self._db.scalar("select pg_advisory_xact_lock(hashtextextended(:c, 0))",
+                        c=f"session:{task['execution_id']}:{task['session']}")
+        return self._db.scalar("""
+            select not exists (select 1 from worker_task where tenant_id = :t and execution_id = :e
+                                                           and session = :s and worker_id <> :w)""",
+                               t=worker.tenant_id, e=task["execution_id"], s=task["session"], w=worker.id) is True
 
     def _within_limit(self, tenant_id: UUID, connection_id: UUID, minute: dict[str, Any]) -> bool:
         """Checks the limit again while no other worker can take a task of the same connection."""

@@ -16,7 +16,7 @@ from email.utils import formatdate, getaddresses, make_msgid, parseaddr
 from html.parser import HTMLParser
 from typing import Any
 
-from studio_worker.connectors.sdk import Connector, ConnectorError, Session
+from studio_worker.connectors.sdk import Connector, ConnectorError, Session, decode_base64
 
 MAX_RECIPIENTS = 100
 MAX_ATTACHMENTS = 20
@@ -228,7 +228,8 @@ def _compose(sender: str, recipients: dict[str, list[str]], subject: str, text: 
         name, content = file.get("name"), file.get("content")
         if not isinstance(name, str) or not isinstance(content, str) or not _FILE_NAME.fullmatch(name):
             raise ConnectorError("InvalidInput", "Each attachment needs a file name and content as text.")
-        message.add_attachment(content.encode(), maintype="application", subtype="octet-stream", filename=name)
+        data = decode_base64(content, name) if file.get("isBase64") is True else content.encode()
+        message.add_attachment(data, maintype="application", subtype="octet-stream", filename=name)
     return message
 
 

@@ -1,14 +1,20 @@
-"""Runs one browser task (ADR-0007): a fresh browser and context, the declared steps, and
-screenshots as evidence. The payload contains only concrete values; nothing is evaluated here.
-Every task gets its own download folder, deleted afterwards."""
+"""Runs browser tasks (ADR-0007): the declared steps, with screenshots as evidence. The payload
+contains only concrete values; nothing is evaluated here.
+
+A task gets a fresh browser with its own download folder, deleted afterwards. If the task names a
+session, the browser stays open and later tasks of the same execution go on in the same page.
+"""
 
 import hashlib
 import mimetypes
+import queue
 import re
 import tempfile
+import threading
 import time
-from collections.abc import Callable
-from contextlib import AbstractContextManager, suppress
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager, suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -23,6 +29,7 @@ from studio_worker.results import Context, CredentialUnavailable, Evidence, Resu
 
 MAX_STEPS = 100
 MAX_SCREENSHOTS = 15
+MAX_SESSIONS = 20
 _URL = re.compile(r"https?://\S+")
 
 
@@ -30,67 +37,181 @@ class ExpectationFailed(Exception):
     pass
 
 
+class _Broken(Exception):
+    """The browser could not be used at all."""
+
+
+@dataclass
+class _Open:
+    """An open page. Fields that were filled with secrets stay hidden in every later screenshot."""
+
+    page: Page
+    secret_fields: list[Locator] = field(default_factory=list)
+
+
+@dataclass
+class _Job:
+    payload: dict[str, Any]
+    context: Context
+    done: threading.Event = field(default_factory=threading.Event)
+    result: Result | None = None
+
+
 class BrowserRunner:
     def __init__(self, step_timeout: float = 15,
-                 start_playwright: Callable[[], AbstractContextManager[Playwright]] = sync_playwright) -> None:
+                 start_playwright: Callable[[], AbstractContextManager[Playwright]] = sync_playwright,
+                 idle_seconds: float = 600) -> None:
         self._step_timeout = step_timeout
         self._start_playwright = start_playwright
+        self._idle = idle_seconds
+        self._sessions: dict[str, _Session] = {}
+        self._lock = threading.Lock()
 
     def run(self, payload: dict[str, Any], context: Context) -> Result:
         """Asks before every step whether the task was cancelled."""
-        start_url, steps = str(payload.get("startUrl")), payload.get("steps") or []
-        if not _URL.fullmatch(start_url):
+        start_url, steps = str(payload.get("startUrl") or ""), payload.get("steps") or []
+        name = str(payload.get("session") or "")
+        if not _URL.fullmatch(start_url) and (start_url or not name):
             return Result(error_code="InvalidTask", error_message="The start URL must be an http or https URL.")
         if len(steps) > MAX_STEPS:
             return Result(error_code="InvalidTask", error_message=f"A task may have at most {MAX_STEPS} steps.")
         try:
+            if name:
+                return self._in_session(f"{context.execution_id}:{name}", name, payload, context)
+            with self.open(payload) as opened:
+                return self.perform(opened, payload, context)
+        except _Broken as e:
+            return Result(error_code="WorkerInfrastructureFailure", error_message=str(e), infrastructure_failure=True)
+
+    # Sessions
+
+    def sessions(self) -> list[str]:
+        """The browsers that are kept open, as ``execution id:name``."""
+        with self._lock:
+            return [key for key, session in self._sessions.items() if session.is_alive()]
+
+    def end_sessions(self, keys: Iterable[str] | None = None) -> None:
+        """Closes browsers, all of them when no keys are given."""
+        with self._lock:
+            ending = [self._sessions.pop(k) for k in list(self._sessions if keys is None else keys)
+                      if k in self._sessions]
+        for session in ending:
+            session.end()
+
+    def _in_session(self, key: str, name: str, payload: dict[str, Any], context: Context) -> Result:
+        with self._lock:
+            self._sessions = {k: s for k, s in self._sessions.items() if s.is_alive()}
+            session = self._sessions.get(key)
+            if session is None:
+                if not payload.get("startUrl"):
+                    return Result(error_code="SessionLost", error_message=f"The browser '{name}' is not open here. It "
+                                  f"was closed after {self._idle / 60:g} minutes without use, by an earlier step, or "
+                                  "because the worker was restarted.")
+                if len(self._sessions) >= MAX_SESSIONS:
+                    raise _Broken(f"This worker already keeps {MAX_SESSIONS} browsers open.")
+                session = self._sessions[key] = _Session(self, payload, self._idle)
+                session.start()
+        result = session.run_job(_Job(payload, context))
+        steps = payload.get("steps") or []
+        if result.infrastructure_failure or (steps and steps[-1].get("action") == "close" and result.succeeded):
+            self.end_sessions([key])
+        return result
+
+    # One browser
+
+    @contextmanager
+    def open(self, payload: dict[str, Any]) -> Iterator[_Open]:
+        channel = "msedge" if payload.get("browser") == "msedge" else "chrome"
+        try:
             manager = self._start_playwright()
             playwright = manager.__enter__()
         except Exception as e:
-            return _broken(f"Playwright could not start: {_first_line(e)}")
+            raise _Broken(f"Playwright could not start: {_first_line(e)}") from None
         try:
             with tempfile.TemporaryDirectory(prefix="studio-worker-", ignore_cleanup_errors=True) as downloads:
-                return self._run(playwright, payload, start_url, steps, downloads, context)
+                try:
+                    # The browser installed on this machine; nothing is downloaded.
+                    browser = playwright.chromium.launch(
+                        channel=channel, headless=payload.get("headless") is not False, downloads_path=downloads)
+                except PlaywrightError as e:
+                    raise _Broken(f"The {channel} browser could not start: {_first_line(e)}") from None
+                try:
+                    context = browser.new_context(accept_downloads=True, viewport={"width": 1280, "height": 800})
+                    context.set_default_timeout(self._step_timeout * 1000)
+                    context.set_default_navigation_timeout(self._step_timeout * 2000)
+                    yield _Open(context.new_page())
+                except PlaywrightError as e:
+                    raise _Broken(f"The {channel} browser stopped working: {_first_line(e)}") from None
+                finally:
+                    with suppress(PlaywrightError):
+                        browser.close()
         finally:
             manager.__exit__(None, None, None)
 
-    def _run(self, playwright: Playwright, payload: dict[str, Any], start_url: str, steps: list[dict[str, Any]],
-             downloads: str, task: Context) -> Result:
-        channel = "msedge" if payload.get("browser") == "msedge" else "chrome"
+    def perform(self, opened: _Open, payload: dict[str, Any], context: Context) -> Result:
+        return _Task(opened, self._step_timeout, context).run(str(payload.get("startUrl") or ""),
+                                                              payload.get("steps") or [])
+
+
+class _Session(threading.Thread):
+    """Keeps one browser open. Playwright allows only the thread that opened a browser to use it, so
+    the tasks are handed to this thread."""
+
+    def __init__(self, runner: BrowserRunner, payload: dict[str, Any], idle: float) -> None:
+        super().__init__(name="browser-session", daemon=True)
+        self._runner = runner
+        self._payload = payload
+        self._idle = idle
+        self._jobs: queue.Queue[_Job | None] = queue.Queue()
+        self._problem = "The browser stopped working."
+
+    def run_job(self, job: _Job) -> Result:
+        self._jobs.put(job)
+        while not job.done.wait(0.5):
+            if not self.is_alive() and not job.done.is_set():
+                return Result(error_code="WorkerInfrastructureFailure", error_message=self._problem,
+                              infrastructure_failure=True)
+        assert job.result
+        return job.result
+
+    def end(self) -> None:
+        self._jobs.put(None)
+
+    def run(self) -> None:
         try:
-            # The browser installed on this machine; nothing is downloaded.
-            browser = playwright.chromium.launch(channel=channel, headless=payload.get("headless") is not False,
-                                                 downloads_path=downloads)
-        except PlaywrightError as e:
-            return _broken(f"The {channel} browser could not start: {_first_line(e)}")
+            with self._runner.open(self._payload) as opened:
+                while job := self._next():
+                    job.result = self._runner.perform(opened, job.payload, job.context)
+                    job.done.set()
+        except _Broken as e:
+            self._problem = str(e)
+        except Exception as e:
+            self._problem = f"The browser session failed: {type(e).__name__}: {_first_line(e)}"
+
+    def _next(self) -> _Job | None:
         try:
-            context = browser.new_context(accept_downloads=True, viewport={"width": 1280, "height": 800})
-            context.set_default_timeout(self._step_timeout * 1000)
-            context.set_default_navigation_timeout(self._step_timeout * 2000)
-            return _Task(context.new_page(), self._step_timeout, task).run(start_url, steps)
-        except PlaywrightError as e:
-            return _broken(f"The {channel} browser stopped working: {_first_line(e)}")
-        finally:
-            with suppress(PlaywrightError):
-                browser.close()
+            return self._jobs.get(timeout=self._idle)
+        except queue.Empty:
+            return None
 
 
 class _Task:
-    def __init__(self, page: Page, timeout: float, context: Context) -> None:
-        self._page = page
+    def __init__(self, opened: _Open, timeout: float, context: Context) -> None:
+        self._page = opened.page
         self._timeout = timeout
         self._context = context
         self._extracted: dict[str, str] = {}
         self._downloads: dict[str, dict[str, Any]] = {}
-        self._secret_fields: list[Locator] = []
+        self._secret_fields = opened.secret_fields
         self._evidence: list[Evidence] = []
         self._log: list[str] = []
 
     def run(self, start_url: str, steps: list[dict[str, Any]]) -> Result:
-        page, current = self._page, f"open {start_url}"
+        page, current = self._page, f"open {start_url}" if start_url else "go on in the open browser"
         try:
-            self._note(f"goto {start_url}")
-            page.goto(start_url)
+            self._note(current)
+            if start_url:
+                page.goto(start_url)
             for index, step in enumerate(steps, 1):
                 if self._context.cancelled():
                     self._note(f"cancelled before step {index}")
@@ -129,6 +250,11 @@ class _Task:
         if action == "screenshot":
             self._screenshot(str(step.get("name") or "").strip() or "step")
             return
+        if action == "type":
+            self._page.keyboard.type(text)  # into whatever has the focus
+            return
+        if action == "close":
+            return  # the last step: the browser closes after the final screenshot
         selector = str(step.get("selector") or "")
         element = self._page.locator(selector).first
         match action:
@@ -151,8 +277,10 @@ class _Task:
                     raise ExpectationFailed(f"{selector} is not visible.") from None
             case "expectText":
                 self._expect_text(selector, text)
+            case "isVisible":  # within the given seconds
+                self._extracted[str(step.get("name"))] = "true" if self._is_visible(element, text) else "false"
             case "extractText":
-                self._extracted[str(step.get("name"))] = _abbreviate(element.inner_text().strip(), 10_000)
+                self._extracted[str(step.get("name"))] = _abbreviate(_content(element).strip(), 10_000)
             case "fillSecret":
                 self._fill_secret(element, str(step.get("name")))
             case "upload":
@@ -168,6 +296,18 @@ class _Task:
                     "sha256": hashlib.sha256(content).hexdigest()}
             case _:
                 raise ExpectationFailed(f"Unknown action '{action}'.")
+
+    @staticmethod
+    def _is_visible(element: Locator, seconds: str) -> bool:
+        try:
+            limit = min(max(float(seconds), 0.0), 60.0)
+        except ValueError:
+            raise ExpectationFailed(f"'{seconds}' is not a number of seconds.") from None
+        try:
+            element.wait_for(state="visible", timeout=max(limit * 1000, 1))
+        except PlaywrightTimeout:
+            return False
+        return True
 
     def _expect_text(self, selector: str, expected: str) -> None:
         element = self._page.locator(selector).first
@@ -221,8 +361,10 @@ class _Task:
         self._log.append(f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%S.%fZ} {message}")
 
 
-def _broken(message: str) -> Result:
-    return Result(error_code="WorkerInfrastructureFailure", error_message=message, infrastructure_failure=True)
+def _content(element: Locator) -> str:
+    """The text of an element; for fields, what is entered."""
+    field = element.evaluate("e => ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.tagName)")
+    return element.input_value() if field else element.inner_text()
 
 
 def _first_line(e: Exception) -> str:

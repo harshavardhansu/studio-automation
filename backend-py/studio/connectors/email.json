@@ -141,10 +141,10 @@
         },
         {
           "name": "attachments",
-          "label": "Text attachments",
+          "label": "Attachments",
           "type": "LIST",
           "required": false,
-          "help": "A list of {name, content}; content is text."
+          "help": "A list of {name, content}. content is text, or Base64 with isBase64: true."
         }
       ],
       "outputs": [

@@ -1,6 +1,7 @@
 """Drives the real, installed Chrome against a page served locally. Ports BrowserRunnerTest."""
 
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -157,3 +158,70 @@ def test_uploads_generated_files_and_records_downloads(portal: str) -> None:
     assert result.succeeded, result.error_message
     report = result.outputs["downloads"]["report"]
     assert (report["fileName"], report["sizeBytes"], len(report["sha256"])) == ("report.csv", 8, 64)
+
+
+@needs_chrome
+def test_visibility_is_an_answer_and_fields_give_what_is_entered(portal: str) -> None:
+    result = BrowserRunner(step_timeout=3).run(task(
+        portal, step("isVisible", "#name", "1", name="there"), step("isVisible", "#result", "0", name="hidden"),
+        step("isVisible", "#nowhere", "0.2", name="missing"), step("fill", "#name", "Ann"),
+        step("extractText", "#name", name="entered")), never)
+    assert result.outputs["extracted"] == {"there": "true", "hidden": "false", "missing": "false", "entered": "Ann"}
+
+
+def in_session(portal: str, *steps: dict[str, Any], name: str = "main") -> dict[str, Any]:
+    return {**task(portal, *steps), "session": name}
+
+
+@needs_chrome
+def test_a_kept_browser_goes_on_where_the_last_task_stopped(portal: str) -> None:
+    runner = BrowserRunner(step_timeout=3)
+    first, second = (Context(lambda: False, credential, execution_id=e) for e in ("e1", "e2"))
+    try:
+        assert runner.run(in_session(portal, step("fill", "#name", "Ann")), first).succeeded
+        assert runner.run(in_session(portal, step("fill", "#name", "Bob")), second).succeeded
+        assert sorted(runner.sessions()) == ["e1:main", "e2:main"]
+        going_on = in_session("", step("click", "#name"), step("type", value="a Lee"), step("check", "#terms"),
+                              step("click", "#submit"), step("expectText", "#result", "VEN-1042"),
+                              step("extractText", "#result", name="outcome"))
+        result = runner.run(going_on, first)
+        assert result.outputs["extracted"] == {"outcome": "Registered Anna Lee (IN) as VEN-1042"}, result
+        assert [e.name for e in result.evidence] == ["final"]
+        # A failed step leaves the browser open, so a workflow can react to what it sees.
+        failed = runner.run(in_session("", step("expectText", "#result", "nothing")), first)
+        assert failed.error_code == "ExpectationFailed"
+        assert runner.run(in_session("", step("extractText", "h1", name="h")), first).succeeded
+        assert runner.run(in_session("", step("close")), first).succeeded
+        lost = runner.run(in_session("", step("click", "#name")), first)
+        assert lost.error_code == "SessionLost" and "'main' is not open here" in str(lost.error_message)
+        runner.end_sessions(["e2:main", "unknown"])
+        assert runner.sessions() == []
+    finally:
+        runner.end_sessions()
+
+
+@needs_chrome
+def test_secrets_stay_hidden_in_a_kept_browser_and_unused_browsers_close(portal: str) -> None:
+    runner = BrowserRunner(step_timeout=3, idle_seconds=4)
+    context = Context(lambda: False, credential, execution_id="e1")
+    secret = in_session(portal, step("fillSecret", "#user", name="password"))
+    plain = in_session(portal, step("fill", "#user", "someone else"), name="other")
+    hidden, again = runner.run(secret, context), runner.run(in_session("", step("screenshot")), context)
+    shown = runner.run(plain, context)
+    assert hidden.succeeded and shown.succeeded and again.succeeded
+    # The later screenshot masks the field too, so it is the same picture and not that of a readable text.
+    assert again.evidence[0].content == hidden.evidence[0].content != shown.evidence[0].content
+    deadline = time.monotonic() + 15
+    while runner.sessions() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert runner.sessions() == []
+
+
+def test_a_kept_browser_that_cannot_start_is_reported_once_and_forgotten() -> None:
+    def broken() -> Any:
+        raise RuntimeError("no driver")
+
+    runner = BrowserRunner(start_playwright=broken)
+    result = runner.run(in_session("http://127.0.0.1/"), Context(lambda: False, credential, execution_id="e1"))
+    assert result.infrastructure_failure and "no driver" in str(result.error_message)
+    assert runner.sessions() == []

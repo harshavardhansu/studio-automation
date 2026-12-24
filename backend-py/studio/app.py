@@ -16,6 +16,7 @@ from studio.assistants.internal.service import AssistantService
 from studio.connections import web as connections_web
 from studio.connections.internal.connections import ConnectionService
 from studio.controlcenter import web as controlcenter_web
+from studio.controlcenter.internal.author import AuthorService
 from studio.controlcenter.internal.automations import AutomationService, DashboardService
 from studio.controlcenter.internal.directory import AutomationDirectoryService
 from studio.controlcenter.internal.studio import StudioService
@@ -32,6 +33,9 @@ from studio.identity.internal.access import (
 )
 from studio.identity.internal.administration import GroupService, MemberService, RoleService, TenantAdministration
 from studio.identity.internal.directory import DirectoryService
+from studio.migration import web as migration_web
+from studio.migration.internal.equivalence import EquivalenceService
+from studio.migration.internal.projects import MigrationService
 from studio.orchestration import web as orchestration_web
 from studio.orchestration import worker_web
 from studio.orchestration.internal.advancer import Advancer
@@ -97,8 +101,8 @@ class Platform:
                                         EnvironmentService(db, access, user, publisher),
                                         automations)
         lookup = configuration.ConfigurationLookup(db)
-        controlcenter_web.studio_routes(tenant_api, StudioService(
-            db, access, user, publisher, automations, lookup, directory))
+        studio = StudioService(db, access, user, publisher, automations, lookup, directory)
+        controlcenter_web.studio_routes(tenant_api, studio)
 
         node_id = new_node_id()
         automation_directory = AutomationDirectoryService(db)
@@ -135,6 +139,11 @@ class Platform:
                                       automation_directory, executions, directory, documents)
         worker_tasks.questions = assistants
         assistants_web.tenant_routes(tenant_api, assistants)
+        author = AuthorService(db, automations, studio, automation_directory)
+        migrations = MigrationService(db, clock, access, user, publisher, author, automation_directory, connections,
+                                      credentials)
+        migration_web.tenant_routes(tenant_api, migrations, EquivalenceService(
+            db, clock, user, migrations, automation_directory, executions, events))
         orchestration_web.tenant_routes(
             tenant_api, executions,
             ApprovalService(db, user, directory, automation_directory, lifecycle, tasks, documents, publisher), queues,

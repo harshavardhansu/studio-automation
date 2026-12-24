@@ -5,7 +5,16 @@ from uuid import uuid4
 
 import pytest
 
-from studio.workflow import Options, Trace, WaitRequest, WorkflowDefinition, WorkflowEnvironment, run, validate
+from studio.workflow import (
+    EmptyEnvironment,
+    Options,
+    Trace,
+    WaitRequest,
+    WorkflowDefinition,
+    WorkflowEnvironment,
+    run,
+    validate,
+)
 from studio.workflow.interpreter import DEBUG_LIMITS, retry_wait
 from tests.wf import StubEnvironment, Wf, assign
 
@@ -89,6 +98,61 @@ def test_uncaught_errors_and_loop_limits_fail_the_run() -> None:
                    .link("start>calc", "calc>end"), {"d": 0})
     assert failed.error and failed.error.code == "ExpressionError"
     assert "by zero" in failed.error.message
+
+
+def test_loops_can_be_left_and_rounds_skipped() -> None:
+    d = (Wf().var("seen", "LIST").var("n", "INTEGER").out("result", "LIST").node("start", "start")
+         .node("each", "forEach", items="range(1, 9)", itemVariable="i", itemType="INTEGER")
+         .node("odd", "if", condition="i % 2 == 1").node("skip", "nextItem")
+         .node("guard", "tryCatch", errorVariable="e").node("late", "if", condition="i > 6").node("leave", "exitLoop")
+         .node("note", "assign", assignments=assign(seen="seen + [i]"))
+         .node("again", "while", condition="true").node("count", "assign", assignments=assign(n="n + 1"))
+         .node("enough", "if", condition="n >= 3").node("stop", "exitLoop")
+         .node("end", "end", outputs={"result": "seen + [n]"})
+         .link("start>each", "each:body>odd", "odd:true>skip", "odd:false>guard", "guard:try>late", "late:true>leave",
+               "guard:next>note", "each:done>again", "again:body>count", "count>enough", "enough:true>stop",
+               "again:done>end").build())
+    trace = run(d, {}, EmptyEnvironment())
+    assert trace.status == "COMPLETED", trace.error
+    assert trace.outputs == {"result": [2, 4, 6, 3]}
+    details = {s.node_id: s.detail for s in trace.steps}
+    assert details["each"] == "Left at item 8 of 9" and details["again"] == "Left at iteration 3"
+    assert details["guard"] == "Left the loop"  # the steps around the exit are complete, not failed
+    assert {s.status for s in trace.steps} == {"COMPLETED"}
+
+
+@pytest.mark.parametrize("type_", ["exitLoop", "nextItem"])
+def test_loop_exits_stand_inside_loops(type_: str) -> None:
+    outside = Wf().node("start", "start").node("x", type_).link("start>x").build()
+    across = (Wf().node("start", "start").node("w", "while", condition="false").node("p", "parallel", branches=2)
+              .node("x", type_).node("end", "end")
+              .link("start>w", "w:body>p", "p:branch-1>x", "w:done>end").build())
+    for d in (outside, across):
+        assert "outside-loop" in [e.code for e in validate(d, EmptyEnvironment()).errors]
+
+
+def test_an_open_point_blocks_publishing_but_debug_runs_reach_it() -> None:
+    d = (Wf().var("a", "INTEGER").node("start", "start")
+         .node("set", "assign", assignments=[{"variable": "a", "value": "1"}])
+         .node("todo", "openPoint", note="Read the folder from the settings").node("end", "end")
+         .link("start>set", "set>todo", "todo>end").build())
+    assert [e.code for e in validate(d, EmptyEnvironment()).errors] == ["open-point"]
+    trace = run(d, {}, EmptyEnvironment())
+    assert trace.status == "FAILED" and trace.error and trace.error.code == "OpenPoint"
+    assert "Read the folder from the settings" in trace.error.message
+    assert [s.node_id for s in trace.steps] == ["start", "set", "todo"]
+
+
+def test_expressions_know_when_the_run_was_created() -> None:
+    d = (Wf().out("day", "STRING").var("begin", "STRING", "run.startedAt").node("start", "start")
+         .node("end", "end", outputs={"day": "formatTime(timestamp(begin), 'yyyy-MM-dd') + run.id"})
+         .link("start>end").build())
+    about = {"id": "#7", "startedAt": "2026-03-04T05:06:07Z"}
+    assert run(d, {}, EmptyEnvironment(), Options(about=about)).outputs == {"day": "2026-03-04#7"}
+    # A workflow may still call something of its own "run".
+    own = (Wf().out("day", "STRING").var("run", "OBJECT", "{'id': 'mine'}").node("start", "start")
+           .node("end", "end", outputs={"day": "run.id"}).link("start>end").build())
+    assert run(own, {}, EmptyEnvironment(), Options(about=about)).outputs == {"day": "mine"}
 
 
 def test_inputs_are_validated_before_the_run_starts() -> None:
@@ -404,6 +468,19 @@ def test_browser_actions_send_concrete_values_and_return_outputs() -> None:
     done = replay(browser_workflow(), host)
     assert done.outputs == {"title": "Hi"}
     assert done.steps[1].detail == "Ran 2 browser steps on w1; 2 evidence files"
+
+
+def test_browser_selectors_may_have_computed_parts() -> None:
+    d = (Wf().var("row", "NUMBER", "2.0").node("start", "start")
+         .node("b", "browserActions", startUrl="'https://a.test'", steps=[
+             {"action": "click", "selector": "tr:nth-child({{row + 1.0}}) td.{{'na' + 'me'}}"}])
+         .node("end", "end").link("start>b", "b>end").build())
+    host = FakeHost()
+    replay(d, host)
+    assert host.pending["main||b@1"].details["task"]["steps"][0]["selector"] == "tr:nth-child(3) td.name"
+    broken = (Wf().node("start", "start").node("b", "browserActions", startUrl="'https://a.test'", steps=[
+        {"action": "click", "selector": "#x{{nothing}}"}]).link("start>b").build())
+    assert "invalid-expression" in [e.code for e in validate(broken, StubEnvironment()).errors]
 
 
 def test_failed_browser_actions_are_retried_but_unknown_outcomes_stop() -> None:

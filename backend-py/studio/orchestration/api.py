@@ -80,6 +80,25 @@ class ExecutionReader(Protocol):
         """404 when the current member may not see the execution."""
 
 
+@dataclass(frozen=True)
+class ExecutionResult:
+    """``outputs`` and ``error`` are set once it has ended; ``seconds`` it took to run."""
+
+    execution_id: UUID
+    status: ExecutionStatus
+    outputs: dict[str, Any] | None
+    error: dict[str, Any] | None
+    seconds: float | None
+
+
+class ExecutionRunner(Protocol):
+    def launch(self, automation_id: UUID, version_number: int, environment_id: UUID, inputs: dict[str, Any]) -> UUID:
+        """Starts an execution as the current member, who needs the permission to run the automation."""
+
+    def outcome(self, execution_id: UUID) -> ExecutionResult:
+        """For callers that have authorized the member themselves."""
+
+
 class QuestionAssignment(ApiModel):
     """A question to a language model for the worker that sent a heartbeat."""
 

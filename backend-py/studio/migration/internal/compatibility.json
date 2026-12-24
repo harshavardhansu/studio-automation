@@ -1,0 +1,1622 @@
+[
+ {
+  "feature": "String.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "Number.assignToNumber",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "Boolean.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "List.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "Dictionary.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "Record.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "DataTable.assign",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "Sets a variable."
+ },
+ {
+  "feature": "Number.increment",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "Number.decrement",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "Number.toString",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "Boolean.toString",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.length",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.lowercase",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.uppercase",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.trim",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.toNumber",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.toBoolean",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "List.listSize",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "List.clear",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "List.get",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "List.joinList",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "Dictionary.get",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "Dictionary.size",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "DataTable.getNumberOfRows",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "DataTable.clearContent",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Assign",
+  "reason": "The expression language has the same function."
+ },
+ {
+  "feature": "String.replace",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "String.split",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "String.subString",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "String.beforeAfter",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "String.find",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "String.compare",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "List.addItem",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "List.listSet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "List.listRemove",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Dictionary.put",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Dictionary.remove",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "DataTable.insertRow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "DataTable.deleteRow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "DataTable.setCellValue",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "DataTable.merge",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Record.updateColumn",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Record.addColumn",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Datetime.toString",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.assign",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.add",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.subtract",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.isAfter",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.isBefore",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.differenceBetweenDates",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "Datetime.get",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression. Times are in UTC unless the project names a time zone; the current time is that of the start of the execution."
+ },
+ {
+  "feature": "DataTable.sort",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.join",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.removeDuplicateRows",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.searchForAValue",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.insertColumn",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.deleteColumn",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.changeColumnType",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "DataTable.getNumberOfColumns",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "Record.deleteColumn",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "List.assignToDataTable",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "String.reverse",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "String.evaluate",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "No counterpart in the expression language. Often a database query or an Excel file can do it."
+ },
+ {
+  "feature": "String.randomString",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Results must be the same in every replay, so there are no random values."
+ },
+ {
+  "feature": "Number.randomNumber",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Results must be the same in every replay, so there are no random values."
+ },
+ {
+  "feature": "If.if",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "If / else",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "If.elseIf",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "If / else",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "If.else",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "If / else",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "Loop.loop.commands.start",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "For each, While",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "Loop.loop.commands.break",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Exit loop, Next item",
+  "reason": "Works the same way for the innermost loop."
+ },
+ {
+  "feature": "Loop.loop.commands.continue",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Exit loop, Next item",
+  "reason": "Works the same way for the innermost loop."
+ },
+ {
+  "feature": "ErrorHandler.try",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Try / catch",
+  "reason": "Works the same way. The line number of an error does not exist here; the error names the activity."
+ },
+ {
+  "feature": "ErrorHandler.catch",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Try / catch",
+  "reason": "Works the same way. The line number of an error does not exist here; the error names the activity."
+ },
+ {
+  "feature": "ErrorHandler.finally",
+  "compatibility": "CONVERTIBLE",
+  "target": "activities behind Try / catch",
+  "reason": "The activities run behind the block. If the catch block itself fails, they do not run."
+ },
+ {
+  "feature": "ErrorHandler.throw",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Throw",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "Step.step",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "A step only groups actions. Its title becomes part of the activities' labels."
+ },
+ {
+  "feature": "Comment.Comment",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Comments stay in this report."
+ },
+ {
+  "feature": "TaskBot.stopTask",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "End",
+  "reason": "Ends the workflow."
+ },
+ {
+  "feature": "TaskBot.runTask",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Run sub-workflow",
+  "reason": "The other bot has to be migrated and published first."
+ },
+ {
+  "feature": "TaskBot.pauseTask",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "A running execution can be paused by an operator, not by the workflow."
+ },
+ {
+  "feature": "Delay.delay",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Delay",
+  "reason": "Works the same way, in whole seconds."
+ },
+ {
+  "feature": "MessageBox.messageBox",
+  "compatibility": "REQUIRES_MANUAL_REVIEW",
+  "target": "Log",
+  "reason": "Nobody sees a message box when the workflow runs unattended. The text goes to the log. If somebody has to decide something, use Human approval."
+ },
+ {
+  "feature": "LogToFile.logToFile",
+  "compatibility": "REQUIRES_MANUAL_REVIEW",
+  "target": "Log",
+  "reason": "The text goes to the log of the execution instead of a file on the machine."
+ },
+ {
+  "feature": "LogToFile.logVariablesToFile",
+  "compatibility": "REQUIRES_MANUAL_REVIEW",
+  "target": "Log",
+  "reason": "The text goes to the log of the execution instead of a file on the machine."
+ },
+ {
+  "feature": "LogToFile.logToServer",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "Log",
+  "reason": "The text goes to the log of the execution."
+ },
+ {
+  "feature": "Screen.captureDesktop",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Not needed: the platform keeps a picture when a browser or desktop activity ends or fails."
+ },
+ {
+  "feature": "Screen.captureWindow",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Not needed: the platform keeps a picture when a browser or desktop activity ends or fails."
+ },
+ {
+  "feature": "Prompt.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Start parameters or Human approval",
+  "reason": "An unattended workflow cannot ask on the screen. Use an IN argument, or Human approval."
+ },
+ {
+  "feature": "File.createFile",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "File.copyFiles",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "File.deleteFiles",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "File.renameFiles",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "Folder.createFolder",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "TextFile.ReadFile",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "Browser.downloadFile",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "CsvTxt.OpenCSVTXT",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "CsvTxt.ReadFromCsvTxt",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "CsvTxt.CloseCsvTxt",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "DataTable.writeToFile",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "String.ImportStringFromTextFile",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Uses the connector 'Files and Excel'. The worker's owner has to allow the folder."
+ },
+ {
+  "feature": "Folder.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Whole folders and archives cannot be handled by the connector."
+ },
+ {
+  "feature": "File.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Whole folders and archives cannot be handled by the connector."
+ },
+ {
+  "feature": "FileFolderAttributes.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Whole folders and archives cannot be handled by the connector."
+ },
+ {
+  "feature": "TextFile.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Whole folders and archives cannot be handled by the connector."
+ },
+ {
+  "feature": "CsvTxt.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Whole folders and archives cannot be handled by the connector."
+ },
+ {
+  "feature": "File.openFile",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Opens a file or folder on the screen, which has no effect in an unattended workflow."
+ },
+ {
+  "feature": "Folder.openFolder",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Opens a file or folder on the screen, which has no effect in an unattended workflow."
+ },
+ {
+  "feature": "File.printFile",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Opens a file or folder on the screen, which has no effect in an unattended workflow."
+ },
+ {
+  "feature": "Excel_MS.OpenSpreadsheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.GetSingleCell",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.SetCell",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.CloseSpreadsheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.SaveSpreadSheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.getWorksheetAsDataTable",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.writeDataTableToWorksheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.CreateSpreadsheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.getNumberOfRows",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.getWorksheetNames",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.CreateWorksheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.SwitchToSheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.GetMultipleCells",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.OpenSpreadsheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.GetSingleCell",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.SetCell",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.CloseSpreadsheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.SaveSpreadSheet",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel.GetMultipleCells",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Read and written without Excel, so macros do not run and formulas are not recalculated. Every change is saved at once."
+ },
+ {
+  "feature": "Excel_MS.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Depends on the selected cell or changes the look of a sheet. Read the table and use addresses instead."
+ },
+ {
+  "feature": "Excel.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Files and Excel",
+  "reason": "Depends on the selected cell or changes the look of a sheet. Read the table and use addresses instead."
+ },
+ {
+  "feature": "Excel_MS.RunMacro",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Macros are not run."
+ },
+ {
+  "feature": "Browser.openbrowser",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Browser.launchWebsite",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Browser.close",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "BrowserAutomation.StartSessionWebAutomation",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "BrowserAutomation.openurl",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "BrowserAutomation.elementloaded",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "BrowserAutomation.gettextelement",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Recorder.capture",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Keystrokes.Keystrokes",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Wait.waitForCondition",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Wait.waitForWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Window.activateWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Window.maximizeWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Window.minimizeWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Window.resizeWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Window.closeWindow",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Runs in a browser that stays open for the whole workflow. Elements are found by CSS selector or XPath."
+ },
+ {
+  "feature": "Browser.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Browser actions",
+  "reason": "Has to be built with the steps of Browser actions."
+ },
+ {
+  "feature": "BrowserAutomation.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Browser actions",
+  "reason": "Has to be built with the steps of Browser actions."
+ },
+ {
+  "feature": "Universal Web Automation.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Browser actions",
+  "reason": "Has to be built with the steps of Browser actions."
+ },
+ {
+  "feature": "HTMLParser.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Browser actions",
+  "reason": "Has to be built with the steps of Browser actions."
+ },
+ {
+  "feature": "Browser.RunJavaScript",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "Browser actions",
+  "reason": "Scripts in a page are not run. Use the steps of Browser actions."
+ },
+ {
+  "feature": "Browser.CallJavaScript",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "Browser actions",
+  "reason": "Scripts in a page are not run. Use the steps of Browser actions."
+ },
+ {
+  "feature": "BrowserAutomation.executejs",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "Browser actions",
+  "reason": "Scripts in a page are not run. Use the steps of Browser actions."
+ },
+ {
+  "feature": "Rest.restGet",
+  "compatibility": "CONVERTIBLE",
+  "target": "API request",
+  "reason": "Works the same way. Sign-in needs a credential of the platform."
+ },
+ {
+  "feature": "Rest.restPost",
+  "compatibility": "CONVERTIBLE",
+  "target": "API request",
+  "reason": "Works the same way. Sign-in needs a credential of the platform."
+ },
+ {
+  "feature": "Rest.restPut",
+  "compatibility": "CONVERTIBLE",
+  "target": "API request",
+  "reason": "Works the same way. Sign-in needs a credential of the platform."
+ },
+ {
+  "feature": "Rest.restPatch",
+  "compatibility": "CONVERTIBLE",
+  "target": "API request",
+  "reason": "Works the same way. Sign-in needs a credential of the platform."
+ },
+ {
+  "feature": "Rest.restDelete",
+  "compatibility": "CONVERTIBLE",
+  "target": "API request",
+  "reason": "Works the same way. Sign-in needs a credential of the platform."
+ },
+ {
+  "feature": "SOAP.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "HTTPFileRequest.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Office 365 OneDrive.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Office 365 Calendar.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Google Sheets v1.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Google Drive.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Google Calendar.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Salesforce.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "ServiceNow.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Slack.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "Jira.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "GenericWebService.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "API request",
+  "reason": "Has to be built as an API request."
+ },
+ {
+  "feature": "SharePoint.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Microsoft 365",
+  "reason": "Use the connector 'Microsoft 365'."
+ },
+ {
+  "feature": "Json.StartSession",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.GetNodeValue",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.GetNodeList",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.EndSession",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.JSONToDictionary",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.DictionaryToJSON",
+  "compatibility": "CONVERTIBLE",
+  "target": "Assign",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "Json.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "Read the values one by one with expressions."
+ },
+ {
+  "feature": "JSONHandler.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "Read the values one by one with expressions."
+ },
+ {
+  "feature": "JSONParser.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "Read the values one by one with expressions."
+ },
+ {
+  "feature": "JSON Deserializer.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Assign",
+  "reason": "Read the values one by one with expressions."
+ },
+ {
+  "feature": "XML.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "",
+  "reason": "XML has no counterpart. Services that also offer JSON can be used with an API request."
+ },
+ {
+  "feature": "Email.SendMailV2",
+  "compatibility": "CONVERTIBLE",
+  "target": "Email",
+  "reason": "Uses the connector 'Email'. Sign-in and server belong to the connection."
+ },
+ {
+  "feature": "Email.sendMail",
+  "compatibility": "CONVERTIBLE",
+  "target": "Email",
+  "reason": "Uses the connector 'Email'. Sign-in and server belong to the connection."
+ },
+ {
+  "feature": "Email.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Email or Microsoft 365",
+  "reason": "Mailboxes are read with the operations of the connector 'Email' or 'Microsoft 365'."
+ },
+ {
+  "feature": "Database.connect",
+  "compatibility": "CONVERTIBLE",
+  "target": "SQL database",
+  "reason": "Uses the connector 'SQL database'. Values are handed over separately from the statement, so data cannot change it. Every statement is a transaction of its own."
+ },
+ {
+  "feature": "Database.disconnect",
+  "compatibility": "CONVERTIBLE",
+  "target": "SQL database",
+  "reason": "Uses the connector 'SQL database'. Values are handed over separately from the statement, so data cannot change it. Every statement is a transaction of its own."
+ },
+ {
+  "feature": "Database.insertUpdateDelete",
+  "compatibility": "CONVERTIBLE",
+  "target": "SQL database",
+  "reason": "Uses the connector 'SQL database'. Values are handed over separately from the statement, so data cannot change it. Every statement is a transaction of its own."
+ },
+ {
+  "feature": "Database.exportToDataTable",
+  "compatibility": "CONVERTIBLE",
+  "target": "SQL database",
+  "reason": "Uses the connector 'SQL database'. Values are handed over separately from the statement, so data cannot change it. Every statement is a transaction of its own."
+ },
+ {
+  "feature": "Database.sqlQuery",
+  "compatibility": "CONVERTIBLE",
+  "target": "SQL database",
+  "reason": "Uses the connector 'SQL database'. Values are handed over separately from the statement, so data cannot change it. Every statement is a transaction of its own."
+ },
+ {
+  "feature": "Database.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "SQL database",
+  "reason": "Every statement is a transaction of its own. Combine the statements in the database."
+ },
+ {
+  "feature": "Window.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Desktop actions",
+  "reason": "Desktop actions start an allowed application and work in its windows. The steps have to be built with its elements."
+ },
+ {
+  "feature": "Application.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Desktop actions",
+  "reason": "Desktop actions start an allowed application and work in its windows. The steps have to be built with its elements."
+ },
+ {
+  "feature": "Mouse.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Desktop actions",
+  "reason": "Desktop actions start an allowed application and work in its windows. The steps have to be built with its elements."
+ },
+ {
+  "feature": "LegacyAutomation.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Desktop actions",
+  "reason": "Desktop actions start an allowed application and work in its windows. The steps have to be built with its elements."
+ },
+ {
+  "feature": "Simulate Keystrokes.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Desktop actions",
+  "reason": "Desktop actions start an allowed application and work in its windows. The steps have to be built with its elements."
+ },
+ {
+  "feature": "ImageRecognition.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Works with positions or pictures on the screen, which breaks easily. Use the elements of the application instead."
+ },
+ {
+  "feature": "OCR.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Works with positions or pictures on the screen, which breaks easily. Use the elements of the application instead."
+ },
+ {
+  "feature": "Screen.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Works with positions or pictures on the screen, which breaks easily. Use the elements of the application instead."
+ },
+ {
+  "feature": "Wait.waitForScreenChange",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Works with positions or pictures on the screen, which breaks easily. Use the elements of the application instead."
+ },
+ {
+  "feature": "SAP.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "SAP BAPI.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Citrix.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Terminal Emulator.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "TerminalEmulator.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "ActiveDirectory.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Ftp.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "PGP.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Printer.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "PPT Package.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "msword.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "MSWordPackage.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Google.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "AWS.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Clipboard.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "Play sound.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "There is no connector for this system."
+ },
+ {
+  "feature": "FTP.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "SFTP",
+  "reason": "Only SFTP is supported, with the connector 'SFTP file transfer'."
+ },
+ {
+  "feature": "SFTP.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "SFTP",
+  "reason": "Only SFTP is supported, with the connector 'SFTP file transfer'."
+ },
+ {
+  "feature": "System.systemInformation",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Start parameters",
+  "reason": "The value depends on the machine. Set it on the workflow or in the configuration."
+ },
+ {
+  "feature": "SystemVariablesPackage.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Start parameters",
+  "reason": "The value depends on the machine. Set it on the workflow or in the configuration."
+ },
+ {
+  "feature": "Environment.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Start parameters",
+  "reason": "The value depends on the machine. Set it on the workflow or in the configuration."
+ },
+ {
+  "feature": "System.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Restarts or controls the machine."
+ },
+ {
+  "feature": "Python.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "PythonAPITask.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "DLL.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "JavaScript.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "VBScript.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "Java.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "PowerShell.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Programs and scripts are not run by the platform. Rebuild what the code does with activities, or offer it as a service."
+ },
+ {
+  "feature": "Document-Extraction.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Document",
+  "reason": "Use the activity 'Document' with a document type."
+ },
+ {
+  "feature": "IQ Bot.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Document",
+  "reason": "Use the activity 'Document' with a document type."
+ },
+ {
+  "feature": "IQ Bot Pre-processor.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Document",
+  "reason": "Use the activity 'Document' with a document type."
+ },
+ {
+  "feature": "PDF.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Document",
+  "reason": "Use the activity 'Document' with a document type."
+ },
+ {
+  "feature": "PDFUtils.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Document",
+  "reason": "Use the activity 'Document' with a document type."
+ },
+ {
+  "feature": "GenerativeAI.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "UIAgent.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "AI Agent.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "ai.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "AISense.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "GenAIRAGGooglePackage.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "GenAIRAGPackageMain.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "AI model or AI agent",
+  "reason": "Use the connector 'AI model' or the activity 'AI agent'."
+ },
+ {
+  "feature": "WLM.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Queue",
+  "reason": "Work items come from a queue trigger here. The bot that adds them can use the platform's API."
+ },
+ {
+  "feature": "ApiTask.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "AARI.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "Forms.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "HBCWorkflow.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "AutomationAnywhereWorkflowTask.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "AutomationAnywhereWorkflowLogic.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "AutomationAnywhereWorkflowEvent.*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Run sub-workflow",
+  "reason": "Migrate the task as a workflow of its own."
+ },
+ {
+  "feature": "Credential.*",
+  "compatibility": "NOT_SUPPORTED",
+  "target": "",
+  "reason": "Secrets are entered on the Credentials page, never by a workflow."
+ },
+ {
+  "feature": "condition:String.stringVariable",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "condition:Number.numberVariable",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "condition:Boolean.booleanVariable",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "",
+  "reason": "Written as an expression."
+ },
+ {
+  "feature": "condition:File.fileExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:File.fileDoesNotExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:File.fileDoesNotExist",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:Folder.folderExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:Folder.folderDoesNotExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:Folder.folderDoesNotExist",
+  "compatibility": "CONVERTIBLE",
+  "target": "Files and Excel",
+  "reason": "Looked up with the connector 'Files and Excel'."
+ },
+ {
+  "feature": "condition:Recorder.objectExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Looked up in the open browser."
+ },
+ {
+  "feature": "condition:Recorder.objectNotExists",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Looked up in the open browser."
+ },
+ {
+  "feature": "condition:Recorder.objectDoesNotExist",
+  "compatibility": "CONVERTIBLE",
+  "target": "Browser actions",
+  "reason": "Looked up in the open browser."
+ },
+ {
+  "feature": "condition:*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "",
+  "reason": "This condition has no counterpart. Find out with an activity before, and use its result."
+ },
+ {
+  "feature": "iterator:Loop.loop.iterators.times",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "For each",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "iterator:List.list.iterators.list",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "For each",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "iterator:DataTable.iteratorTableRow",
+  "compatibility": "DIRECTLY_SUPPORTED",
+  "target": "For each",
+  "reason": "Works the same way."
+ },
+ {
+  "feature": "iterator:Excel_MS.loop.iterators.excel",
+  "compatibility": "CONVERTIBLE",
+  "target": "For each",
+  "reason": "Reads the table once, then goes through its rows."
+ },
+ {
+  "feature": "iterator:Excel.loop.iterators.excel",
+  "compatibility": "CONVERTIBLE",
+  "target": "For each",
+  "reason": "Reads the table once, then goes through its rows."
+ },
+ {
+  "feature": "iterator:File.loop.iterators.files",
+  "compatibility": "CONVERTIBLE",
+  "target": "For each",
+  "reason": "Reads the table once, then goes through its rows."
+ },
+ {
+  "feature": "iterator:*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "For each",
+  "reason": "Read the items with an activity before, and go through its result."
+ },
+ {
+  "feature": "trigger:*",
+  "compatibility": "REQUIRES_RECONSTRUCTION",
+  "target": "Schedule, Queue or 'After another automation'",
+  "reason": "Triggers are not converted. Create one on the page of the automation."
+ }
+]

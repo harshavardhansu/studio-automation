@@ -8,7 +8,7 @@ from pydantic import Field
 
 from studio.controlcenter import AutomationDirectory
 from studio.identity import AccessControl, CurrentUserProvider, Permission
-from studio.orchestration.api import ExecutionStatus, ExecutionStory
+from studio.orchestration.api import ExecutionResult, ExecutionStatus, ExecutionStory
 from studio.orchestration.internal.factory import ExecutionFactory, Request, plain_json
 from studio.orchestration.internal.idempotency import Idempotency
 from studio.orchestration.internal.lifecycle import (
@@ -174,6 +174,15 @@ class ExecutionService:
             if idempotency_key is not None:
                 self._idempotency.remember(START_SCOPE, idempotency_key, request_hash, e.id)
             return self._view(e), True
+
+    def launch(self, automation_id: UUID, version_number: int, environment_id: UUID, inputs: dict[str, Any]) -> UUID:
+        return self.start(StartRequest(automation_id=automation_id, version_number=version_number,
+                                       environment_id=environment_id, inputs=inputs), None)[0].id
+
+    def outcome(self, execution_id: UUID) -> ExecutionResult:
+        e = self._lifecycle.get(execution_id)
+        took = (e.ended_at - e.started_at).total_seconds() if e.ended_at and e.started_at else None
+        return ExecutionResult(e.id, e.status, e.outputs, e.error, took)
 
     # Read
 

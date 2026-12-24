@@ -26,14 +26,18 @@ _HEADER = re.compile(r"[A-Za-z0-9-]{1,100}")
 _REFUSED_HEADERS = frozenset(["authorization", "cookie", "proxy-authorization", "host", "content-length",
                               "transfer-encoding", "connection"])
 _DESKTOP_SELECTOR = re.compile(r"(?:id|name|type)=[^;=]+(?:;\s*(?:id|name|type)=[^;=]+)*")
+# A computed part of a browser selector, such as tr:nth-child({{row}}).
+SELECTOR_PART = re.compile(r"\{\{(.+?)\}\}")
 _FILE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9 ._-]{0,99}")
 _APPLICATION = re.compile(r"[a-z][a-z0-9-]{0,30}")
 _DOCUMENT_TYPE = re.compile(r"[a-z][a-z0-9-]{0,39}")
-_RESERVED = frozenset([
+RESERVED = frozenset([
     "true", "false", "null", "in", "as", "break", "const", "continue", "else", "for", "function", "if", "import",
     "let", "loop", "package", "namespace", "return", "var", "void", "while", "params", "value", "int", "uint",
     "double", "bool", "string", "bytes", "list", "map", "type", "dyn"])
 MAX_SECONDS = 31_536_000
+# About the run itself: its number and when it was created (UTC, such as 2026-01-31T08:00:00Z).
+RUN_VALUES = ("id", "startedAt")
 
 Scope = dict[str, DataType]
 
@@ -142,8 +146,11 @@ def item_type(for_each: Node) -> DataType:
 
 
 def input_scope(definition: WorkflowDefinition) -> Scope:
-    """What initial values of variables may use: IN arguments and parameters."""
-    return {**{a.name or "": a.type for a in definition.inputs},
+    """What initial values of variables may use: IN arguments, parameters, and run.* (unless something of
+    the workflow is called 'run')."""
+    names = {a.name for a in definition.arguments} | {v.name for v in definition.variables}
+    return {**({} if "run" in names else {f"run.{name}": DataType.STRING for name in RUN_VALUES}),
+            **{a.name or "": a.type for a in definition.inputs},
             **{f"params.{p.name}": p.type for p in definition.parameters}}
 
 
@@ -254,7 +261,7 @@ class _Validator:
         if name is None or not IDENTIFIER.fullmatch(name):
             self.error("invalid-name", f"The {what} name '{java_text(name)}' must start with a letter or '_' and "
                        "contain only letters, digits or '_' (max 64).", field=section)
-        elif name in _RESERVED:
+        elif name in RESERVED:
             self.error("reserved-name", f"'{name}' is a reserved word and cannot be used as a {what} name.",
                        field=section)
         elif name in seen:
@@ -294,6 +301,12 @@ class _Validator:
                 self.check_http(node)
             case catalog.DESKTOP_ACTIONS:
                 self.check_desktop(node)
+            case catalog.BROWSER_ACTIONS:
+                self.check_browser(node)
+            case catalog.OPEN_POINT:
+                self.error("open-point", f"'{node.display_name}' is still to be done.", node.id, "note")
+            case catalog.EXIT_LOOP | catalog.NEXT_ITEM:
+                self.check_loop_exit(node)
             case catalog.CONNECTOR:
                 self.check_connector(node, scope)
             case catalog.PROCESS_DOCUMENT:
@@ -332,7 +345,7 @@ class _Validator:
                 elif len(value) > 4000:
                     error("too-long", f"{where} may be at most 4000 characters.")
             case "IDENTIFIER":
-                if not isinstance(value, str) or not IDENTIFIER.fullmatch(value) or value in _RESERVED:
+                if not isinstance(value, str) or not IDENTIFIER.fullmatch(value) or value in RESERVED:
                     error("invalid-name", f"{where} must be a valid name (letters, digits, '_'; not a reserved word).")
             case "VARIABLE_REF":
                 self.check_variable_ref(node, field, value)
@@ -440,6 +453,9 @@ class _Validator:
                     error("too-long", f"{step}: the selector may be at most 1000 characters.")
                 elif field.kind == "DESKTOP_STEPS" and not _DESKTOP_SELECTOR.fullmatch(selector.strip()):
                     error("invalid-selector", f"{step}: selectors look like id=txtName or name=Save;type=Button.")
+                elif field.kind == "BROWSER_STEPS":
+                    for part in SELECTOR_PART.findall(selector):
+                        self.expression(part, scope, None, f"{step} selector", node.id, field.name)
             if needs.value:
                 if isinstance(source, str) and source.strip():
                     self.expression(source, scope, DataType.STRING, f"{step} value", node.id, field.name)
@@ -541,6 +557,28 @@ class _Validator:
         if any(t.get("approval") for t in tools) and not node.text("approverRoleId").strip():
             self.error("required", f"{where}: Approver role is required for tools that need approval.", node.id,
                        "approverRoleId")
+
+    def check_browser(self, node: Node) -> None:
+        where, steps = f"'{node.display_name}'", node.entries("steps")
+        begins, kept = node.text("startUrl").strip() != "", node.text("session").strip() != ""
+        if not begins and not kept:
+            self.error("required", f"{where}: Start URL is required, unless the browser was kept open under a name.",
+                       node.id, "startUrl")
+        if not steps and not begins:
+            self.error("required", f"{where}: Steps is required.", node.id, "steps")
+        if any(s.get("action") == "close" for s in steps[:-1]):
+            self.error("invalid-step", f"{where}: 'close' must be the last step.", node.id, "steps")
+
+    def check_loop_exit(self, node: Node) -> None:
+        region = self.graph.region_of(node.key)
+        for r in region.enclosing if region else []:
+            container = self.graph.nodes[r.container].type
+            if container in (catalog.FOR_EACH, catalog.WHILE):
+                return
+            if container == catalog.PARALLEL:
+                break
+        self.error("outside-loop", f"'{node.display_name}' must stand inside a For each or While"
+                   " (a parallel branch cannot leave a loop around it).", node.id)
 
     def check_desktop(self, node: Node) -> None:
         if (name := node.text("application")).strip() and not _APPLICATION.fullmatch(name):

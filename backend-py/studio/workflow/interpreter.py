@@ -30,6 +30,7 @@ from pydantic import ConfigDict
 from studio.connectors import CONNECTORS
 from studio.shared.hosts import host_allowed, request_host
 from studio.workflow import agents, catalog
+from studio.workflow.cel.library import text as as_text
 from studio.workflow.cel.values import equal
 from studio.workflow.definition import Node, WorkflowDefinition
 from studio.workflow.expressions import (
@@ -42,6 +43,8 @@ from studio.workflow.expressions import (
 from studio.workflow.graph import WorkflowGraph
 from studio.workflow.validator import (
     MAX_SECONDS,
+    RUN_VALUES,
+    SELECTOR_PART,
     SubWorkflow,
     WorkflowEnvironment,
     expected_statuses,
@@ -114,6 +117,8 @@ class Options:
     breakpoints: frozenset[str] = frozenset()
     skip_breakpoint_hits: int = 0
     host: ExecutionHost | None = None
+    # About this run, for expressions: run.id and run.startedAt. The same in every replay.
+    about: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def limits(self) -> Limits:
@@ -220,6 +225,13 @@ class _Suspended(Exception):
         self.detail = detail
 
 
+class _LoopExit(Exception):
+    """Leaves a loop, or only its current round (``again``)."""
+
+    def __init__(self, again: bool) -> None:
+        self.again = again
+
+
 class _Ended(Exception):
     def __init__(self, outputs: dict[str, Any]) -> None:
         self.outputs = outputs
@@ -302,10 +314,12 @@ class _Run:
         self.steps: list[Step] = []
         self.logs: list[LogEntry] = []
         self.breakpoint_hits = 0
+        self.about = {f"run.{name}": options.about.get(name, "") for name in RUN_VALUES}
 
     def frame(self, definition: WorkflowDefinition, depth: int, name: str, path: str) -> _Frame:
         result = validate(definition, self.environment)
-        if errors := result.errors:
+        # A debug run may go as far as the first open point.
+        if errors := [e for e in result.errors if self.host or e.code != "open-point"]:
             raise _Stop("InvalidDefinition", f"{'The workflow' if depth == 0 else name} has validation errors: "
                         f"{errors[0].message}", errors[0].node_id)
         return _Frame(definition, result.graph, depth, name, path)
@@ -350,7 +364,7 @@ class _Run:
                 raise _Stop("MissingConfiguration", f"Parameter '{p.name}' needs configuration key '{p.config_key}', "
                             "which has no value for the selected environment.")
             frame.globals[f"params.{p.name}"] = self.setup_value(p.type, found[0], f"Parameter '{p.name}'")
-        initial_scope, initial_values = input_scope(d), dict(frame.globals)
+        initial_scope, initial_values = input_scope(d), self.about | frame.globals
         for v in d.variables:
             assert v.name
             value = v.type.default_value()
@@ -390,6 +404,14 @@ class _Run:
     def run_region(self, frame: _Frame, container: Node, port: str, scope: _Locals) -> None:
         self.run_path(frame, frame.graph.next(container.key, port), scope)
 
+    def round(self, frame: _Frame, loop: Node, scope: _Locals) -> bool:
+        """One round of a loop. False when the loop is to be left."""
+        try:
+            self.run_region(frame, loop, "body", scope)
+        except _LoopExit as e:
+            return e.again
+        return True
+
     def step(self, frame: _Frame, node: Node, scope: _Locals) -> str:
         """Runs one activity and returns the output port to continue on."""
         self.check_limits(node)
@@ -421,6 +443,9 @@ class _Run:
         except _Ended:
             record("COMPLETED", detail="Workflow finished")
             raise
+        except _LoopExit as e:
+            record("COMPLETED", detail="Went on with the next round" if e.again else "Left the loop")
+            raise
         except _Paused:
             record("RUNNING", detail="Running when the debug run paused")
             raise
@@ -447,8 +472,7 @@ class _Run:
         """Evaluates an expression at a node and converts the result."""
         return self.coerce(wanted, self.evaluate(frame, node, source, scope), what, node)
 
-    @staticmethod
-    def evaluate(frame: _Frame, node: Node, source: str, scope: _Locals) -> Any:
+    def evaluate(self, frame: _Frame, node: Node, source: str, scope: _Locals) -> Any:
         cached = (node.key, source)
         if cached not in frame.compiled:
             try:
@@ -457,7 +481,7 @@ class _Run:
             except ExpressionError as e:
                 raise _Stop("InvalidExpression", str(e), node.id) from None
         try:
-            return evaluate_expression(frame.compiled[cached], frame.globals | scope.values)
+            return evaluate_expression(frame.compiled[cached], self.about | frame.globals | scope.values)
         except ExpressionError as e:
             raise _Fault("ExpressionError", str(e), node.id) from None
 
@@ -512,8 +536,9 @@ class _Run:
                 items = value("items", DataType.LIST, "Items")
                 for i, item in enumerate(items, 1):
                     typed = self.coerce(item_type(node), item, f"Item {i} of '{label}'", node)
-                    self.run_region(frame, node, "body", scope.enter(
-                        f"{label} #{i}", f"{node.id}#{i}", **{node.text("itemVariable"): typed}))
+                    if not self.round(frame, node, scope.enter(
+                            f"{label} #{i}", f"{node.id}#{i}", **{node.text("itemVariable"): typed})):
+                        return _Outcome("done", f"Left at item {i} of {len(items)}")
                 return _Outcome("done", f"{len(items)} item(s) processed")
             case catalog.WHILE:
                 configured = node.integer("maxIterations")
@@ -525,9 +550,13 @@ class _Run:
                         raise _Fault("LoopLimitExceeded", f"'{label}' exceeded its maximum of {maximum} iterations.",
                                      node.id)
                     self.check_limits(node)  # a loop with an empty body runs no steps
-                    self.run_region(frame, node, "body",
-                                    scope.enter(f"{label} #{iterations}", f"{node.id}#{iterations}"))
+                    if not self.round(frame, node, scope.enter(f"{label} #{iterations}", f"{node.id}#{iterations}")):
+                        return _Outcome("done", f"Left at iteration {iterations}")
                 return _Outcome("done", f"{iterations} iteration(s)")
+            case catalog.EXIT_LOOP | catalog.NEXT_ITEM:
+                raise _LoopExit(node.type == catalog.NEXT_ITEM)
+            case catalog.OPEN_POINT:
+                raise _Stop("OpenPoint", f"Still to be done: {node.text('note')}", node.id)
             case catalog.PARALLEL:
                 return self.parallel(frame, node, scope)
             case catalog.TRY_CATCH:
@@ -684,15 +713,19 @@ class _Run:
         UNKNOWN result stops the execution, because the target system may have changed.
         """
         self.need_worker(node, "Browser actions run")
-        start_url = self.value(frame, node, node.text("startUrl"), scope, DataType.STRING, "Start URL")
-        if not re.fullmatch(r"https?://\S+", start_url):
-            raise _Fault("InvalidUrl", f"The start URL must be an http or https URL: {start_url}", node.id)
+        session = node.text("session").strip()
+        start_url = ""  # go on in the open browser
+        if node.text("startUrl").strip():
+            start_url = self.value(frame, node, node.text("startUrl"), scope, DataType.STRING, "Start URL")
+            if not re.fullmatch(r"https?://\S+", start_url):
+                raise _Fault("InvalidUrl", f"The start URL must be an http or https URL: {start_url}", node.id)
         steps = self.worker_steps(frame, node, scope)
         headless = node.text("display") != "visible"
         details = {
             "capability": "browser", **self.pool(node), "interactive": not headless,
             "task": {"type": "browser", "startUrl": start_url, "browser": node.text("browser").strip() or "chrome",
-                     "headless": headless, "steps": steps, **self.credential(node)}}
+                     "headless": headless, "steps": steps, **self.credential(node),
+                     **({"session": session} if session else {})}}
         result, attempt = self.worker_task(frame, node, scope, details, f"{len(steps)} browser steps",
                                            "BrowserActionFailed")
         return self.worker_outcome(frame, node, "resultVariable", result, attempt, f"Ran {len(steps)} browser steps")
@@ -995,8 +1028,12 @@ class _Run:
             for name in ("selector", "value", "name"):
                 setting = entry.get(name)
                 if isinstance(setting, str) and setting.strip():
-                    step[name] = setting if name != "value" else self.value(
-                        frame, node, setting, scope, DataType.STRING, "Step value")
+                    if name == "value":
+                        setting = self.value(frame, node, setting, scope, DataType.STRING, "Step value")
+                    elif name == "selector" and node.type == catalog.BROWSER_ACTIONS:
+                        setting = SELECTOR_PART.sub(
+                            lambda m: as_text(self.evaluate(frame, node, m[1], scope)), setting)
+                    step[name] = setting
             steps.append(step)
         return steps
 

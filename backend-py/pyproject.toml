@@ -35,6 +35,7 @@ include = ["studio*"]
 "studio" = ["migrations/*.sql"]
 "studio.workflow" = ["*.json"]
 "studio.connectors" = ["*.json"]
+"studio.migration.internal" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -72,7 +73,7 @@ name = "Module layers"
 type = "layers"
 layers = [
     "studio.app",
-    "studio.audit | studio.notification | studio.assistants",
+    "studio.audit | studio.notification | studio.assistants | studio.migration",
     "studio.orchestration",
     "studio.connections | studio.documents",
     "studio.workforce | studio.secrets",
@@ -125,6 +126,12 @@ name = "Documents internals are private"
 type = "protected"
 protected_modules = ["studio.documents.internal"]
 allowed_importers = ["studio.documents", "studio.app"]
+
+[[tool.importlinter.contracts]]
+name = "Migration internals are private"
+type = "protected"
+protected_modules = ["studio.migration.internal"]
+allowed_importers = ["studio.migration", "studio.app"]
 
 [[tool.importlinter.contracts]]
 name = "Assistants internals are private"

@@ -70,7 +70,8 @@ ME = ["robot@example.com"]
 
 def test_a_message_is_sent_found_read_and_filed(mail: Mailbox) -> None:
     sent = mail.run("send", to=ME, subject="Rechnung ü 42", text="Hello\n.\nBetrag: 5 €",
-                    html="<p>Hello</p>", bcc=["hidden@example.com"], attachments=[{"name": "r.csv", "content": "a;ü"}])
+                    html="<p>Hello</p>", bcc=["hidden@example.com"], attachments=[
+                        {"name": "r.csv", "content": "a;ü"}, {"name": "b.bin", "content": "AAEC", "isBase64": True}])
     assert sent.succeeded, sent.error_message
     assert sent.outputs["recipients"] == 2 and sent.outputs["messageId"].endswith("@example.com>")
     log = sent.evidence[0].content.decode()
@@ -81,7 +82,9 @@ def test_a_message_is_sent_found_read_and_filed(mail: Mailbox) -> None:
     [message] = found["messages"]
     assert (found["total"], message["subject"], message["fromAddress"]) == (1, "Rechnung ü 42", "robot@example.com")
     assert message["text"].strip() == "Hello\n.\nBetrag: 5 €" and message["to"] == ME and message["unread"]
-    assert message["attachments"] == [{"name": "r.csv", "contentType": "application/octet-stream", "sizeBytes": 4}]
+    assert message["attachments"] == [
+        {"name": "r.csv", "contentType": "application/octet-stream", "sizeBytes": 4},
+        {"name": "b.bin", "contentType": "application/octet-stream", "sizeBytes": 3}]
     assert "hidden" not in str(message)
     # Searching does not mark anything as read.
     assert mail.ok("search", unreadOnly=True)["total"] == 2

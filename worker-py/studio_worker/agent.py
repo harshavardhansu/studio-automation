@@ -23,16 +23,20 @@ Checker = Callable[[dict[str, Any], Callable[[], Credential]], tuple[bool, str]]
 
 class Agent:
     """``report`` describes the worker. It is asked before every heartbeat, because its abilities change:
-    desktop tasks need an unlocked session. ``runners``: what this worker can run, by task type."""
+    desktop tasks need an unlocked session. ``runners``: what this worker can run, by task type.
+    ``sessions``: browsers kept open; the control plane says when their executions are over."""
 
     def __init__(self, control_plane: ControlPlane, report: Callable[[], dict[str, Any]],
                  runners: Mapping[str, Runner], *,
                  checker: Checker = lambda *_: (False, "This worker has no connectors."),
+                 sessions: Callable[[], list[str]] = list, end_sessions: Callable[[list[str]], None] = lambda _: None,
                  heartbeat_interval: float = 10, grace: float = 60, report_for: float = 120) -> None:
         self._control_plane = control_plane
         self._report = report
         self._runners = runners
         self._checker = checker
+        self._sessions = sessions
+        self._end_sessions = end_sessions
         self._heartbeat_interval = heartbeat_interval
         self._grace = grace
         self._report_for = report_for
@@ -79,7 +83,9 @@ class Agent:
                 log.warning("Heartbeat failed: %s", e)
 
     def _heartbeat(self) -> None:
-        response = self._control_plane.heartbeat(self._report(), list(self._running))
+        response = self._control_plane.heartbeat(self._report(), list(self._running), self._sessions())
+        if ended := response.get("endSessions"):
+            self._end_sessions(ended)
         for task_id in response.get("abort", []):
             cancelled = self._running.get(task_id)
             if cancelled and not cancelled.is_set():
@@ -136,7 +142,7 @@ class Agent:
                 return
             log.info("Task %s '%s' started", task_id, task["label"])
             begin = time.monotonic()
-            result = self._run(task_id, payload, cancelled)
+            result = self._run(task, payload, cancelled)
             evidence = list(result.evidence)
             if result.log:
                 evidence.append(Evidence("LOG", "worker-log", "\n".join(result.log).encode()))
@@ -152,14 +158,16 @@ class Agent:
         finally:
             del self._running[task_id]
 
-    def _run(self, task_id: str, payload: dict[str, Any], cancelled: threading.Event) -> Result:
+    def _run(self, task: dict[str, Any], payload: dict[str, Any], cancelled: threading.Event) -> Result:
+        task_id = task["taskId"]
         runner = self._runners.get(str(payload.get("type")))
         if runner is None:
             return Result(error_code="UnsupportedTask",
                           error_message=f"This worker cannot run task type '{payload.get('type')}'.")
         try:
             return runner(payload, Context(cancelled.is_set, lambda: _credential(
-                self._control_plane.credential, task_id), lambda: self._control_plane.document(task_id)))
+                self._control_plane.credential, task_id), lambda: self._control_plane.document(task_id),
+                task["executionId"]))
         except Exception as e:
             log.exception("The task ended with an unexpected error")
             return Result(error_code="WorkerInfrastructureFailure", infrastructure_failure=True,

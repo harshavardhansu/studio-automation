@@ -32,6 +32,7 @@ EVIDENCE_TYPES = ("image/png", "text/plain", "application/octet-stream")
 class HeartbeatRequest(ApiModel):
     agent: AgentReport | None = None
     running_task_ids: list[UUID] | None = None
+    sessions: list[str] | None = None  # browsers kept open for executions
 
 
 async def _evidence_body(request: Request) -> bytes:
@@ -47,7 +48,7 @@ async def _evidence_body(request: Request) -> bytes:
 def worker_routes(router: APIRouter, tasks: WorkerTasks, workers: WorkerRegistry) -> None:
     @router.post("/heartbeat")
     def worker_heartbeat(request: HeartbeatRequest) -> HeartbeatResponse:
-        return tasks.heartbeat(workers.current(), request.agent, request.running_task_ids or [])
+        return tasks.heartbeat(workers.current(), request.agent, request.running_task_ids or [], request.sessions)
 
     @router.post("/tasks/claim", response_model=Assignment, responses={204: {"description": "No task"}})
     async def claim_task(request: Request, waitSeconds: int = 20) -> Assignment | Response:

@@ -68,3 +68,4 @@ class Context:
     cancelled: Callable[[], bool]
     credential: Callable[[], Credential]
     document: Callable[[], bytes] = _none
+    execution_id: str = ""

@@ -1,0 +1,9 @@
+Automation Anywhere Code (automation-anywhere)
+Copyright 2026 the Automation Anywhere Code contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The starter projects under package-sdk/ are derived from Automation Anywhere's package SDK samples. The SDK itself
+(jars, javadoc, samples) is not included: scripts/package_sdk.py downloads it from Automation Anywhere when a
+package is created, and it is governed by Automation Anywhere's own terms, not the license above. See
+package-sdk/PROVENANCE.md.

@@ -1,6 +1,6 @@
 """Creates executions for every trigger type."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from uuid import UUID
@@ -149,6 +149,7 @@ class ExecutionFactory:
                 problems.append("The environment does not exist.")
             elif status != "ACTIVE":
                 problems.append("The environment is archived.")
+        problems += self._not_accepted(automation, version.version_number, e.environment_id)
         runner = e.run_as_user_id
         if runner is None or not self._members.has(runner, Permission.EXECUTION_RUN, automation.workspace_id):
             problems.append("The member this execution runs as is not allowed to run this automation (execution:run).")
@@ -158,7 +159,7 @@ class ExecutionFactory:
                                "may have been altered."]
         if errors := validate(definition, environment).errors:
             return problems + [f"Validation: {issue.message}" for issue in errors[:5]]
-        problems += self._not_executable(definition, environment, e.environment_id)
+        problems += self._not_executable(definition, environment, e.environment_id, self._not_accepted_call)
         roles = definition.permissions.runner_role_ids
         if roles and runner and not any(self._members.holds_role(runner, r, automation.workspace_id) for r in roles):
             problems.append("The workflow may only be run by members of its runner roles.")
@@ -166,9 +167,22 @@ class ExecutionFactory:
             problems.append(failure.message)
         return problems
 
+    def _not_accepted(self, automation: AutomationRef, version_number: int, environment_id: UUID | None) -> list[str]:
+        """Migrated automations run in production only after somebody has accepted the version."""
+        if not automation.acceptance_required or automation.accepted_version == version_number:
+            return []
+        if environment_id and self._directory.environment_type(environment_id) != "PRODUCTION":
+            return []
+        return [f"'{automation.name}' was migrated, and version {version_number} has not been accepted. Until then it "
+                "runs only in an environment that is not for production."]
+
+    def _not_accepted_call(self, automation_id: UUID, version_number: int, environment_id: UUID | None) -> list[str]:
+        automation = self._directory.automation(automation_id)
+        return self._not_accepted(automation, version_number, environment_id) if automation else []
+
     @staticmethod
-    def _not_executable(root: WorkflowDefinition, environment: EngineEnvironment,
-                        environment_id: UUID | None) -> list[str]:
+    def _not_executable(root: WorkflowDefinition, environment: EngineEnvironment, environment_id: UUID | None,
+                        not_accepted: Callable[[UUID, int, UUID | None], list[str]]) -> list[str]:
         """Activities without a runtime and credentials that do not exist, in the workflow and every
         sub-workflow it calls."""
         problems, pending, seen = [], [root], set()
@@ -197,6 +211,7 @@ class ExecutionFactory:
                     call = (UUID(str(called.get("automationId"))), int(called.get("version") or 0))
                     if call not in seen:
                         seen.add(call)
+                        problems += not_accepted(*call, environment_id)
                         if sub := environment.sub_workflow(*call):
                             pending.append(sub.definition)
         return problems

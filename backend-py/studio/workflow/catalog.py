@@ -18,6 +18,7 @@ INVOKE_WORKFLOW, HTTP_REQUEST, HUMAN_APPROVAL = "invokeWorkflow", "httpRequest",
 BROWSER_ACTIONS, DESKTOP_ACTIONS = "browserActions", "desktopActions"
 CONNECTOR = "connectorOperation"
 PROCESS_DOCUMENT, AI_AGENT = "processDocument", "aiAgent"
+EXIT_LOOP, NEXT_ITEM, OPEN_POINT = "exitLoop", "nextItem", "openPoint"
 
 MAX_STEPS = 100
 MAX_PARALLEL_BRANCHES = 10
@@ -43,7 +44,8 @@ _SHARED_STEPS = {
 BROWSER_STEPS: dict[str, StepSpec] = {
     **_SHARED_STEPS, "goto": StepSpec(value=True), "press": StepSpec(True, True), "expectVisible": StepSpec(True),
     "fillSecret": StepSpec(True, name="secret"), "upload": StepSpec(True, True, "file"),
-    "download": StepSpec(True, name="required")}
+    "download": StepSpec(True, name="required"), "type": StepSpec(value=True), "close": StepSpec(),
+    "isVisible": StepSpec(True, True, "required")}
 DESKTOP_STEPS: dict[str, StepSpec] = {
     **_SHARED_STEPS, "press": StepSpec(value=True), "window": StepSpec(value=True)}
 SECRET_FIELDS = ("username", "password", "token", "key")

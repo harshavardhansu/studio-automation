@@ -3,6 +3,7 @@
     studio-worker register --server http://localhost:8080 --key -     (reads the key from standard input)
     studio-worker run [--slots 1] [--session attended|unattended]
     studio-worker allow-app invoice-client "C:\\Program Files\\Invoices\\client.exe"
+    studio-worker allow-folder invoices "D:\\Invoices" [--read-only]
 """
 
 import argparse
@@ -18,12 +19,13 @@ from typing import Any
 
 import httpx
 
-from studio_worker import __version__, applications, documents, dpapi
+from studio_worker import __version__, applications, documents, dpapi, folders
 from studio_worker.agent import Agent
 from studio_worker.api_request import ApiRequestRunner
 from studio_worker.browser import BrowserRunner
 from studio_worker.config import WorkerConfig
 from studio_worker.connectors import CONNECTORS
+from studio_worker.connectors.files import FilesConnector
 from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.control_plane import ApiError, ControlPlane
 from studio_worker.desktop import DesktopRunner, session_ready
@@ -78,17 +80,21 @@ def run(home: Path, slots: int, session: str | None) -> None:
     config = WorkerConfig.load(home)
     logging.getLogger("studio-worker").info("studio-worker %s starting as '%s' against %s", __version__, config.name,
                                             config.server)
-    connectors = ConnectorRunner(CONNECTORS)
+    available = CONNECTORS | {"files": FilesConnector(lambda: folders.load(home))}
+    connectors, browser = ConnectorRunner(available), BrowserRunner()
     agent = Agent(ControlPlane(config.server, config.worker_id, dpapi.unprotect(config.protected_secret)),
                   lambda: describe(home, slots, session), {
                       "connector": connectors.run, "document": documents.run,
-                      "browser": BrowserRunner().run, "http": ApiRequestRunner().run,
+                      "browser": browser.run, "http": ApiRequestRunner().run,
                       "desktop": DesktopRunner(lambda: applications.load(home)).run},
-                  checker=connectors.check)
+                  checker=connectors.check, sessions=browser.sessions, end_sessions=browser.end_sessions)
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: agent.stop())
-    agent.run()
+    try:
+        agent.run()
+    finally:
+        browser.end_sessions()
 
 
 def log_to_file(home: Path) -> None:
@@ -118,6 +124,13 @@ def main() -> None:
     removing = commands.add_parser("disallow-app", parents=[shared], help="take the permission back")
     removing.add_argument("name")
     commands.add_parser("apps", parents=[shared], help="list the allowed applications")
+    opening = commands.add_parser("allow-folder", parents=[shared], help="let workflows use a folder on this machine")
+    opening.add_argument("name", help="the name connections use, for example invoices")
+    opening.add_argument("path", help="the full path of the folder")
+    opening.add_argument("--read-only", action="store_true", help="workflows may not change anything there")
+    closing = commands.add_parser("disallow-folder", parents=[shared], help="take the permission back")
+    closing.add_argument("name")
+    commands.add_parser("folders", parents=[shared], help="list the allowed folders")
     options = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s")
@@ -133,6 +146,15 @@ def main() -> None:
         elif options.command == "apps":
             for a in applications.load(options.home).values():
                 print(a.name, a.path, *a.arguments)
+        elif options.command == "allow-folder":
+            folder = folders.allow(options.home, options.name, options.path, options.read_only)
+            print(f"Workflows may now {'read' if folder.read_only else 'use'} {folder.path} on this machine as "
+                  f"'{options.name}'.")
+        elif options.command == "disallow-folder":
+            print("Removed." if folders.disallow(options.home, options.name) else "It was not allowed.")
+        elif options.command == "folders":
+            for name, folder in folders.load(options.home).items():
+                print(name, folder.path, "(read-only)" if folder.read_only else "")
         else:
             log_to_file(options.home)
             run(options.home, options.slots, options.session)

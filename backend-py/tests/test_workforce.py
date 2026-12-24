@@ -303,6 +303,39 @@ def test_simultaneous_claims_respect_slots_and_waiting_claims_get_new_work(studi
         assert time.monotonic() - begin < 5
 
 
+def test_a_kept_browser_stays_on_its_worker_until_the_execution_ends(studio: Studio) -> None:
+    def visit(name: str, url: str = "") -> dict[str, Any]:
+        return {"session": name, "startUrl": url, "steps": [{"action": "click", "selector": "#next"}]}
+
+    automation = studio.published("Two browsers", (
+        Wf().node("start", "start").node("split", "parallel", branches=2)
+        .node("one", "browserActions", **visit("a", "'https://a.test/'")).node("two", "browserActions", **visit("a"))
+        .node("other", "browserActions", **visit("b", "'https://b.test/'")).node("end", "end")
+        .link("start>split", "split:branch-1>one", "one>two", "split:branch-2>other", "split>end")).as_map())
+    left, right = new_worker(studio, "Left"), new_worker(studio, "Right")
+    execution: str = studio.start(automation)["id"]
+    studio.run()
+    first = left.claim()
+    second = right.claim()
+    assert [first["payload"]["session"], second["payload"]["session"]] == ["a", "b"]
+    for worker, task in ((left, first["taskId"]), (right, second["taskId"])):
+        worker.post(f"/tasks/{task}/start")
+        worker.result(task)
+    studio.run()
+    assert right.claim() is None, "only the worker with the open browser can go on"
+    last = left.claim()
+    assert (last["payload"]["session"], last["payload"]["startUrl"]) == ("a", "")
+    # The worker names its open browsers and learns which ones are no longer needed.
+    kept = [f"{execution}:a", f"{uuid.uuid4()}:gone", "nonsense"]
+    report = {"agent": agent(), "runningTaskIds": [last["taskId"]], "sessions": kept}
+    assert left.post("/heartbeat", report)["endSessions"] == kept[1:]
+    left.post(f"/tasks/{last['taskId']}/start")
+    left.result(last["taskId"])
+    studio.run()
+    assert studio.execution(execution)["status"] == "SUCCEEDED"
+    assert left.post("/heartbeat", {**report, "runningTaskIds": []})["endSessions"] == kept
+
+
 def test_management_changes_are_recorded(studio: Studio, clock: MovableClock) -> None:
     w = new_worker(studio)
     path = f"/workers/{w.id}"

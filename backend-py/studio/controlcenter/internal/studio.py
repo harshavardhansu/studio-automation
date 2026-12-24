@@ -6,6 +6,7 @@ form, validated here and stored in that form.
 """
 
 import re
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -20,7 +21,7 @@ from studio.shared.audit import AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.errors import ApiError, bad_request, conflict, not_found, stale_version
-from studio.shared.models import ApiModel, Timestamp
+from studio.shared.models import ApiModel, Timestamp, iso_instant
 from studio.workflow import (
     ACTIVITIES_JSON,
     SCHEMA_VERSION,
@@ -190,9 +191,11 @@ class StudioService:
                     t=TenantContext.require(), id=environment_id):
                 raise not_found("Environment")
             environment = _TenantEnvironment(self._db, self._access, self._configuration, self._roles)
-            if errors := validate(definition, environment).errors:
+            if errors := [e for e in validate(definition, environment).errors if e.code != "open-point"]:
                 raise _invalid("Fix the validation errors before running the workflow.", errors)
-            trace = run(definition, inputs, environment, Options(environment_id, breakpoints, skip_breakpoint_hits))
+            trace = run(definition, inputs, environment, Options(
+                environment_id, breakpoints, skip_breakpoint_hits,
+                about={"id": "debug-run", "startedAt": iso_instant(datetime.now(UTC))}))
             definition_hash = content_hash(definition)
             self._audit.record(self._current_user.get().actor, "WORKFLOW_DEBUG_RUN", "automation", automation_id, {
                 "definitionHash": definition_hash, "status": trace.status, "steps": len(trace.steps),
