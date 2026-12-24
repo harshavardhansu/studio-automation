@@ -26,4 +26,7 @@ until vault secrets list >/dev/null 2>&1; do sleep 1; done
 docker compose exec -T vault sh -c 'cat > /tmp/s' < "$work/vault.snapshot"
 vault operator raft snapshot restore -force /tmp/s >/dev/null
 docker compose exec -T vault rm -f /tmp/s
+# From now on only the old keys open it. Vault notices that a moment later; a restart makes sure that it is closed.
+docker compose restart vault >/dev/null 2>&1
+until docker compose exec -T vault vault status -format=json 2>/dev/null | grep -q '"sealed": true'; do sleep 1; done
 echo "Both databases and Vault are restored. Now: ./vault-unseal.sh with three of the OLD keys, then docker compose up -d"

@@ -30,7 +30,7 @@ What to do when something is wrong. For whoever runs the platform. Commands run 
 - When it is back, the servers go on by themselves. Nothing has to be repeated.
 - Many open connections: `docker compose exec postgres psql -U studio -d studio_automation -c "select state, count(*) from pg_stat_activity group by 1"`.
 
-## Credentials do not work: "The secret store answered with HTTP 503"
+## Credentials do not work: "The secret store is closed or not ready"
 
 Vault is closed after a restart. Three key holders: `./vault-unseal.sh`. Failed executions can then be run again if their work was not done.
 

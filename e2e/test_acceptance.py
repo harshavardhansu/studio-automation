@@ -661,7 +661,7 @@ def test_12_everything_comes_back_from_a_backup(
 
 
 def test_after_the_disaster_work_goes_on(
-    world: World, person: Any, worker: Any, installation: Installation, orders: Orders, record_property: Any
+    world: World, person: Any, worker: Any, shop: str, installation: Installation, orders: Orders
 ) -> None:
     """The worker still has its old identity; it only has to trust the new certificate."""
     worker.kill()
