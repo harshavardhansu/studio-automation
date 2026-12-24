@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +57,8 @@ def read(content: bytes) -> tuple[dict[str, Any], dict[str, bytes], str]:
         listed = description["files"]
     except InvalidSignature:
         raise ExtensionError("The signature does not match. The package was changed or is damaged.") from None
-    except (zipfile.BadZipFile, KeyError, TypeError, RuntimeError, OSError, NotImplementedError) as e:
+    except (zipfile.BadZipFile, zlib.error, KeyError, TypeError, RuntimeError, EOFError, OSError,
+            NotImplementedError) as e:
         raise ExtensionError(f"This is not a package: {type(e).__name__}") from None
     except ValueError as e:
         raise e if isinstance(e, ExtensionError) else ExtensionError("This is not a package.") from None

@@ -11,6 +11,7 @@ import io
 import json
 import re
 import zipfile
+import zlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -110,8 +111,8 @@ def unpack(content: bytes) -> Package:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             files = _read(archive)
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, OSError) as e:
-        raise PackageError(f"This is not a package: {e}") from None
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, EOFError, OSError, ValueError) as e:
+        raise e if isinstance(e, PackageError) else PackageError(f"This is not a package: {e}") from None
     try:
         body, signature = files.pop("package.json"), json.loads(files.pop("signature.json"))
         manifest, key = json.loads(body), str(signature["publicKey"])

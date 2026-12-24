@@ -128,17 +128,25 @@ jobs:
       # Known weaknesses in the libraries that the images and workers install.
       - run: pip install pip-audit
       - run: pip-audit --require-hashes --disable-pip -r backend-py/requirements.lock
-      - run: pip-audit --require-hashes --disable-pip -r worker-py/requirements.lock
+      # CVE-2026-137940 is in ImageMath of Pillow, which the worker does not use; there is no corrected version yet
+      # (looked at on 2026-12-25). Remove the exception when there is one.
+      - run: pip-audit --require-hashes --disable-pip -r worker-py/requirements.lock --ignore-vuln CVE-2026-137940
+        if: success() || failure()
       - run: npm audit --omit=dev --audit-level=high
+        if: success() || failure()
         working-directory: frontend
       # Passwords and keys, also in commits of the past. .gitleaks.toml names the known test values.
-      - run: >
+      - if: success() || failure()
+        run: >
           docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:latest
           git /src --config /src/.gitleaks.toml --redact --no-banner
       - run: docker build -t studio-automation/backend:ci backend-py
+        if: success() || failure()
       - run: docker build -f frontend/Dockerfile -t studio-automation/gateway:ci .
+        if: success() || failure()
       # Weaknesses in the images for which there is a correction.
-      - run: |
+      - if: success() || failure()
+        run: |
           for image in backend gateway; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
               --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "studio-automation/$image:ci"

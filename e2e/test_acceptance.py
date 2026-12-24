@@ -20,10 +20,10 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, expect
 
-from conftest import ADMIN, ROOT, STUDIO, Installation, Orders, Person, one_time_code, run, write
+from conftest import ADMIN, ROOT, STATE, STUDIO, Installation, Orders, Person, one_time_code, run, write
 
 BOSS, DEVELOPER, VIEWER, STRANGER = (f"{n}@example.test" for n in ("boss", "developer", "viewer", "stranger"))
-PASSWORD = "Test-Only-" + uuid.uuid4().hex[:12]
+PASSWORD = STATE.setdefault("password", "Test-Only-" + uuid.uuid4().hex[:12])
 SAMPLES = ROOT / "backend-py" / "tests" / "data" / "automation_anywhere"
 
 
@@ -32,8 +32,11 @@ class World:
 
     def __init__(self) -> None:
         self.people: dict[str, Person] = {}
-        self.ids: dict[str, str] = {}
-        self.tenant = ""
+        self.ids: dict[str, str] = STATE.setdefault("ids", {})
+
+    @property
+    def tenant(self) -> str:
+        return self.ids["tenant"]
 
     def path(self, suffix: str) -> str:
         return f"/tenants/{self.tenant}{suffix}"
@@ -44,11 +47,20 @@ def world() -> World:
     return World()
 
 
+@pytest.fixture(autouse=True)
+def remembered(installation: Installation) -> Iterator[None]:
+    """After every step, so that a later run can go on from here (E2E_ATTACH)."""
+    yield
+    write(installation.folder / "state.json", STATE)
+
+
 @pytest.fixture(scope="module")
 def person(installation: Installation, browser: Browser, world: World) -> Any:
     def find(email: str) -> Person:
         if email not in world.people:
-            installation.person(email, PASSWORD)
+            if email not in STATE.setdefault("known", []):
+                installation.person(email, PASSWORD)
+                STATE["known"].append(email)
             world.people[email] = Person(browser, email, PASSWORD).sign_in()
             world.people[email].page.wait_for_url(f"https://{STUDIO}/**")
             expect(world.people[email].page.get_by_text("STUDIO AUTOMATION").first).to_be_visible()
@@ -93,7 +105,7 @@ def test_a_platform_administrator_creates_a_tenant(world: World, person: Any) ->
     tenant = admin.api("POST", "/platform/tenants", {
         "organizationId": organization["id"], "name": "Finance", "slug": "finance", "initialAdminEmail": BOSS,
         "initialAdminDisplayName": "Boss"}, 201)
-    world.tenant = tenant["id"]
+    world.ids["tenant"] = tenant["id"]
     boss = person(BOSS)
     boss.sees("Dashboard")
     roles = {r["name"]: r["id"] for r in boss.api("GET", world.path("/roles"))}
@@ -119,7 +131,7 @@ def worker(
     boss, home = person(BOSS), tmp_path_factory.mktemp("worker")
     boss.go(f"/t/{world.tenant}/workers")
     boss.click("New worker")
-    boss.page.get_by_label("Name").fill("Robot 1")
+    boss.page.get_by_role("textbox", name="Name", exact=True).fill(f"Robot {uuid.uuid4().hex[:6]}")
     boss.click("Create and show key")
     key = boss.page.locator("text=/^wrk_reg_/").first.inner_text()
     env = {**os.environ, "SSL_CERT_FILE": str(installation.certificate())}
@@ -229,6 +241,10 @@ def order(shop: str) -> dict[str, Any]:
 def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, shop: str, orders: Orders,
                                                    tmp_path: Path) -> None:
     boss, developer = person(BOSS), person(DEVELOPER)
+    if ids := [c["id"] for c in boss.api("GET", world.path("/connections"))]:  # an earlier attempt got this far
+        boss.api("DELETE", world.path(f"/connections/{ids[0]}"), expected=204)
+    for known in boss.api("GET", world.path("/credentials")):
+        boss.api("DELETE", world.path(f"/credentials/{known['id']}"), expected=204)
     credential = boss.api("POST", world.path("/credentials"), {
         "name": "orders", "type": "BASIC", "allowedHosts": ["127.0.0.1"],
         "values": {"username": "postgres", "password": Orders.PASSWORD}}, 201)["id"]
@@ -241,8 +257,8 @@ def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, sh
     developer.click("Register automation")
     developer.choose("Workspace", "Accounting")
     developer.choose("Project", "Orders")
-    page.get_by_label("Name", exact=True).fill("Order to supplier")
-    page.get_by_role("dialog").get_by_role("button", name="Register").click()
+    page.get_by_role("textbox", name="Name", exact=True).fill("Order to supplier")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
     developer.click("Order to supplier", role="link")
     developer.click("Open in Studio", role="link")
     page.get_by_test_id("palette-log").wait_for()

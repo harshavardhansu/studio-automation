@@ -20,8 +20,10 @@ ask STUDIO_TLS "E-mail address for Let's Encrypt, or: /certs/tls.crt /certs/tls.
 ask FIRST_ADMIN_EMAIL "E-mail address of the first platform administrator"
 
 mkdir -p secrets certs extensions backups
-# The containers run as different users; the folder itself is closed to everybody else on this host.
+# The containers run as different users, so they have to be allowed to read these. The folder around them is closed to
+# everybody else on this host (below). Files that you put into certs and extensions need: chmod 644
 chmod 711 secrets
+chmod 755 certs extensions
 for name in db_owner db_app db_keycloak keycloak_admin vault_approle; do
   if [ ! -s "secrets/$name" ]; then
     printf '%s' "$(openssl rand -hex 32)" > "secrets/$name"

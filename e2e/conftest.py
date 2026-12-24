@@ -2,6 +2,7 @@
 signs people in with a real browser. Run it with the worker's environment; see README.md.
 
 E2E_KEEP=1     leave everything running afterwards
+E2E_ATTACH=x   go on with the installation in this folder, which a run with E2E_KEEP left
 E2E_VERSION=x  use images that exist instead of building them
 """
 
@@ -15,6 +16,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -37,9 +39,11 @@ def free_port() -> int:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ATTACH = Path(os.environ["E2E_ATTACH"]) if os.environ.get("E2E_ATTACH") else None
+STATE: dict[str, Any] = json.loads((ATTACH / "state.json").read_text()) if ATTACH else {}
 # Every run has a name and ports of its own, so it meets nothing that runs already.
-PROJECT = f"studio-e2e-{os.getpid()}"
-PORTS = free_port(), free_port()
+PROJECT: str = STATE.get("project") or f"studio-e2e-{os.getpid()}"
+PORTS: list[int] = STATE.get("ports") or [free_port(), free_port()]
 STUDIO, AUTH = (f"localhost:{port}" for port in PORTS)
 ADMIN = "admin@example.test"
 BASH = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash" if sys.platform == "win32" else "bash"
@@ -153,17 +157,24 @@ def version() -> str:
 
 
 @pytest.fixture(scope="session")
-def installation(version: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Installation]:
-    folder = tmp_path_factory.mktemp("installation") / "deploy"
+def installation(version: str) -> Iterator[Installation]:
+    if ATTACH:
+        found = Installation(ATTACH, version)
+        found.keys = STATE["keys"]
+        yield found
+        return
+    folder = Path(tempfile.mkdtemp(prefix="studio-e2e-")) / "deploy"
     made = Installation(folder, version)
     try:
         made.start()
         made.open_vault()
         made.ready()
+        STATE.update(project=PROJECT, ports=PORTS, keys=made.keys)
         yield made
     finally:
         if not os.environ.get("E2E_KEEP"):
             made.remove()
+            shutil.rmtree(folder.parent, ignore_errors=True)
 
 
 # People
@@ -180,7 +191,7 @@ class Person:
     """Somebody with a browser of their own."""
 
     def __init__(self, browser: Browser, email: str, password: str) -> None:
-        self.email, self.password = email, password
+        self.email, self.password, self.secret = email, password, ""
         self.context: BrowserContext = browser.new_context(ignore_https_errors=True, accept_downloads=True,
                                                            viewport={"width": 1500, "height": 950})
         self.context.set_default_timeout(20_000)
@@ -194,6 +205,9 @@ class Person:
         self.page.get_by_label("Username or email").fill(self.email)
         self.page.locator("#password").fill(self.password)
         self.page.get_by_role("button", name="Sign In").click()
+        if self.secret:
+            self.page.locator("#otp").fill(one_time_code(self.secret))
+            self.page.get_by_role("button", name="Sign In").click()
         return self
 
     def go(self, path: str) -> None:
@@ -253,7 +267,10 @@ class Orders:
     PASSWORD = "orders-test-1"
 
     def __init__(self) -> None:
-        self.port = free_port()
+        if known := STATE.get("orders"):
+            self.port = int(known)
+            return
+        self.port = STATE["orders"] = free_port()
         run("docker", "run", "-d", "--rm", "--name", f"{PROJECT}-orders", "-p", f"127.0.0.1:{self.port}:5432", "-e",
             f"POSTGRES_PASSWORD={self.PASSWORD}", "postgres:18.7")
         for _ in range(120):
@@ -274,6 +291,8 @@ class Orders:
 @pytest.fixture(scope="session")
 def orders() -> Iterator[Orders]:
     yield Orders()
+    if ATTACH or os.environ.get("E2E_KEEP"):
+        return
     subprocess.run(["docker", "stop", f"{PROJECT}-orders"], capture_output=True, check=False)
 
 
