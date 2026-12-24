@@ -175,7 +175,8 @@ class FilesConnector(Connector):
         return table
 
     def writeSheet(self, session: Session, path: str, rows: list[Any], sheet: str = "", header: bool = True,
-                   append: bool = False, startCell: str = "", overwrite: bool = False) -> dict[str, Any]:
+                   append: bool = False, startCell: str = "", overwrite: bool = False,
+                   columns: list[str] | None = None) -> dict[str, Any]:
         """``append`` adds rows below the existing ones; ``overwrite`` starts a new file in place of the old one."""
         base = self._base(session, writing=True)
         place = base.inside(path)
@@ -183,7 +184,7 @@ class FilesConnector(Connector):
         old = self._read(session, path, MAX_FILE) if exists and not (overwrite and not append) else None
         if exists and sheets.is_csv(path) and not (append or overwrite):
             raise ConnectorError("AlreadyExists", f"'{path}' exists already. Append to it or replace it.")
-        data, count = sheets.write_table(old, place.name, sheet, rows, header, append, startCell)
+        data, count = sheets.write_table(old, place.name, sheet, rows, header, append, startCell, columns)
         self._write(session, base, place, path, data, True)
         session.note(f"Wrote {count} row(s)")
         return {"path": base.relative(place), "count": count}

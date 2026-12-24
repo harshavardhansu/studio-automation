@@ -24,6 +24,7 @@ dev = [
     "ruff>=0.9",
     "mypy>=1.14",
     "import-linter>=2.1",
+    "psutil>=6,<8",
 ]
 
 [build-system]
@@ -57,6 +58,7 @@ ignore = ["S101", "S608", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"benchmarks/*" = ["S"]
 
 [tool.mypy]
 python_version = "3.12"

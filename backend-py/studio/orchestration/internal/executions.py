@@ -22,7 +22,7 @@ from studio.orchestration.internal.tasks import EngineTasks
 from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
-from studio.shared.errors import bad_request, conflict, not_found
+from studio.shared.errors import ApiError, bad_request, conflict, not_found
 from studio.shared.models import ApiModel, Page, Timestamp, safe_paging
 
 START_SCOPE = "execution.start"
@@ -171,12 +171,17 @@ class ExecutionService:
                 raise conflict("This automation has no published version to run.")
             if self._directory.version(automation.id, number) is None:
                 raise not_found(f"Version {number}")
+            self._require_room()
             e, _ = self._factory.create(Request(
                 automation.id, number, "MANUAL", user.id, user.actor, environment_id=r.environment_id,
                 inputs=r.inputs or {}, priority=50 if r.priority is None else r.priority, created_by=user.id))
             if idempotency_key is not None:
                 self._idempotency.remember(START_SCOPE, idempotency_key, request_hash, e.id)
             return self._view(e), True
+
+    def _require_room(self) -> None:
+        if full := self._factory.full():
+            raise ApiError(429, "too-many-executions", "Too many open executions", full)
 
     def launch(self, automation_id: UUID, version_number: int, environment_id: UUID, inputs: dict[str, Any]) -> UUID:
         return self.start(StartRequest(automation_id=automation_id, version_number=version_number,
@@ -325,6 +330,7 @@ class ExecutionService:
             self._access.require(Permission.EXECUTION_RUN, source.workspace_id)
             if not source.status.terminal:
                 raise conflict("Only ended executions can be re-run.")
+            self._require_room()
             user = self._current_user.get()
             e, _ = self._factory.create(Request(
                 source.automation_id, source.version_number, "RERUN", user.id, user.actor,

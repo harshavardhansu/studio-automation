@@ -185,14 +185,14 @@ def test_values_go_in_and_come_out_unchanged(db: Db) -> None:
     assert "insert into supplier" in text and "Neil" not in text and "1234" not in text
     found = db.ok("query", statement="select id, name, credit, since, seen from supplier where name = :n and id = :i;",
                   parameters={"n": nasty, "i": 1})
-    assert found == {"rowCount": 1, "truncated": False, "rows": [
+    assert found == {"rowCount": 1, "truncated": False, "columns": ["id", "name", "credit", "since", "seen"], "rows": [
         {"id": 1, "name": nasty, "credit": 1234.5, "since": "2026-12-22", "seen": "2026-12-22T10:00:00"}]}
 
 
 def test_reading_is_limited_and_cannot_change_data(db: Db) -> None:
     db.ok("executeMany", statement=INSERT, items=[{"id": n, "name": f"s{n}", "credit": None} for n in range(5)])
     some = db.ok("query", statement="select id from supplier order by id", maxRows=2)
-    assert some == {"rows": [{"id": 0}, {"id": 1}], "rowCount": 2, "truncated": True}
+    assert some == {"rows": [{"id": 0}, {"id": 1}], "columns": ["id"], "rowCount": 2, "truncated": True}
     assert db.ok("query", statement="select id from supplier where id < 0")["rows"] == []
     for statement in ("delete from supplier", "select 1; delete from supplier", "drop table supplier"):
         assert db.run("query", statement=statement).error_code == "InvalidInput"

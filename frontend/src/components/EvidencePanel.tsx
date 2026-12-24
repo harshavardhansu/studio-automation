@@ -93,6 +93,11 @@ export function EvidencePanel({ tenantId, executionId }: { tenantId: string; exe
                       </Table.Td>
                       <Table.Td>
                         <StatusBadge value={t.status} />
+                        {t.waitsFor && (
+                          <Text size="xs" c="orange">
+                            {t.waitsFor}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>
                         {t.workerId ? (

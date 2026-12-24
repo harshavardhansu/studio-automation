@@ -96,7 +96,7 @@ class SqlConnector(Connector):
                 raise database.error(e) from None
         rows = _rows(names, found[:maxRows])
         session.note(f"Rows: {len(rows)}{', more were left out' if len(found) > maxRows else ''}")
-        return {"rows": rows, "rowCount": len(rows), "truncated": len(found) > maxRows}
+        return {"rows": rows, "columns": names, "rowCount": len(rows), "truncated": len(found) > maxRows}
 
     def execute(self, session: Session, statement: str, parameters: dict[str, Any] | None = None,
                 expectedRows: int | None = None) -> dict[str, Any]:

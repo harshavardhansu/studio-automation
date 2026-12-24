@@ -268,6 +268,14 @@ export function ConnectionsPage() {
                         <Text size="xs" c={c.health === 'FAILED' ? 'red' : 'dimmed'} style={{ overflowWrap: 'anywhere' }}>
                           {c.healthMessage || (c.health === 'UNKNOWN' ? 'Not tested with these settings' : '')}
                         </Text>
+                        {c.restsUntil && (
+                          <Text size="xs" c="orange">
+                            {c.failuresInRow} failures in a row.{' '}
+                            {new Date(c.restsUntil) > new Date()
+                              ? `Tasks wait until ${new Date(c.restsUntil).toLocaleTimeString()}. A successful test ends the wait.`
+                              : 'One task at a time tries it again.'}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>
                         <Text size="sm">{formatDateTime(c.healthAt)}</Text>

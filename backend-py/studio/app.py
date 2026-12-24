@@ -145,7 +145,7 @@ class Platform:
         documents = DocumentService(db, clock, access, user, publisher)
         documents_web.tenant_routes(tenant_api, documents, KindService(db, clock, access, user, publisher))
         factory = ExecutionFactory(db, lifecycle, tasks, automation_directory, lookup, directory, directory,
-                                   credentials, connections, documents, publisher)
+                                   credentials, connections, documents, publisher, settings.limits.open_executions)
         queues = QueueService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks, events)
         triggers = TriggerService(db, access, user, directory, publisher, automation_directory, factory, lifecycle,
                                   tasks, events, settings.engine.misfire_grace)
@@ -155,7 +155,8 @@ class Platform:
         worker_tasks = WorkerTasks(db, lifecycle, tasks, workers, credentials, connections, documents, access,
                                    settings.workforce.task_lease)
         # Half the connections stay free for requests.
-        executions = ExecutionService(db, access, user, publisher, automation_directory, factory, lifecycle, tasks)
+        self.executions = executions = ExecutionService(db, access, user, publisher, automation_directory, factory,
+                                                        lifecycle, tasks)
         levels = ServiceLevels(db, clock, access, user, automation_directory, publisher)
         alerts = AlertService(db, clock, access, user, directory, directory, automation_directory, executions,
                               Checks(db, levels, self.audit_log.check_part), publisher, events)

@@ -74,7 +74,7 @@ class ExecutionFactory:
     def __init__(self, db: Database, lifecycle: ExecutionLifecycle, tasks: EngineTasks, directory: AutomationDirectory,
                  configuration: ConfigurationLookup, roles: RoleDirectory, members: MemberDirectory,
                  credentials: CredentialDirectory, connections: ConnectionDirectory, documents: DocumentDirectory,
-                 audit: AuditPublisher) -> None:
+                 audit: AuditPublisher, most_open: int) -> None:
         self._db = db
         self._lifecycle = lifecycle
         self._tasks = tasks
@@ -86,6 +86,7 @@ class ExecutionFactory:
         self._connections = connections
         self._documents = documents
         self._audit = audit
+        self._most_open = most_open
 
     def environment(self, snapshot: dict[str, Any], execution: Execution | None = None) -> EngineEnvironment:
         return EngineEnvironment(snapshot, self._directory, self._configuration, self._roles, self._credentials,
@@ -168,6 +169,15 @@ class ExecutionFactory:
         if not problems and (failure := check_inputs(definition, e.inputs, environment, e.environment_id)):
             problems.append(failure.message)
         return problems
+
+    def full(self) -> str | None:
+        """Why the tenant cannot start more executions now: a trigger or a program that starts too many must not
+        slow down everybody (ADR-0020)."""
+        opened = self._db.scalar("""
+            select count(*) from (select 1 from execution where tenant_id = :t and ended_at is null limit :most) x""",
+                                 t=TenantContext.require(), most=self._most_open)
+        return f"{self._most_open} executions are open already. New ones can start when some of them have ended." \
+            if opened >= self._most_open else None
 
     def blocked(self, automation: AutomationRef, version_number: int, environment_id: UUID | None,
                 runner: UUID | None) -> str | None:

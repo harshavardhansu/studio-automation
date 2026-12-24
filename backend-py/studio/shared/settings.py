@@ -52,10 +52,12 @@ class VaultSettings:
 
 @dataclass(frozen=True)
 class LimitSettings:
-    """Requests per caller. 0 per minute: no limit, for example because a gateway in front limits them."""
+    """Requests per caller. 0 per minute: no limit, for example because a gateway in front limits them.
+    ``open_executions``: per tenant, waiting ones included."""
 
     per_minute: int = 1200
     burst: int = 300
+    open_executions: int = 10_000
 
 
 @dataclass(frozen=True)
@@ -110,7 +112,8 @@ class Settings:
                                 role_id=env.get("STUDIO_VAULT_ROLE_ID", default.vault.role_id),
                                 secret_id=env.get("STUDIO_VAULT_SECRET_ID", "")),
             limits=LimitSettings(int(env.get("STUDIO_REQUESTS_PER_MINUTE", str(default.limits.per_minute))),
-                                 int(env.get("STUDIO_REQUEST_BURST", str(default.limits.burst)))),
+                                 int(env.get("STUDIO_REQUEST_BURST", str(default.limits.burst))),
+                                 int(env.get("STUDIO_MAX_OPEN_EXECUTIONS", str(default.limits.open_executions)))),
             extensions_dir=Path(folder) if (folder := env.get("STUDIO_EXTENSIONS_DIR", "")) else None,
         )
 

@@ -24,6 +24,7 @@ import { EnvironmentsPage } from './pages/EnvironmentsPage'
 import { GovernancePage } from './pages/GovernancePage'
 import { HomePage } from './pages/HomePage'
 import { InsightsPage } from './pages/InsightsPage'
+import { MarketplacePage } from './pages/MarketplacePage'
 import { MigrationBotPage } from './pages/MigrationBotPage'
 import { MigrationPage } from './pages/MigrationPage'
 import { MigrationProjectPage } from './pages/MigrationProjectPage'
@@ -66,6 +67,7 @@ export const router = createBrowserRouter([
           { path: 'documents', element: <DocumentsPage /> },
           { path: 'documents/:documentId', element: <DocumentPage /> },
           { path: 'ai', element: <AiPage /> },
+          { path: 'marketplace', element: <MarketplacePage /> },
           { path: 'migration', element: <MigrationPage /> },
           { path: 'migration/:migrationId', element: <MigrationProjectPage /> },
           { path: 'migration/:migrationId/bots/:botId', element: <MigrationBotPage /> },

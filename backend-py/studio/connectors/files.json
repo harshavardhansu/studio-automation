@@ -474,6 +474,13 @@
           "help": "Objects or lists, for example the rows of another table."
         },
         {
+          "name": "columns",
+          "label": "Columns",
+          "type": "LIST",
+          "required": false,
+          "help": "Which columns, in this order, for example the columns a query returned. Empty: all; their order is then not certain."
+        },
+        {
           "name": "sheet",
           "label": "Sheet",
           "type": "STRING",

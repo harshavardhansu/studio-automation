@@ -12,6 +12,10 @@ from studio.shared.hosts import LOCAL_HOSTS
 
 _HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|::1")
 
+# Errors after which the next call fails most likely too: the system is down, refuses the sign-in, or asks for a
+# break. After several in a row, the connection rests (ADR-0020). Every other answer shows that it works.
+OUTAGES = frozenset({"ConnectionFailed", "SignInFailed", "ModelUnavailable", "RateLimited"})
+
 
 @dataclass(frozen=True)
 class Parameter:

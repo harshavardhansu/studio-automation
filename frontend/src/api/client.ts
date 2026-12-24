@@ -108,9 +108,12 @@ export function useApi() {
         if (!response.ok) throw new ApiError(response.status, undefined)
         return response.blob()
       },
-      /** Downloads a file response and saves it under the server-provided file name. */
-      download: async (path: string, fallbackName: string) => {
-        const response = await fetch(`/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      /** Downloads a file response and saves it under the server-provided file name. With a body: as a POST request. */
+      download: async (path: string, fallbackName: string, body?: unknown) => {
+        const response = await fetch(`/api/v1${path}`, {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+          ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+        })
         if (!response.ok) {
           const text = await response.text()
           let problem: Record<string, unknown> | undefined

@@ -207,13 +207,15 @@ def test_template_alert_by_mail() -> None:
 
 
 def test_template_report_by_mail() -> None:
-    p = Play("report-by-mail", {"title": "Open: items/../x"}, **{"sql.query": {"rows": [{"n": 1}], "rowCount": 1}})
+    p = Play("report-by-mail", {"title": "Open: items/../x"}, **{
+        "sql.query": {"rows": [{"n": 1}], "columns": ["n"], "rowCount": 1}})
     assert p.names() == ["sql.query", "files.writeSheet", "files.readFile", "email.send"]
     path = p.asked[1][1]["path"]
+    assert p.asked[1][1]["columns"] == ["n"]
     assert path.startswith("reports/Open itemsx 2") and path.endswith(".xlsx")
     assert p.asked[3][1]["attachments"] == [{"name": "a.pdf", "content": "QUJD", "isBase64": True}]
     assert p.trace.outputs == {"rows": 1}
-    nothing = Play("report-by-mail", {}, **{"sql.query": {"rows": [], "rowCount": 0}})
+    nothing = Play("report-by-mail", {}, **{"sql.query": {"rows": [], "columns": ["n"], "rowCount": 0}})
     assert nothing.names() == ["sql.query"] and nothing.trace.outputs == {"rows": 0}
 
 

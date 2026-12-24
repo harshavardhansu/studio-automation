@@ -86,6 +86,8 @@ class EvidenceResponse(ApiModel):
 
 
 class WorkerTaskView(ApiModel):
+    """``waits_for``: why nobody gets the task at the moment, if the platform knows."""
+
     id: UUID
     execution_id: UUID
     node_id: str
@@ -101,6 +103,7 @@ class WorkerTaskView(ApiModel):
     assigned_at: Timestamp | None
     started_at: Timestamp | None
     finished_at: Timestamp | None
+    waits_for: str | None = None
 
 
 class EvidenceView(ApiModel):
@@ -119,7 +122,8 @@ _TASK = """
     select id, execution_id, wait_key, label, status, worker_id, payload, lease_until, connection_id, capability,
            created_at, started_at
       from worker_task where tenant_id = :t and id = :id"""
-_VIEW = f"select {', '.join(WorkerTaskView.model_fields)} from worker_task where tenant_id = :t"
+_COLUMNS = ", ".join(name for name in WorkerTaskView.model_fields if name != "waits_for")
+_VIEW = f"select {_COLUMNS}, connection_id from worker_task where tenant_id = :t"
 
 
 class WorkerTasks:
@@ -179,6 +183,7 @@ class WorkerTasks:
                 return None
             now = self._lifecycle.now()
             minute = {"minute_ago": now - timedelta(minutes=1)}
+            rests = self._connections.rests()
             found = self._db.optional("""
                 select id, connection_id, execution_id, session from worker_task q
                  where tenant_id = :t and status = 'QUEUED' and capability = any(:capabilities)
@@ -187,16 +192,24 @@ class WorkerTasks:
                         select count(*) from worker_task r
                          where r.tenant_id = q.tenant_id and r.connection_id = q.connection_id
                            and r.assigned_at > :minute_ago))
+                   and (connection_id is null or connection_id <> all(:resting))
+                   and (connection_id is null or connection_id <> all(:trying) or not exists (
+                        select 1 from worker_task r
+                         where r.tenant_id = q.tenant_id and r.connection_id = q.connection_id
+                           and r.status in ('ASSIGNED', 'RUNNING')))
                    and not exists (select 1 from worker_task o  -- the open browser is on another machine
                                     where o.tenant_id = q.tenant_id and o.execution_id = q.execution_id
                                       and o.session = q.session and o.worker_id <> :w)
                  order by priority desc, created_at limit 1 for update skip locked""",
                                       t=worker.tenant_id, capabilities=state.capabilities, pool=state.pool,
-                                      interactive=state.interactive_session, w=worker.id, **minute)
+                                      interactive=state.interactive_session, w=worker.id,
+                                      resting=[c for c, closed in rests.items() if closed],
+                                      trying=[c for c, closed in rests.items() if not closed], **minute)
             if found is None:
                 return None
             task_id = found["id"]
-            if found["connection_id"] and not self._within_limit(worker.tenant_id, found["connection_id"], minute):
+            if found["connection_id"] and not self._within_limit(worker.tenant_id, found["connection_id"], minute,
+                                                                 1 if found["connection_id"] in rests else None):
                 return None
             if found["session"] and not self._same_worker(worker, found):
                 return None
@@ -231,14 +244,16 @@ class WorkerTasks:
                                                            and session = :s and worker_id <> :w)""",
                                t=worker.tenant_id, e=task["execution_id"], s=task["session"], w=worker.id) is True
 
-    def _within_limit(self, tenant_id: UUID, connection_id: UUID, minute: dict[str, Any]) -> bool:
-        """Checks the limit again while no other worker can take a task of the same connection."""
+    def _within_limit(self, tenant_id: UUID, connection_id: UUID, minute: dict[str, Any], most: int | None) -> bool:
+        """Checks the limit again while no other worker can take a task of the same connection. ``most``: so many
+        at the same time."""
         self._db.scalar("select pg_advisory_xact_lock(hashtextextended(:c, 0))", c=f"connection:{connection_id}")
         return self._db.scalar("""
             select coalesce(min(operations_per_minute) filter (where status = 'QUEUED'), 2147483647)
                    > count(*) filter (where assigned_at > :minute_ago)
+                   and (cast(:most as int) is null or count(*) filter (where status in ('ASSIGNED', 'RUNNING')) < :most)
               from worker_task where tenant_id = :t and connection_id = :c""", t=tenant_id, c=connection_id,
-                               **minute) is True
+                               most=most, **minute) is True
 
     def start(self, worker: WorkerPrincipal, task_id: UUID) -> ResultResponse:
         """Called right before the worker touches the target system."""
@@ -340,6 +355,8 @@ class WorkerTasks:
             self._workers.task_finished(worker.id, task_id, r.status == "FAILED" and r.infrastructure_failure, message)
             self._workers.event(worker.id, f"TASK_{r.status}", f"'{task['label']}' {r.status.lower()}"
                                 + (f": {message}" if message else ""), _references(task), worker.label)
+            if task["connection_id"]:
+                self._connections.report(task["connection_id"], error["code"] if error else None)
             return ResultResponse(accepted=True, task_status=r.status, message="Recorded.")
 
     # Engine side
@@ -414,13 +431,13 @@ class WorkerTasks:
     # Views for members
 
     def for_execution(self, execution_id: UUID) -> list[WorkerTaskView]:
-        e = self._readable(execution_id)
-        return [WorkerTaskView(**r) for r in self._db.all(_VIEW + " and execution_id = :e order by created_at",
-                                                          t=e.tenant_id, e=e.id)]
+        e, rests = self._readable(execution_id), self._connections.rests()
+        return [_view(r, rests) for r in self._db.all(_VIEW + " and execution_id = :e order by created_at",
+                                                      t=e.tenant_id, e=e.id)]
 
     def for_worker(self, worker_id: UUID, limit: int) -> list[WorkerTaskView]:
         self._access.require(Permission.WORKER_READ)
-        return [WorkerTaskView(**r) for r in self._db.all(
+        return [_view(r, {}) for r in self._db.all(
             _VIEW + " and worker_id = :w order by created_at desc limit :l", t=TenantContext.require(), w=worker_id,
             l=min(max(limit, 1), 500))]
 
@@ -446,6 +463,16 @@ class WorkerTasks:
             raise not_found("Execution")
         self._access.require(Permission.EXECUTION_READ, e.workspace_id)
         return e
+
+
+def _view(row: Row, rests: dict[UUID, bool]) -> WorkerTaskView:
+    connection_id = row.pop("connection_id")
+    waits_for = None
+    if row["status"] == "QUEUED" and connection_id in rests:
+        name = row["payload"]["connection"]["name"]
+        waits_for = (f"The connection '{name}' rests, because it failed several times in a row." if rests[connection_id]
+                     else f"The connection '{name}' failed several times in a row. One task at a time tries it again.")
+    return WorkerTaskView(**row, waits_for=waits_for)
 
 
 def _measure(e: Execution, task: Row, worker_name: str, status: str, end: datetime) -> None:

@@ -316,7 +316,7 @@ class TriggerService:
             self._schedule(trigger_id, following)
 
     def _launch(self, t: Row, fire_time: datetime, late: bool, now: datetime) -> None:
-        if problem := self._owner_problem(t) or self._stopped(t):
+        if problem := self._owner_problem(t) or self._stopped(t) or self._factory.full():
             self._event(t["id"], "FAILED", problem, now, fire_time)
             return
         owner = self._members.active_member_email(t["owner_user_id"])
@@ -355,7 +355,7 @@ class TriggerService:
             return
         source, now = self._lifecycle.get(event.execution_id), self._lifecycle.now()
         for t in triggers:
-            problem = self._owner_problem(t) or self._stopped(t)
+            problem = self._owner_problem(t) or self._stopped(t) or self._factory.full()
             if source.chain_depth >= MAX_CHAIN_DEPTH:
                 problem = (f"Not started: completion chains stop at depth {MAX_CHAIN_DEPTH} (source execution "
                            f"{source.id})")

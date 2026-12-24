@@ -197,6 +197,14 @@ def test_tables_are_created_appended_and_changed(box: Box) -> None:
     assert read["More"]["B2"].value == "x" and read["More"]["C2"].value == 1
     box.do("writeSheet", path="new.xlsx", rows=[[1]], overwrite=True)
     assert openpyxl.load_workbook(box.root / "new.xlsx").sheetnames == ["Sheet"]
+    # The order of the columns in objects is not kept on the way, so it can be given.
+    box.do("writeSheet", path="ordered.xlsx", rows=[{"a": 1, "b": 2, "c": 3}, {"c": 4}], columns=["c", "a"])
+    box.do("writeSheet", path="ordered.xlsx", rows=[{"a": 5, "c": 6}], columns=["c", "a"], append=True)
+    assert [[c.value for c in r] for r in openpyxl.load_workbook(box.root / "ordered.xlsx").active.iter_rows()] == [
+        ["c", "a"], [3, 1], [4, None], [6, 5]]
+    box.do("writeSheet", path="empty.csv", rows=[], columns=["a", "b"])
+    assert (box.root / "empty.csv").read_bytes().decode("utf-8-sig") == "a,b\r\n"
+    box.fails("InvalidInput", "writeSheet", path="ordered.xlsx", rows=[{"a": 1}], columns=[1])
     box.fails("InvalidInput", "writeSheet", path="new.xlsx", rows=[[{"a": 1}]])
     box.fails("InvalidInput", "writeSheet", path="new.xlsx", rows=[[1], {"a": 1}])
     box.fails("InvalidInput", "writeCells", path="new.xlsx", cells={"1A": 1})

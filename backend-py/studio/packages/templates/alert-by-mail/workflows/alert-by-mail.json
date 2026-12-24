@@ -51,7 +51,7 @@
         "inputs": {
           "to": "params.recipients.replace(' ', '').split(',')",
           "subject": "'[' + text(alert.severity) + '] ' + text(alert.rule) + ': ' + text(alert.subject)",
-          "text": "text(alert.message) + '\\n\\nSince ' + text(alert.openedAt) + '\\nOpen the page Monitoring for more.'"
+          "text": "text(alert.message) + '\\n\\nSince ' + formatTime(timestamp(text(alert.openedAt)), 'yyyy-MM-dd HH:mm') + ' UTC\\nOpen the page Monitoring for more.'"
         },
         "resultVariable": "sent"
       },

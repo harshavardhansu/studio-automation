@@ -65,6 +65,13 @@ class ConnectionDirectory(Protocol):
     def available(self) -> list[dict[str, Any]]:
         """``{id, name, connector}`` of every enabled connection."""
 
+    def report(self, connection_id: UUID, error_code: str | None) -> None:
+        """The outcome of a task. If the system cannot be reached several times in a row, the connection rests:
+        tasks wait instead of failing one after the other (ADR-0020)."""
+
+    def rests(self) -> dict[UUID, bool]:
+        """Connections that get no tasks now (True), or one at a time until one gets through (False)."""
+
     def assign_checks(self, worker: WorkerPrincipal, state: WorkerState) -> list[CheckAssignment]:
         """Hands waiting and due connection tests to a worker that can run them."""
 

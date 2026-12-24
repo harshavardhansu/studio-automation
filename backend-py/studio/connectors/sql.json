@@ -110,6 +110,12 @@
           "required": false
         },
         {
+          "name": "columns",
+          "label": "Names of the columns, in order",
+          "type": "LIST",
+          "required": false
+        },
+        {
           "name": "rowCount",
           "label": "Number of rows",
           "type": "INTEGER",

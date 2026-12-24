@@ -33,6 +33,7 @@ import {
   IconHistory,
   IconKey,
   IconLogout,
+  IconPackages,
   IconRobot,
   IconRocket,
   IconServer2,
@@ -91,6 +92,7 @@ export function AppLayout() {
           [
             { label: 'Workspaces', to: `${base}/workspaces`, icon: <IconFolders size={18} />, visible: p.canAnywhere('workspace:read') },
             { label: 'Automations', to: `${base}/automations`, icon: <IconRobot size={18} />, visible: p.canAnywhere('automation:read') },
+            { label: 'Marketplace', to: `${base}/marketplace`, icon: <IconPackages size={18} />, visible: p.can('package:read') },
             { label: 'Migration', to: `${base}/migration`, icon: <IconTransfer size={18} />, visible: p.canAnywhere('migration:read') },
           ],
         ],

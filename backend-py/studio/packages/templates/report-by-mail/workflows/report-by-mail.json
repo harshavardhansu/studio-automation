@@ -106,6 +106,7 @@
         "inputs": {
           "path": "path",
           "rows": "found.rows",
+          "columns": "found.columns",
           "overwrite": "true"
         }
       }

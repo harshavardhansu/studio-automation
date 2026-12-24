@@ -456,6 +456,8 @@ export type WorkerTask = {
   assignedAt: string | null
   startedAt: string | null
   finishedAt: string | null
+  /** Why nobody gets the task at the moment, if the platform knows. */
+  waitsFor: string | null
 }
 
 export type Evidence = {
@@ -532,6 +534,8 @@ export type Connector = {
   config: ConnectorParameter[]
   operations: ConnectorOperation[]
   errors: Record<string, string>
+  /** Only for connectors that do not come with the platform. */
+  extension?: { package: string; version: string; publisher: string; fingerprint: string }
 }
 
 export type Connection = {
@@ -552,6 +556,10 @@ export type Connection = {
   healthMessage: string
   healthAt: string | null
   checking: boolean
+  /** How often tasks could not reach the system since it last answered. */
+  failuresInRow: number
+  /** Until then no task is handed out; afterwards one at a time, until one gets through. */
+  restsUntil: string | null
   version: number
 }
 

@@ -170,13 +170,15 @@ def _place(address: str) -> tuple[int, int]:
     return int(match[2]), column_index_from_string(match[1])
 
 
-def _lines(rows: list[Any], header: bool) -> list[list[Any]]:
-    """Objects become lines in the order of their first appearance of each name."""
+def _lines(rows: list[Any], header: bool, columns: list[str] | None) -> list[list[Any]]:
+    """Objects become lines with the given columns, or with all in the order in which each name appears first."""
     if not all(isinstance(r, dict) for r in rows) and not all(isinstance(r, list) for r in rows):
         raise ConnectorError("InvalidInput", "The rows must be all objects or all lists.")
+    if columns is not None and not all(isinstance(c, str) for c in columns):
+        raise ConnectorError("InvalidInput", "The columns must be a list of names.")
     if not rows or isinstance(rows[0], list):
-        return [list(r) for r in rows]
-    names = list(dict.fromkeys(name for row in rows for name in row))
+        return [*([columns] if header and columns else []), *(list(r) for r in rows)]
+    names = columns or list(dict.fromkeys(name for row in rows for name in row))
     return [*([names] if header else []), *([row.get(n) for n in names] for row in rows)]
 
 
@@ -207,18 +209,19 @@ def _saved(workbook: Any) -> bytes:
 
 
 def write_table(content: bytes | None, name: str, sheet: str, rows: list[Any], header: bool, append: bool,
-                start: str) -> tuple[bytes, int]:
+                start: str, columns: list[str] | None = None) -> tuple[bytes, int]:
     """The new content of the file and the number of rows written. ``content``: the existing file."""
     if is_csv(name):
         old = content if append and content else b""
         text = io.StringIO(newline="")
-        csv.writer(text).writerows(["" if v is None else v for v in line] for line in _lines(rows, header and not old))
+        csv.writer(text).writerows(["" if v is None else v for v in line]
+                                    for line in _lines(rows, header and not old, columns))
         if old and not old.endswith(b"\n"):
             old += b"\r\n"
         return (old or "\ufeff".encode()) + text.getvalue().encode(), len(rows)
     workbook, target = _workbook(content, name, sheet)
     empty = target.max_row == 1 and target.max_column == 1 and target["A1"].value is None
-    lines = _lines(rows, header and (not append or empty))
+    lines = _lines(rows, header and (not append or empty), columns)
     if sum(map(len, lines)) > MAX_CELLS:
         raise ConnectorError("InvalidInput", f"At most {MAX_CELLS} cells can be written at once.")
     top, left = _place(start) if start else (1, 1)

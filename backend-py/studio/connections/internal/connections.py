@@ -8,7 +8,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from studio.connections.api import CheckAssignment, ConnectionFailed, ModelUsage, UsageSource
-from studio.connectors import CONNECTORS, Connector
+from studio.connectors import CONNECTORS, OUTAGES, Connector
 from studio.controlcenter import AutomationDirectory
 from studio.identity import AccessControl, CurrentUser, CurrentUserProvider, Permission
 from studio.secrets import CredentialBinding, CredentialDirectory, CredentialMaterial
@@ -23,6 +23,8 @@ from studio.workflow import to_json
 from studio.workforce import WorkerPrincipal, WorkerState
 
 CHECK_WAIT = timedelta(seconds=60)  # for a worker to take a test, and again to finish it
+# After so many failures in a row a connection rests. The rest doubles with every trial that fails too.
+REST_AFTER, FIRST_REST, LONGEST_REST = 5, 30, 900  # seconds
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 _POOL = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _MONITOR = Actor(None, "monitoring")
@@ -49,6 +51,9 @@ class ConnectionUpdate(ApiModel):
 
 
 class ConnectionView(ApiModel):
+    """``failures_in_row``: how often tasks could not reach the system since it last answered. ``rests_until``:
+    until then no task is handed out; afterwards one at a time, until one gets through."""
+
     id: UUID
     name: str
     description: str
@@ -66,6 +71,8 @@ class ConnectionView(ApiModel):
     health_message: str
     health_at: Timestamp | None
     checking: bool
+    failures_in_row: int
+    rests_until: Timestamp | None
     created_at: Timestamp
     updated_at: Timestamp
     version: int
@@ -105,10 +112,12 @@ class UsageRow(ApiModel):
 _SELECT = """
     select c.id, c.name, c.description, c.connector, c.connector_version, c.environment_id, c.config, c.credential_id,
            c.pool, c.operations_per_minute, c.check_interval_minutes, c.enabled, c.health, c.health_message,
-           c.health_at, c.created_at, c.updated_at, c.version, c.updated_by,
+           c.health_at, c.created_at, c.updated_at, c.version, c.updated_by, r.rests_until,
+           coalesce(r.failures, 0) as failures_in_row,
            exists (select 1 from connection_check k where k.connection_id = c.id and k.tenant_id = c.tenant_id
                       and k.status in ('QUEUED', 'RUNNING')) as checking
-      from connection c where c.tenant_id = :t"""
+      from connection c left join connection_rest r on r.tenant_id = c.tenant_id and r.connection_id = c.id
+     where c.tenant_id = :t"""
 
 
 class ConnectionService:
@@ -197,6 +206,7 @@ class ConnectionService:
                                     id=connection_id, v=version,
                                     **self._clean(connector, r, before["environment_id"])):
                 raise stale_version("The connection")
+            self._wake(connection_id)
             after = self._row(connection_id)
             changed = [k for k in ("config", "credential_id", "pool", "operations_per_minute",
                                    "check_interval_minutes", "enabled", "description") if before[k] != after[k]]
@@ -274,6 +284,37 @@ class ConnectionService:
         binding = self._credentials.binding(row["credential_id"]) if row["credential_id"] else None
         return {"connector": row["connector"], "version": row["connector_version"], "config": row["config"],
                 "credential": binding and _reference(binding)}
+
+    # Rests
+
+    def report(self, connection_id: UUID, error_code: str | None) -> None:
+        if error_code not in OUTAGES:
+            self._wake(connection_id)
+            return
+        now = self._now()
+        # Tasks that were under way when the rest began say nothing new, so they do not prolong it.
+        failures = self._db.scalar("""
+            insert into connection_rest as r (connection_id, tenant_id, failures)
+            select id, tenant_id, 1 from connection where tenant_id = :t and id = :c for key share
+            on conflict (connection_id) do update set failures = r.failures + 1
+             where r.rests_until is null or r.rests_until <= :now returning failures""",
+                                   t=TenantContext.require(), c=connection_id, now=now)
+        if failures is None or failures < REST_AFTER:
+            return
+        seconds = min(FIRST_REST * 2 ** min(failures - REST_AFTER, 10), LONGEST_REST)
+        self._db.execute("update connection_rest set rests_until = :until where connection_id = :c",
+                         until=now + timedelta(seconds=seconds), c=connection_id)
+        self._queue(connection_id, _MONITOR.label)  # tells people, and may end the rest early
+
+    def rests(self) -> dict[UUID, bool]:
+        now = self._now()
+        return {r["connection_id"]: r["rests_until"] > now for r in self._db.all("""
+            select connection_id, rests_until from connection_rest
+             where tenant_id = :t and rests_until is not null""", t=TenantContext.require())}
+
+    def _wake(self, connection_id: UUID) -> None:
+        self._db.execute("delete from connection_rest where tenant_id = :t and connection_id = :c",
+                         t=TenantContext.require(), c=connection_id)
 
     # Language models
 
@@ -405,6 +446,8 @@ class ConnectionService:
             update connection set health = :s, health_message = :m, health_at = :now
              where tenant_id = :t and id = :id""",
                          s=status, m=message, now=now, t=t, id=row["id"])
+        if status == "OK":
+            self._wake(row["id"])
         # Keep the history bounded.
         self._db.execute("""
             delete from connection_check where tenant_id = :t and connection_id = :c and id not in (

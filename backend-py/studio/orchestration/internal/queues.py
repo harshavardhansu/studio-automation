@@ -30,6 +30,7 @@ ARGUMENT = r"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
 ITEM_STATUSES = ("NEW", "IN_PROGRESS", "RETRY_PENDING", "SUCCEEDED", "FAILED", "DEAD_LETTER", "CANCELLED")
 MAX_RETRY_SECONDS = 7 * 86_400
 BLOCKED_PAUSE = timedelta(minutes=5)
+FULL_PAUSE = timedelta(seconds=15)
 
 
 class QueueRequest(ApiModel):
@@ -315,6 +316,9 @@ class QueueService:
                 # Items wait. A change of the rules wakes the queue; looking again also covers changed roles.
                 self._request_dispatch(queue_id, now + BLOCKED_PAUSE)
                 return
+            if self._factory.full():
+                self._request_dispatch(queue_id, now + FULL_PAUSE)
+                return
             busy = self._db.scalar("""
                 select count(*) from work_item where tenant_id = :t and queue_id = :q and status = 'IN_PROGRESS'""",
                                    t=t, q=queue_id)
@@ -423,8 +427,9 @@ class QueueService:
                  where tenant_id = :t and queue_id = any(:ids) group by queue_id, status""",
                               t=TenantContext.require(), ids=list(counts)):
             counts[c["queue_id"]][c["status"]] = c["n"]
+        full = self._factory.full()
         return [QueueView(**{k: v for k, v in r.items() if k != "tenant_id"}, counts=counts[r["id"]],
-                          automation_name=names.get(r["automation_id"], "Automation"), blocked=self._blocked(r))
+                          automation_name=names.get(r["automation_id"], "Automation"), blocked=self._blocked(r) or full)
                 for r in rows]
 
 
