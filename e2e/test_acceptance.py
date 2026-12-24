@@ -296,6 +296,11 @@ def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, sh
     world.ids["order"] = page.url.split("/automations/")[1].split("/")[0]
 
 
+def company(name: str) -> str:
+    """A new one every time: the portal gives the same company the same reference."""
+    return f"{name} {uuid.uuid4().hex[:4]} Ltd"
+
+
 def run_it(
     someone: Person, world: World, environment: str, inputs: dict[str, Any], automation: str = "order"
 ) -> dict[str, Any]:
@@ -315,7 +320,7 @@ def ended(someone: Person, world: World, execution: str, seconds: float = 90) ->
 
 
 def test_2_to_5_a_worker_does_the_work_and_the_result_is_right(
-    world: World, person: Any, worker: Any, orders: Orders
+    world: World, person: Any, worker: Any, shop: str, orders: Orders
 ) -> None:
     """Started in the browser; the result is looked up in the company's database, not in the platform."""
     developer = person(DEVELOPER)
@@ -335,7 +340,7 @@ def test_2_to_5_a_worker_does_the_work_and_the_result_is_right(
     assert [t["toStatus"] for t in found["transitions"]][-1] == "SUCCEEDED"
 
 
-def test_6_errors_are_handled_safely(world: World, person: Any, orders: Orders) -> None:
+def test_6_errors_are_handled_safely(world: World, person: Any, worker: Any, shop: str, orders: Orders) -> None:
     developer = person(DEVELOPER)
     refused = run_it(developer, world, "Test", {"vendor": "X", "amount": -5})
     assert refused["status"] == "FAILED" and "amount" in refused["error"]["message"]
@@ -348,19 +353,19 @@ def test_6_errors_are_handled_safely(world: World, person: Any, orders: Orders) 
 
 
 def test_7_nothing_is_done_twice(
-    world: World, person: Any, worker: Any, installation: Installation, orders: Orders
+    world: World, person: Any, worker: Any, shop: str, installation: Installation, orders: Orders
 ) -> None:
-    developer = person(DEVELOPER)
+    developer, twice = person(DEVELOPER), company("Twice")
     body = {
         "automationId": world.ids["order"],
         "environmentId": world.ids["Test"],
-        "inputs": {"vendor": "Twice Ltd", "amount": 1},
+        "inputs": {"vendor": twice, "amount": 1},
     }
     key = str(uuid.uuid4())
     once = developer.api("POST", world.path("/executions"), body, 201, **{"Idempotency-Key": key})
     again = developer.api("POST", world.path("/executions"), body, 200, **{"Idempotency-Key": key})
     assert once["id"] == again["id"] and ended(developer, world, once["id"])["status"] == "SUCCEEDED"
-    assert len(orders.sql("select 1 from orders where vendor = 'Twice Ltd'")) == 1
+    assert len(orders.sql(f"select 1 from orders where vendor = '{twice}'")) == 1
 
     # A worker that dies in the middle: nobody knows what it did, so nobody repeats it.
     slow = {
@@ -392,7 +397,8 @@ def test_7_nothing_is_done_twice(
         "layout": {},
     }
     made = developer.api(
-        "POST", world.path(f"/projects/{world.ids['project']}/automations"), {"name": "Slow", "criticality": "LOW"}, 201
+        "POST", world.path(f"/projects/{world.ids['project']}/automations"),
+        {"name": company("Slow"), "criticality": "LOW"}, 201
     )
     saved = developer.api("PUT", world.path(f"/automations/{made['id']}/workflow"), {"definition": slow})
     developer.api("POST", world.path(f"/automations/{made['id']}/versions"), {"draftVersion": saved["version"]}, 201)
@@ -411,25 +417,30 @@ def test_7_nothing_is_done_twice(
     worker.kill()
     worker.again()
     unclear = ended(developer, world, e["id"], 120)
-    assert (unclear["status"], unclear["error"]["code"]) == ("UNKNOWN", "WorkerLost")
+    assert unclear["status"] == "UNKNOWN" and "stopped reporting" in unclear["error"]["message"], unclear["error"]
     assert len(developer.api("GET", world.path(f"/executions/{e['id']}/worker-tasks"))) == 1
 
 
-def test_8_only_who_may_can(world: World, person: Any) -> None:
+def test_8_only_who_may_can(world: World, person: Any, worker: Any, shop: str, orders: Orders) -> None:
     developer, boss, viewer = person(DEVELOPER), person(BOSS), person(VIEWER)
     # Production wants a release, and the developer cannot approve it.
     early = run_it(developer, world, "Production", {"vendor": "Early", "amount": 1})
     assert early["status"] == "FAILED" and "not released" in early["error"]["message"]
-    release = developer.api("POST", world.path("/releases"), {
+    asked = developer.api("GET", world.path("/releases?status=REQUESTED"))["items"]
+    release = asked[0] if asked else developer.api("POST", world.path("/releases"), {
         "automationId": world.ids["order"], "versionNumber": 1, "environmentId": world.ids["Production"],
         "notes": "Tested with three orders", "moveTriggers": True}, 201)
     developer.api("POST", world.path(f"/releases/{release['id']}/decision"), {"approved": True, "comment": ""}, 403)
     boss.go(f"/t/{world.tenant}/releases")
-    boss.page.get_by_text("Order to supplier").first.click()
+    boss.sees("Order to supplier")
+    boss.click("Decide")
     boss.click("Approve")
-    boss.sees("Released")
-    done = run_it(developer, world, "Production", {"vendor": "Real Ltd", "amount": 42})
-    assert done["status"] == "SUCCEEDED"
+    boss.page.get_by_role("dialog").get_by_role("textbox", name="Comment").fill("Looks right")
+    boss.click("Approve")
+    boss.sees("Nothing waits for an approval.")
+    real = world.ids["real"] = company("Real")
+    done = run_it(developer, world, "Production", {"vendor": real, "amount": 42})
+    assert done["status"] == "SUCCEEDED", done["error"]
     world.ids["production"] = done["id"]
     # Somebody who may only look.
     viewer.go(f"/t/{world.tenant}/automations/{world.ids['order']}")
@@ -445,14 +456,14 @@ def test_8_only_who_may_can(world: World, person: Any) -> None:
 def test_9_administrators_see_audit_and_evidence(world: World, person: Any) -> None:
     boss = person(BOSS)
     boss.go(f"/t/{world.tenant}/executions/{world.ids['production']}")
-    boss.sees("Real Ltd")
+    boss.sees(world.ids["real"])
     boss.page.get_by_role("tab", name="Evidence").click()
     expect(boss.page.locator("img[src^='blob:']").first).to_be_visible()
     with boss.page.expect_download() as download:
         boss.click("More")
         boss.page.get_by_role("menuitem", name="Download everything as evidence").click()
     package = zipfile.ZipFile(io.BytesIO(Path(download.value.path()).read_bytes()))
-    sums = dict(reversed(line.split("  ", 1)) for line in package.read("SHA256SUMS").decode().splitlines())
+    sums = json.loads(package.read("manifest.json"))["sha256"]
     assert len(sums) >= 4 and all(hashlib.sha256(package.read(n)).hexdigest() == s for n, s in sums.items())
     boss.go(f"/t/{world.tenant}/audit")
     boss.click("Verify integrity")
@@ -462,8 +473,10 @@ def test_9_administrators_see_audit_and_evidence(world: World, person: Any) -> N
 def test_10_a_bot_is_migrated_and_compared(world: World, person: Any) -> None:
     """A bot that the vendor of Automation Anywhere publishes as an example, unchanged."""
     boss = person(BOSS)
+    # What Java's rules for this format say, on which the bot was built.
+    given, right = {"sDate": "2026-02-03"}, {"sResolvedDate": "Tue, 3 Feb 2026 00:00:00 GMT"}
     project = boss.api("POST", world.path("/migration-projects"), {
-        "name": "First bots", "targetProjectId": world.ids["project"], "timeZone": "UTC"}, 201)["id"]
+        "name": company("First bots"), "targetProjectId": world.ids["project"], "timeZone": "UTC"}, 201)["id"]
     r = boss.context.request.post(
         f"https://{STUDIO}/api/v1{world.path(f'/migration-projects/{project}/exports?name=DateResolver')}",
         data=(SAMPLES / "DateResolver.json").read_bytes(),
@@ -477,22 +490,23 @@ def test_10_a_bot_is_migrated_and_compared(world: World, person: Any) -> None:
     draft = boss.api("GET", world.path(f"/automations/{automation}/workflow"))
     boss.api("POST", world.path(f"/automations/{automation}/versions"), {"draftVersion": draft["version"]}, 201)
     world.ids["migrated"] = automation
-    first = run_it(boss, world, "Test", {}, "migrated")
+    first = run_it(boss, world, "Test", given, "migrated")
     assert first["status"] == "SUCCEEDED", first["error"]
     boss.api(
         "POST",
         world.path(f"/migration-bots/{bot['id']}/tests"),
-        {"name": "today", "inputs": {}, "expected": first["outputs"]},
+        {"name": "a date", "inputs": given, "expected": {"status": "SUCCEEDED", "outputs": right}},
+        201,
     )
     [case] = boss.api("GET", world.path(f"/migration-bots/{bot['id']}/tests"))
     boss.api("PUT", world.path("/migration-tests/agreement"), {"caseIds": [case["id"]], "agreed": True}, 204)
-    boss.api("POST", world.path(f"/migration-bots/{bot['id']}/test-runs"), {"environmentId": world.ids["Test"]})
+    boss.api("POST", world.path(f"/migration-bots/{bot['id']}/test-runs"), {"environmentId": world.ids["Test"]}, 201)
     for _ in range(60):
         [case] = boss.api("GET", world.path(f"/migration-bots/{bot['id']}/tests"))
-        if case["lastRun"] and case["lastRun"]["result"] not in (None, "RUNNING"):
+        if case["lastRun"] and case["lastRun"]["finishedAt"]:
             break
         time.sleep(0.5)
-    assert case["lastRun"]["result"] == "PASSED", case
+    assert case["lastRun"]["passed"] is True and case["lastRun"]["differences"] == [], case
 
 
 def test_11_the_pages_are_guarded(installation: Installation, world: World, person: Any) -> None:
@@ -548,9 +562,9 @@ def test_11_the_studio_stays_usable_with_large_workflows(world: World, person: A
     developer = person(DEVELOPER)
     page = developer.page
     made = developer.api("POST", world.path(f"/projects/{world.ids['project']}/automations"),
-                         {"name": "Large", "criticality": "LOW"}, 201)
+                         {"name": company("Large"), "criticality": "LOW"}, 201)
     version = None
-    for count in (100, 300, 1000):
+    for count in (100, 300, 500):  # 500 is the most a workflow may have
         names = ["start", *(f"n{i}" for i in range(count - 2)), "end"]
         nodes = [{"id": n, "type": "assign", "label": f"Step {n}", "config": {
             "assignments": [{"variable": "x", "value": "x + 1"}]}} for n in names[1:-1]]
@@ -569,7 +583,7 @@ def test_11_the_studio_stays_usable_with_large_workflows(world: World, person: A
         page.goto("about:blank")
         clock = time.monotonic()
         developer.go(f"/t/{world.tenant}/automations/{made['id']}/studio")
-        page.wait_for_function(f"document.querySelectorAll('[data-testid^=node-]').length >= {count}", timeout=60_000)
+        expect(page.locator("[data-testid^=node-]")).to_have_count(count, timeout=60_000)
         opening = time.monotonic() - clock
         page.evaluate("""() => { window.frames_ = []; let last = performance.now()
             const next = (t) => { window.frames_.push(t - last); last = t

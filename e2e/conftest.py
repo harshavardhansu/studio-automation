@@ -265,7 +265,8 @@ def browser() -> Iterator[Browser]:
 def shop() -> Iterator[str]:
     """A small supplier portal, as a website on this machine."""
     handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT / "infra" / "demo-portal"))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = ThreadingHTTPServer(("127.0.0.1", STATE.get("shop", 0)), handler)
+    STATE["shop"] = server.server_address[1]
     server.RequestHandlerClass.log_message = lambda *_: None  # type: ignore[attr-defined]
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}/"
