@@ -76,7 +76,7 @@ Measured by the [acceptance test](../../e2e/test_acceptance.py) in Chrome, witho
 
 - Target (opening in under 3 seconds with 300 activities): **met.** Before the correction of this phase, 300 activities took 5 seconds and 500 took 13.
 - A screen shows a new picture about every 17 ms, so moving looks smooth.
-- On a Linux machine of GitHub, opening took 0.3 to 0.6 seconds.
+- On Linux machines of GitHub, opening took 0.2 to 0.9 seconds, in Chrome, Edge and Firefox.
 
 ## 5. Endurance
 
@@ -90,7 +90,7 @@ Measured by the [acceptance test](../../e2e/test_acceptance.py) in Chrome, witho
 | **Database stopped** for 11.5 s during 1,000 executions | 6 page requests failed while it was away, none afterwards. The first good answer came 0.4 s after its return. All 1,000 executions succeeded, none was done twice |
 | **Worker killed** in the middle of a change to a database | the execution ends as "unclear" and nobody repeats it ([test](../../e2e/test_acceptance.py)) |
 | **System behind a connection down** | after 5 failures the connection rests, waiting tasks do not fail, and go on when it is back ([Phase 9 report](phase-9-report.md)) |
-| **Host lost:** new installation from an encrypted backup, on the same machine | the platform answers after 79 s, with everything from the backup. On a Linux machine of GitHub: 46 s. In reality, a new host and three holders of keys have to be found first |
+| **Host lost:** new installation from an encrypted backup, on the same machine | the platform answers after 79 s, with everything from the backup. On Linux machines of GitHub: 41 to 67 s. In reality, a new host and three holders of keys have to be found first |
 
 ## What the measurements improved
 

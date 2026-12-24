@@ -27,7 +27,7 @@ They run on GitHub. If one of them finds something, the build is red.
 | Libraries of the web pages | npm audit | 0. VERIFIED |
 | Passwords and keys in the whole history | gitleaks 8.30 | nothing found. Values that exist only in tests are allowed by name (`.gitleaks.toml`). VERIFIED |
 | Images of the platform and the gateway | Trivy 0.77 | 0 of the levels high and critical that can be corrected. VERIFIED |
-| Program code of platform, worker, pages and builds | CodeQL, extended rules for security | <!-- codeql --> |
+| Program code of platform, worker, pages and builds; not the tests | CodeQL, extended rules for security | nothing open. The first run had 8 findings: 4 in tests, one false alarm, and 3 with two causes that were worth a correction (section 5). VERIFIED |
 
 **The exception:** CVE-2026-137940 is in a part of the picture library Pillow (`ImageMath`) that the worker does not use. There was no corrected version on 2026-12-25. The exception stands in `ci.yml` with its reason and has to be removed when there is one.
 

@@ -218,8 +218,8 @@ Built 2026-12-24 to 2026-12-25. Design: [ADR-0019](adr/0019-packages-and-extensi
 
 | Item | State |
 |---|---|
-| The twelve points of the final acceptance, on the production installation | VERIFIED: `e2e/test_acceptance.py`, with limits named in the report |
-| Marketplace: templates, signed packages, versions, updates | VERIFIED: `test_packages.py` and live; pages OBSERVED in the browser |
+| The twelve points of the final acceptance, on the production installation | VERIFIED: `e2e/test_acceptance.py` in Chrome, Edge and Firefox, with limits named in the report |
+| Marketplace: templates, signed packages, versions, updates | VERIFIED: `test_packages.py`, live, and in the browser with a package from another company (`e2e/test_acceptance.py`) |
 | Connectors from others, on platform and worker | VERIFIED: `test_extensions.py` and live |
 | Resting connections, limit for open executions | VERIFIED: `test_resilience.py` and live |
 | Performance, bursts, endurance, killed servers, database outage | VERIFIED on one laptop: [performance report](reports/performance-report.md) |

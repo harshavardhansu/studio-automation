@@ -68,13 +68,13 @@ def api(s: Stack, world: World, quick: bool) -> Result:
     for callers in (1, 10, 50) if quick else (1, 5, 10, 25, 50, 100, 200):
         with Watch(s) as watch:
             rows = load.run(urls, tokens(world), calls, callers, seconds, seed=callers)
-        found[f"{callers} callers"] = summed(rows, seconds) | watch.summary()
+        found[f"{callers} callers"] = summed(rows, seconds) | watch.summary(*load.span(rows))
     after = summed(load.run(urls, tokens(world), calls, 1, 5), 5)
     people = {}
     for count in (25,) if quick else (50, 200):
         with Watch(s) as watch:
             rows = load.run(urls, tokens(world), calls, count, seconds, pause=2)
-        people[f"{count} people, a request every 2 s"] = summed(rows, seconds) | watch.summary()
+        people[f"{count} people, a request every 2 s"] = summed(rows, seconds) | watch.summary(*load.span(rows))
     return {"assumptions": "Reading pages, 5 % checking a workflow. No pause between requests", "load": found,
             "oneCallerAfterwards": {k: after[k] for k in ("p50", "p95", "failed")}, "people": people}
 

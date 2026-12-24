@@ -41,7 +41,7 @@
 
 - Every error that a person sees has a reference that is in the log.
 - Every execution can be followed from the click to the worker with one trace.
-- Supported: the current versions of Chrome, Edge and Firefox. Tested: Chrome.
+- Supported: the current versions of Chrome, Edge and Firefox. All three are tested with every change.
 
 ## Not decided
 

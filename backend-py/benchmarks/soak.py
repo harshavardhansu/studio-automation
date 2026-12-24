@@ -45,7 +45,8 @@ def soak(s: Stack, world: World, minutes: int, window: int = 300, per_second: fl
                 rows = load.run([x.url for x in s.servers], tokens(world), member_calls(s, world), 25, length, pause=2)
             good = [r[1] for r in rows if 200 <= r[2] < 400]
             connections = s.sql("select count(*) from pg_stat_activity where usename = 'studio_app_user'")[0][0]
-            windows.append({"requests": len(rows), "failed": len(rows) - len(good), **spread(good), **watch.summary(),
+            windows.append({"requests": len(rows), "failed": len(rows) - len(good), **spread(good),
+                            **watch.summary(*load.span(rows)),
                             "databaseConnections": connections, "oldestDueWorkSeconds": round(s.sql(DELAY)[0][0], 2)})
             print(windows[-1], flush=True)
         stop.set()

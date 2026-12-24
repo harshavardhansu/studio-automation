@@ -1,0 +1,36 @@
+name: Measure
+
+# Load, bursts, a killed server and a database outage on a Linux machine with 4 processors (docs/engineering/benchmarks.md).
+# By hand: Actions > Measure > Run workflow. Or push a branch whose name begins with "measure".
+on:
+  workflow_dispatch:
+  push:
+    branches: ['measure*']
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Measure the platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend-py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend-py/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: python -m benchmarks --servers 2 --out result.json
+      - run: cat result.json
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measurements
+          path: backend-py/result.json

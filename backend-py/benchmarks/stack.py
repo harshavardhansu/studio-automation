@@ -167,7 +167,8 @@ class Watch:
     """Processor and memory of the servers and the database while something runs."""
 
     def __init__(self, stack_: Stack) -> None:
-        self._stack, self._stop, self.samples = stack_, threading.Event(), list[tuple[float, float, float, float]]()
+        self._stack, self._stop = stack_, threading.Event()
+        self.samples = list[tuple[float, float, float, float, float]]()  # the first one is the time
         self._database = stack_.container.get_wrapped_container()
 
     def __enter__(self) -> "Watch":
@@ -197,15 +198,17 @@ class Watch:
             total = now["system_cpu_usage"] - before.get("system_cpu_usage", now["system_cpu_usage"])
             used = now["cpu_usage"]["total_usage"] - before["cpu_usage"]["total_usage"]
             database = used / total * now.get("online_cpus", 1) * 100 if total else 0.0
-            self.samples.append((busy, memory / 1024**2, database, stats["memory_stats"].get("usage", 0) / 1024**2))
+            self.samples.append(
+                (time.time(), busy, memory / 1024**2, database, stats["memory_stats"].get("usage", 0) / 1024**2))
 
-    def summary(self) -> dict[str, float]:
-        rows = self.samples[1:] or [(0.0, 0.0, 0.0, 0.0)]
+    def summary(self, begin: float = 0, end: float = float("inf")) -> dict[str, float]:
+        """``begin`` and ``end``: the time when something really ran; starting the callers takes a moment."""
+        rows = [s for s in self.samples[1:] if begin + 1 <= s[0] <= end + 0.5] or [(0.0, 0.0, 0.0, 0.0, 0.0)]
         return {
-            "serverCpuPercent": round(sum(r[0] for r in rows) / len(rows)),
-            "serverMemoryMb": round(max(r[1] for r in rows)),
-            "databaseCpuPercent": round(sum(r[2] for r in rows) / len(rows)),
-            "databaseMemoryMb": round(max(r[3] for r in rows)),
+            "serverCpuPercent": round(sum(r[1] for r in rows) / len(rows)),
+            "serverMemoryMb": round(max(r[2] for r in rows)),
+            "databaseCpuPercent": round(sum(r[3] for r in rows) / len(rows)),
+            "databaseMemoryMb": round(max(r[4] for r in rows)),
         }
 
 

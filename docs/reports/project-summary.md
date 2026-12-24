@@ -28,7 +28,7 @@ People draw a workflow, publish it, and start it by hand, by a schedule or by an
 ## What has been proven
 
 - An automatic test installs the whole product, signs in with a second factor, builds a workflow in the browser, lets a real worker order from a supplier, and restores everything from a backup.
-- <!-- tests -->
+- Moreover, about 1,650 automatic tests pass with every change, against real databases, mail servers and browsers.
 - 200 people can work at the same time on one laptop. Half of the pages answer within <!-- p50 -->.
 - When a server dies in the middle of 1,000 executions, all of them are finished, and none is done twice.
 - Every one of the 219 functions of a tenant refuses strangers.
@@ -65,6 +65,6 @@ On the development computer, see [local development](../local-development.md). O
 |---|---|
 | Server and worker | Python 3.12, about 32,000 lines |
 | Pages | React and TypeScript, about 18,000 lines |
-| Automated tests | <!-- tests-count --> |
+| Automated tests | 1,269 for the server, about 330 for the worker and its connections, 50 for the pages, and the test of the whole product in Chrome, Edge and Firefox |
 | Database | PostgreSQL, 73 tables, each tenant separated by the database itself |
 | Decisions on the design | 20, each [written down](../adr/) |
