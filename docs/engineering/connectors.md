@@ -11,6 +11,8 @@ It holds the name, the version (`major.minor`), the accepted `credentialTypes`, 
 - Set `changes` on every operation: whether it may change something in the other system. AI agents need a person's approval for those.
 - Mark an input `literal` if data must never change its meaning, such as an SQL statement.
 - Set `repeatable` only if running the operation twice has the same effect as once.
+- **Error codes with a meaning for the platform:** `ConnectionFailed`, `SignInFailed`, `ModelUnavailable` and `RateLimited` say that the other system is not there. After five of them in a row the connection rests, and waiting tasks wait instead of failing ([ADR-0020](../adr/0020-resilience.md)). Do not use them for wrong inputs.
+- A list of rows does not keep the order of its columns: the database stores them without one. If the order matters, give the names in an output of its own, as `query` of `sql.json` does with `columns`.
 - Raise the **major** version when an existing workflow could behave differently. Workflows, connections and workers are matched by it.
 
 ## 2. The class: `worker-py/studio_worker/connectors/<key>.py`

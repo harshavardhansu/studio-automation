@@ -22,7 +22,7 @@
 colima start                 # if not already running
 docker-compose up -d         # PostgreSQL 18 on 127.0.0.1:5432, Keycloak on 127.0.0.1:8180
 # API on http://localhost:8080 (local profile reads ../.env). Install first: see the README.
-cd backend-py && STUDIO_PROFILE=local .venv/Scripts/python -m uvicorn --factory studio.app:create_app --port 8080
+cd backend-py && STUDIO_PROFILE=local .venv/Scripts/python -m uvicorn --factory studio.app:create_app --port 8080 --timeout-keep-alive 75
 cd frontend && npm ci && npm run dev # UI on http://localhost:5173
 ```
 

@@ -41,6 +41,9 @@ STUDIO_CONNECTOR_TESTS=all .venv/Scripts/python -m pytest tests/test_connector_*
 
 # Pages
 cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+
+# Whole product, about 10 minutes: installs deploy/ under names of its own, and removes it again (e2e/README.md)
+cd worker-py && .venv/Scripts/python -m pytest -c /dev/null --rootdir ../e2e ../e2e/test_acceptance.py
 ```
 
 GitHub runs all of this on every push to `main`, with the tests of the whole product and the security scans.

@@ -16,7 +16,7 @@
 | What | Proposed limit |
 |---|---|
 | Open executions per tenant | 10,000 (setting) |
-| Workflow | 1 MB as a definition |
+| Workflow | 500 activities, 1 MB as a definition |
 | Request | 25 MB; exports of bots 110 MB |
 | Evidence | 5 MB per file, 40 files per task |
 

@@ -29,5 +29,10 @@ vault operator raft snapshot restore -force /tmp/s >/dev/null
 docker compose exec -T vault rm -f /tmp/s
 # From now on only the old keys open it. Vault notices that a moment later; a restart makes sure that it is closed.
 docker compose restart vault >/dev/null 2>&1
-until docker compose exec -T vault vault status -format=json 2>/dev/null | grep -q '"sealed": true'; do sleep 1; done
+for _ in $(seq 1 60); do  # "vault status" ends with an error as long as Vault is closed, so only its words count
+  state=$(vault status -format=json 2>/dev/null || true)
+  case "$state" in *'"sealed": true'*) closed=yes; break ;; esac
+  sleep 1
+done
+[ "${closed:-}" ] || { echo "Vault does not answer after the restart. Look at: docker compose logs vault" >&2; exit 1; }
 echo "Both databases and Vault are restored. Now: ./vault-unseal.sh with three of the OLD keys, then docker compose up -d"

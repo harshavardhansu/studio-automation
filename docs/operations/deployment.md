@@ -55,6 +55,7 @@ C:\StudioWorker\venv\Scripts\studio-worker run
 - **Browser, API and connector tasks** run without anybody signed in. **Windows programs need a signed-in, unlocked session.**
 - To start it with Windows, make a task in the Task Scheduler: *at log on* for Windows programs, *at startup* for everything else.
 - With your own certificate authority, set `SSL_CERT_FILE` to its certificate.
+- **On Linux** the worker does everything except Windows programs. `requirements.lock` is made for Windows; on Linux install with `pip install studio_automation_worker-0.10.0-py3-none-any.whl`. Its secret lies in a file that only its user can read, not encrypted: use a user of its own.
 
 ## Settings
 

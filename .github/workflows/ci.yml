@@ -115,6 +115,8 @@ jobs:
   security:
     name: Security scans
     runs-on: ubuntu-latest
+    env:
+      TRIVY: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,16 +140,26 @@ jobs:
       # Passwords and keys, also in commits of the past. .gitleaks.toml names the known test values.
       - if: success() || failure()
         run: >
-          docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:latest
+          docker run --rm -v "$PWD:/src"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /src --config /src/.gitleaks.toml --redact --no-banner --verbose
       - run: docker build -t studio-automation/backend:ci backend-py
         if: success() || failure()
       - run: docker build -f frontend/Dockerfile -t studio-automation/gateway:ci .
         if: success() || failure()
-      # Weaknesses in the images for which there is a correction.
+      # Weaknesses in the images for which there is a correction. TRIVY is version 0.77.0.
       - if: success() || failure()
         run: |
           for image in backend gateway; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
               --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "studio-automation/$image:ci"
+          done
+      # The images of others that deploy/ uses. Only their makers can correct them, so this only reports.
+      - if: success() || failure()
+        run: |
+          for image in $(sed -n 's/^ *image: \([a-z][^$]*\)$/\1/p' deploy/compose.yaml | sort -u); do
+            echo "=== $image"
+            docker run --rm "$TRIVY" image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --format template --template '{{ range . }}{{ $t := .Target }}{{ range .Vulnerabilities }}{{ .Severity }} {{ .VulnerabilityID }} {{ .PkgName }} {{ .InstalledVersion }}, corrected in {{ .FixedVersion }} ({{ $t }}){{ "\n" }}{{ end }}{{ end }}' \
+              "$image" | sort | uniq || true
           done

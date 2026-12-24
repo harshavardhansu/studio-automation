@@ -1,19 +1,25 @@
 """The email connector against GreenMail, a real SMTP and IMAP server made for testing, and against a
 scripted server for failures a real one does not produce on request."""
 
+import contextlib
 import socket
+import ssl
 import threading
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.serialization import pkcs12
 from testcontainers.core.container import DockerContainer
 
 from studio_worker.connectors import CONNECTORS
 from studio_worker.connectors.mail import _folder, _html_to_text, _read
 from studio_worker.connectors.runner import ConnectorRunner
 from studio_worker.results import Context, Credential, Result
-from tests.containers import need_docker, server
+from tests.containers import certificate, need_docker, server
 
 PASSWORD = "mail-pass-1"
 
@@ -124,6 +130,95 @@ def test_connection_tests_and_encryption(mail: Mailbox) -> None:
     assert "not trusted" in mail.check(**secure)[1]
     assert "not trusted" in mail.check(imapSecurity="tls", imapPort=mail.ports["imaps"])[1]
     assert not mail.check(smtpSecurity="starttls")[0]  # the server does not offer it: never fall back to plain text
+
+
+class Encrypting:
+    """Offers STARTTLS in front of GreenMail, which cannot do that itself: answers the first lines of the protocol,
+    encrypts, and from then on passes everything through."""
+
+    def __init__(self, behind: int, context: ssl.SSLContext, greeting: bytes, offers: bytes, agrees: bytes) -> None:
+        self.behind, self.context, self.lines = behind, context, (greeting, offers, agrees)
+        self.encrypted = 0
+        self.socket = socket.create_server(("127.0.0.1", 0))
+        self.port = self.socket.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self) -> None:
+        while True:
+            try:
+                threading.Thread(target=self._client, args=(self.socket.accept()[0],), daemon=True).start()
+            except OSError:
+                return
+
+    def _client(self, client: socket.socket) -> None:
+        greeting, offers, agrees = self.lines
+        client.sendall(greeting)
+        while b"STARTTLS" not in (line := client.recv(1000).upper()):
+            if not line:
+                return
+            client.sendall(offers.replace(b"TAG", line.split(b" ")[0]))
+        client.sendall(agrees.replace(b"TAG", line.split(b" ")[0]))
+        try:
+            inside = self.context.wrap_socket(client, server_side=True)
+        except OSError:  # the client did not trust the certificate
+            return
+        self.encrypted += 1
+        server = socket.create_connection(("127.0.0.1", self.behind))
+        server.recv(1000)  # its greeting; the client has had one
+        for source, target in ((inside, server), (server, inside)):
+            threading.Thread(target=self._pass_on, args=(source, target), daemon=True).start()
+
+    @staticmethod
+    def _pass_on(source: socket.socket, target: socket.socket) -> None:
+        with contextlib.suppress(OSError):
+            while data := source.recv(65536):
+                target.sendall(data)
+            target.shutdown(socket.SHUT_WR)
+
+
+def test_everything_works_over_encrypted_connections(mail: Mailbox, tmp_path: Path) -> None:
+    """With a certificate of a company's own authority, which the connection names: at once (ports 465 and 993), and
+    after STARTTLS (ports 587 and 143)."""
+    authority, key = certificate(use_rsa=True)
+    (tmp_path / "cert.pem").write_text(authority + key)
+    context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.load_cert_chain(tmp_path / "cert.pem")
+    store = tmp_path / "store.p12"
+    store.write_bytes(pkcs12.serialize_key_and_certificates(
+        b"mail", serialization.load_pem_private_key(key.encode(), None), x509.load_pem_x509_certificate(  # type: ignore[arg-type]
+            authority.encode()), None, serialization.BestAvailableEncryption(b"changeit")))
+    tmp_path.chmod(0o755)
+    store.chmod(0o644)
+    container = DockerContainer("greenmail/standalone:2.1.3").with_env(
+        "GREENMAIL_OPTS", "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users.login=email "
+        f"-Dgreenmail.users=robot:{PASSWORD}@example.com -Dgreenmail.tls.keystore.file=/store/store.p12 "
+        "-Dgreenmail.tls.keystore.password=changeit").with_volume_mapping(str(tmp_path), "/store", "ro"
+        ).with_exposed_ports(3465, 3993)
+
+    def at_once(c: DockerContainer) -> dict[str, Any]:
+        return {"smtpSecurity": "tls", "smtpPort": int(c.get_exposed_port(3465)), "imapSecurity": "tls",
+                "imapPort": int(c.get_exposed_port(3993)), "caCertificate": authority}
+
+    def ready(c: DockerContainer) -> None:
+        works, message = mail.check(**at_once(c))
+        assert works, message
+
+    smtp = Encrypting(mail.ports["smtp"], context, b"220 front\r\n", b"250-front\r\n250 STARTTLS\r\n", b"220 go\r\n")
+    imap = Encrypting(mail.ports["imap"], context, b"* OK front\r\n",
+                      b"* CAPABILITY IMAP4rev1 STARTTLS\r\nTAG OK done\r\n", b"TAG OK go\r\n")
+    later = {"smtpSecurity": "starttls", "smtpPort": smtp.port, "imapSecurity": "starttls", "imapPort": imap.port,
+             "caCertificate": authority}
+    with server(container, ready) as c:
+        for config in (at_once(c), later):
+            sent = mail.run("send", config, to=ME, subject="Encrypted", text="Geheim ü")
+            assert sent.succeeded, sent.error_message
+            found = mail.run("search", config, subject="Encrypted")
+            assert found.succeeded and found.outputs["messages"][0]["text"].strip() == "Geheim ü", found.error_message
+            # Without the authority nobody signs in, and nothing is sent.
+            unknown = mail.run("send", {**config, "caCertificate": None}, to=ME, subject="Never", text="x")
+            assert not unknown.succeeded and "not trusted" in unknown.error_message
+            assert mail.run("search", config, subject="Never").outputs["total"] == 0
+    assert smtp.encrypted >= 1 and imap.encrypted >= 2
 
 
 class Scripted:

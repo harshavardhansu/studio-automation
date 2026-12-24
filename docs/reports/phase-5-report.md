@@ -42,7 +42,7 @@ The servers were set up for this check. **No system of the client has been conne
 | SQL, SQL Server | SQL Server 2022, Developer edition, with TLS, here and on GitHub | VERIFIED. SQL sign-in only |
 | SQL, MariaDB | nothing | UNVERIFIED |
 | Email | GreenMail 2.1.3 without encryption; refused recipients and lost confirmations against a scripted server | VERIFIED |
-| Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED |
+| Email over TLS or STARTTLS | only that an untrusted certificate is refused | A successful encrypted sign-in is UNVERIFIED. **Since 2026-12-25 VERIFIED:** both ways, with the certificate of a private authority (`test_connector_mail.py`) |
 | SFTP | OpenSSH 10.3, with password and Ed25519, ECDSA and RSA keys; an impostor server; connections cut during transfers; live | VERIFIED. Servers of other makes: UNVERIFIED |
 | Microsoft 365, OAuth2 | a stand-in written from Microsoft's documentation, in tests and in one live workflow | **SIMULATED.** To finish: the checklist in the [setup guide](../operations/microsoft-365.md) with a real tenant |
 
@@ -110,7 +110,7 @@ Not measured: UNKNOWN. Connection tests start within about 10 seconds, because t
 | Risk | Effect |
 |---|---|
 | Microsoft may behave differently from the stand-in | The Microsoft 365 connector may need corrections |
-| Real mail servers require encryption, which was not tested with a successful sign-in | Possible corrections before first use |
+| Real mail servers require encryption, which was not tested with a successful sign-in (it has been since 2026-12-25) | Possible corrections before first use |
 | The SQL Server driver is adapted in four places | Its version is pinned; an update needs the full test run |
 
 ## 12. Assessment

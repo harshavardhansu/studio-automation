@@ -7,7 +7,7 @@ How STUDIO AUTOMATION protects tenants, credentials and the systems it works in.
 | Caller | Proves itself with | Can reach |
 |---|---|---|
 | Person | Token of the identity provider (OpenID Connect, authorization code with PKCE). Valid for 5 minutes, renewed while the session lasts | the tenants it is a member of |
-| Worker | Own secret, made at registration. The platform keeps only its hash; the machine keeps it encrypted for its Windows user | tasks assigned to it, nothing else |
+| Worker | Own secret, made at registration. The platform keeps only its hash; the machine keeps it encrypted for its Windows user. On Linux it lies in a file that only its user can read | tasks assigned to it, nothing else |
 | Platform administrator | As a person, with a flag in the platform | organizations, tenants, state of the servers. **No tenant's content** |
 
 - There is no self-registration. A person needs an account with the identity provider **and** has to be added by an administrator.

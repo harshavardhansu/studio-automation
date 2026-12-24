@@ -68,7 +68,7 @@ def pytest_runtest_makereport(item: pytest.Item) -> Any:
 def run(*command: str, folder: Path = ROOT, text: str | None = None, data: bytes | None = None) -> str:
     # Git's shell on Windows would turn paths inside containers into Windows paths.
     env = {**os.environ, "MSYS_NO_PATHCONV": "1"}
-    done = subprocess.run(command, cwd=folder, env=env, capture_output=True, check=False,
+    done = subprocess.run(command, cwd=folder, env=env, capture_output=True, check=False, timeout=900,
                           input=text.encode() if text is not None else data)
     out = done.stdout.decode("utf-8", "replace")
     if done.returncode:
@@ -209,6 +209,9 @@ class Person:
         self.problems: list[str] = []
         self.page.on("console", lambda m: self.problems.append(m.text) if m.type == "error" else None)
         self.page.on("pageerror", lambda e: self.problems.append(str(e)))
+        # One connection for all questions: on Windows, looking up "localhost" for a new one takes two seconds.
+        self.client = httpx.Client(base_url=f"https://{STUDIO}/api/v1", timeout=60,
+                                   transport=httpx.HTTPTransport(verify=False, retries=2))
 
     def sign_in(self) -> "Person":
         self.page.goto(f"https://{STUDIO}/")
@@ -244,9 +247,8 @@ class Person:
         return found
 
     def api(self, method: str, path: str, body: Any = None, expected: int = 200, **headers: str) -> Any:
-        r = httpx.request(method, f"https://{STUDIO}/api/v1{path}", verify=False, timeout=60,
-                          headers={"Authorization": f"Bearer {self.token}", **headers},
-                          **({} if body is None else {"json": body}))
+        r = self.client.request(method, path, headers={"Authorization": f"Bearer {self.token}", **headers},
+                                **({} if body is None else {"json": body}))
         assert r.status_code == expected, f"{method} {path}: {r.status_code} {r.text[:600]}"
         return r.json() if r.content and "json" in r.headers.get("content-type", "") else r.content
 

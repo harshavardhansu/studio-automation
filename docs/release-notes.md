@@ -11,6 +11,8 @@ The first version. Everything in the nine phases of the [specification](product/
 - New: `STUDIO_MAX_OPEN_EXECUTIONS`, `STUDIO_EXTENSIONS_DIR`, `STUDIO_OIDC_DISCOVERY_URI`, and `..._FILE` for secrets.
 - **Update the workers together with the platform.** The template "Report from a database by mail" needs a worker that knows the setting *Columns* of "Write a table".
 - Start the server with `--timeout-keep-alive 75`. Otherwise a worker may now and then use a connection that is just being closed.
+- **New workers also run on Linux**, for everything except Windows programs.
+- After 5 failures in a row a connection rests, and its tasks wait instead of failing ([ADR-0020](adr/0020-resilience.md)).
 - A tenant can have at most 10,000 open executions.
 - Lists of executions count up to 10,000 entries. Use the filters to find older ones.
 
