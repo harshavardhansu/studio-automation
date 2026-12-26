@@ -32,4 +32,5 @@ Every status report and claim about functionality uses one of: **VERIFIED**, **O
 ## Git
 
 - `main` is always buildable; every push runs CI.
-- While a single developer builds the early phases, verified work is committed directly to `main`. Once others contribute, work moves to short-lived branches merged through pull requests after CI passes.
+- Contributors work in short-lived branches and open a pull request. GitHub lets it into `main` only after all 11 checks have passed and the owner has approved it. A new commit needs a new approval.
+- The owner may still commit verified work directly to `main`.
