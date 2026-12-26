@@ -1,6 +1,6 @@
 # STUDIO AUTOMATION: summary of the project
 
-- **Date:** 2026-12-25
+- **Date:** 2026-12-26
 - **For:** people who want to know in five minutes where the project stands. Everything here is explained and proven in the [reports](.) of the phases.
 
 ## What it is
@@ -11,7 +11,7 @@ People draw a workflow, publish it, and start it by hand, by a schedule or by an
 
 ## Where it stands
 
-**All nine phases are built. The platform is ready for a pilot in a test environment. It is not ready for production.**
+**All nine phases are built and approved. The platform is ready for a pilot in a test environment. It is not ready for production.**
 
 | Phase | Content | State |
 |---|---|---|
@@ -19,11 +19,11 @@ People draw a workflow, publish it, and start it by hand, by a schedule or by an
 | 2 | Studio: draw and check workflows | approved |
 | 3 | Engine, schedules, approvals, work queues | approved |
 | 4 | Workers, browser, Windows programs, credentials | approved |
-| 5 | Connections: databases, mail, SFTP, Microsoft 365 | built, waits for review |
-| 6 | AI models, agents, reading documents | built, waits for review |
-| 7 | Moving bots from Automation Anywhere | built, waits for review |
-| 8 | Releases, monitoring, alerts, figures | built, waits for review |
-| 9 | Marketplace, speed, security, installation, recovery | built, waits for review |
+| 5 | Connections: databases, mail, SFTP, Microsoft 365 | approved |
+| 6 | AI models, agents, reading documents | approved |
+| 7 | Moving bots from Automation Anywhere | approved |
+| 8 | Releases, monitoring, alerts, figures | approved |
+| 9 | Marketplace, speed, security, installation, recovery | approved |
 
 ## What has been proven
 
@@ -47,11 +47,10 @@ SAP, Oracle, Salesforce, ServiceNow, mainframe and Citrix have no connectors of 
 
 ## What is needed next
 
-1. A look at the reports of Phases 5 to 9, and an approval or corrections.
-2. A Linux server for the pilot, and somebody who looks after it.
-3. Two or three real processes that are easy to check, with access for tests.
-4. One of your own bots, exported from Automation Anywhere.
-5. Decisions: How long may an outage last? How long is data kept? Who approves releases?
+1. A Linux server for the pilot, and somebody who looks after it.
+2. Two or three real processes that are easy to check, with access for tests.
+3. One of your own bots, exported from Automation Anywhere.
+4. Decisions: How long may an outage last? How long is data kept? Who approves releases?
 
 The proposal for the next weeks: [pilot, rollout, training](../operations/pilot-and-rollout.md).
 

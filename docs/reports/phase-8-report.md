@@ -3,7 +3,7 @@
 - **Phase:** 8, Governance, Observability and Business Insights
 - **Date:** 2026-12-24
 - **Status:** built and verified in tests and on the live stack. Security scans and the threat model are not part of it; they come with the security tests of Phase 9.
-- **Gate:** the client has not reviewed this report yet. Work continued on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner." This was taken as permission to go on without waiting, not as an approval of Phase 8.
+- **Gate:** approved by the client on 2026-12-26 ("Yes I approve"), together with Phases 5 to 7 and 9. Until then, work had gone on without waiting for an approval, on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner."
 - **Design:** [ADR-0017](../adr/0017-governance.md) (releases, access reviews, retention), [ADR-0018](../adr/0018-monitoring-insights-telemetry.md) (monitoring, insights, telemetry). **For administrators:** [guide](../operations/monitoring.md)
 
 Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.

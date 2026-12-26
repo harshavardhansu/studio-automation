@@ -2,7 +2,7 @@
 
 - **Phase:** 9, Enterprise Hardening, Marketplace and Production Readiness
 - **Date:** 2026-12-25
-- **Gate:** the client has not reviewed this report yet. Work continued on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner." This was taken as permission to go on without waiting, not as an approval.
+- **Gate:** approved by the client on 2026-12-26 ("Yes I approve"), together with Phases 5 to 8. Until then, work had gone on without waiting for an approval, on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner."
 - **Design:** [ADR-0019](../adr/0019-packages-and-extensions.md) (packages), [ADR-0020](../adr/0020-resilience.md) (resilience), [architecture](../architecture/overview.md), [security](../security/architecture.md)
 
 Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.
@@ -167,7 +167,7 @@ Most of these showed only when the whole product ran together:
 
 ## 12. Needed from the client
 
-1. **Review of Phases 5 to 9**, which were built without waiting for an approval.
+1. ~~Review of Phases 5 to 9~~: approved on 2026-12-26.
 2. A host, names and certificates for the pilot, and somebody who looks after it.
 3. One to three real processes with test access and agreed results; one or more own bots of Automation Anywhere.
 4. Microsoft 365: an administrator who follows the [guide](../operations/microsoft-365.md), with a test mailbox.
@@ -183,4 +183,4 @@ Most of these showed only when the whole product ran together:
 - **Risks:** documented here, in the security report and in the threat model.
 - **Assessment:** ready for a pilot, not for production.
 
-The work of the developers for this phase is complete. **Whether the criterion is met is for the client to decide.**
+The work of the developers for this phase is complete. **The client approved the phase on 2026-12-26.** That does not change the assessment: what stands between a pilot and production is in section 9.

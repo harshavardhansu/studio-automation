@@ -3,7 +3,7 @@
 - **Phase:** 6, AI, Agents, Intelligent Automation and Document Processing
 - **Date:** 2026-12-24
 - **Status:** built and verified with a small open model on this PC. **Claude has not been called yet**; that part is SIMULATED until someone enters an API key.
-- **Gate:** the client has not reviewed this report yet. Work continued on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner." This was taken as permission to go on without waiting, not as an approval of Phase 6.
+- **Gate:** approved by the client on 2026-12-26 ("Yes I approve"), together with Phases 5 and 7 to 9. Until then, work had gone on without waiting for an approval, on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner."
 - **Design:** [ADR-0014](../adr/0014-ai-models-agents-assistants.md) (models, agents, assistants), [ADR-0015](../adr/0015-documents.md) (documents). **How to connect a model:** [ai-models.md](../operations/ai-models.md)
 
 Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.

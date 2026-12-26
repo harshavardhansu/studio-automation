@@ -162,9 +162,9 @@ Client decision of 2026-12-22 ([ADR-0009](adr/0009-migration-to-python.md)). Che
 | Continuous integration for the Python code | VERIFIED: [run 51117090457](https://github.com/harshavardhansu/studio-automation/actions/runs/51117090457) on 2026-12-22, backend 820 and worker 50 passed, none skipped |
 | Performance compared with Java | UNKNOWN: not measured |
 
-## Phase 5 — Enterprise Connectors and Integration Platform: built, not yet reviewed by the client
+## Phase 5 — Enterprise Connectors and Integration Platform: approved
 
-Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.md). Evidence and open points: [Phase 5 report](reports/phase-5-report.md). The exit criterion is met against test servers.
+Approved by the client on 2026-12-26 ("Yes I approve"). Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.md). Evidence and open points: [Phase 5 report](reports/phase-5-report.md). The exit criterion is met against test servers.
 
 | Item | State |
 |---|---|
@@ -175,9 +175,9 @@ Built 2026-12-22 to 2026-12-23. Design: [ADR-0011](adr/0011-connector-framework.
 | OAuth2 credentials (secret or certificate) and the Microsoft 365 connector | SIMULATED: tested against a stand-in only. Design: [ADR-0012](adr/0012-oauth2-and-microsoft-365.md); to finish: [setup guide and checklist](operations/microsoft-365.md) |
 | Further connectors | Not built |
 
-## Phase 6 — AI, Agents and Document Processing: built, not yet reviewed by the client
+## Phase 6 — AI, Agents and Document Processing: approved
 
-Built 2026-12-23 to 2026-12-24. Design: [ADR-0014](adr/0014-ai-models-agents-assistants.md), [ADR-0015](adr/0015-documents.md). Evidence and open points: [Phase 6 report](reports/phase-6-report.md). The exit criterion is met in a controlled environment.
+Approved by the client on 2026-12-26 ("Yes I approve"). Built 2026-12-23 to 2026-12-24. Design: [ADR-0014](adr/0014-ai-models-agents-assistants.md), [ADR-0015](adr/0015-documents.md). Evidence and open points: [Phase 6 report](reports/phase-6-report.md). The exit criterion is met in a controlled environment.
 
 | Item | State |
 |---|---|
@@ -187,9 +187,9 @@ Built 2026-12-23 to 2026-12-24. Design: [ADR-0014](adr/0014-ai-models-agents-ass
 | Assistants | VERIFIED: `test_assistants.py`; failure analyst also live. Quality of drafts and reviews: UNVERIFIED |
 | Documents: reading, review, history, comparison, accuracy | VERIFIED: `test_documents.py` and live, with generated documents in English |
 
-## Phase 7 — Automation Anywhere Migration Platform: built, not yet reviewed by the client
+## Phase 7 — Automation Anywhere Migration Platform: approved
 
-Built 2026-12-24. Design: [ADR-0016](adr/0016-automation-anywhere-migration.md). Evidence and open points: [Phase 7 report](reports/phase-7-report.md). The exit criterion is met with public example bots; none of the client's bots has been migrated yet.
+Approved by the client on 2026-12-26 ("Yes I approve"). Built 2026-12-24. Design: [ADR-0016](adr/0016-automation-anywhere-migration.md). Evidence and open points: [Phase 7 report](reports/phase-7-report.md). The exit criterion is met with public example bots; none of the client's bots has been migrated yet.
 
 | Item | State |
 |---|---|
@@ -199,9 +199,9 @@ Built 2026-12-24. Design: [ADR-0016](adr/0016-automation-anywhere-migration.md).
 | Side-by-side run with the original in a Control Room | UNVERIFIED: no access to one |
 | Files and Excel connector, browsers that stay open | VERIFIED: `test_connector_files.py`, `test_browser.py` and live |
 
-## Phase 8 — Governance, Observability and Business Insights: built, not yet reviewed by the client
+## Phase 8 — Governance, Observability and Business Insights: approved
 
-Built 2026-12-24. Design: [ADR-0017](adr/0017-governance.md), [ADR-0018](adr/0018-monitoring-insights-telemetry.md). Evidence and open points: [Phase 8 report](reports/phase-8-report.md). The exit criterion is met on the live stack; the threat model and the scans follow with the security tests of Phase 9.
+Approved by the client on 2026-12-26 ("Yes I approve"). Built 2026-12-24. Design: [ADR-0017](adr/0017-governance.md), [ADR-0018](adr/0018-monitoring-insights-telemetry.md). Evidence and open points: [Phase 8 report](reports/phase-8-report.md). The exit criterion is met on the live stack; the threat model and the scans follow with the security tests of Phase 9.
 
 | Item | State |
 |---|---|
@@ -212,9 +212,9 @@ Built 2026-12-24. Design: [ADR-0017](adr/0017-governance.md), [ADR-0018](adr/001
 | Insights: measured, calculated and estimated figures | VERIFIED: `test_insights.py`; live compared with direct queries. Savings on real processes: UNKNOWN |
 | Traces, metrics, structured logs, limits | VERIFIED: `test_telemetry.py`, and live with Jaeger |
 
-## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: built, not yet reviewed by the client
+## Phase 9 — Enterprise Hardening, Marketplace and Production Readiness: approved
 
-Built 2026-12-24 to 2026-12-25. Design: [ADR-0019](adr/0019-packages-and-extensions.md), [ADR-0020](adr/0020-resilience.md). Evidence and open points: [Phase 9 report](reports/phase-9-report.md). **Assessment: ready for a pilot in a test environment, not for production.**
+Approved by the client on 2026-12-26 ("Yes I approve"). Built 2026-12-24 to 2026-12-25. Design: [ADR-0019](adr/0019-packages-and-extensions.md), [ADR-0020](adr/0020-resilience.md). Evidence and open points: [Phase 9 report](reports/phase-9-report.md). **Assessment: ready for a pilot in a test environment, not for production.**
 
 | Item | State |
 |---|---|

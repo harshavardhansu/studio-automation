@@ -3,7 +3,7 @@
 - **Phase:** 7, Automation Anywhere Migration Platform
 - **Date:** 2026-12-24
 - **Status:** built and verified with bots the vendor publishes as examples. **None of your own bots has been migrated yet.**
-- **Gate:** the client has not reviewed this report yet. Work continued on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner." This was taken as permission to go on without waiting, not as an approval of Phase 7.
+- **Gate:** approved by the client on 2026-12-26 ("Yes I approve"), together with Phases 5, 6, 8 and 9. Until then, work had gone on without waiting for an approval, on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner."
 - **Design:** [ADR-0016](../adr/0016-automation-anywhere-migration.md). **How to migrate a bot:** [guide](../operations/migration-automation-anywhere.md)
 
 Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.

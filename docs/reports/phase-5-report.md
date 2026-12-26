@@ -3,7 +3,7 @@
 - **Phase:** 5, Enterprise Connectors and Integration Platform
 - **Date:** 2026-12-23
 - **Status:** built and verified against test servers. The Microsoft 365 connector is SIMULATED. Not every integration category of the specification is built; see [section 9](#9-incomplete).
-- **Gate:** the client has not reviewed this report yet. On 2026-12-23 the client wrote: "Yes resume do whatever you want, but I want to finish the project sooner." This was taken as permission to go on to the next phase without waiting, not as an approval of Phase 5.
+- **Gate:** approved by the client on 2026-12-26 ("Yes I approve"), together with Phases 6 to 9. Until then, work had gone on without waiting for an approval, on the client's message of 2026-12-23: "Yes resume do whatever you want, but I want to finish the project sooner."
 - **Design:** [ADR-0011](../adr/0011-connector-framework.md) (framework, SQL, email), [ADR-0012](../adr/0012-oauth2-and-microsoft-365.md) (OAuth2, Microsoft 365), [ADR-0013](../adr/0013-sftp-connector.md) (SFTP). **How to add a connector:** [connectors.md](../engineering/connectors.md)
 
 Evidence classes are as in the [build report](build-report.md): VERIFIED, OBSERVED, INFERRED, SIMULATED, UNVERIFIED, UNKNOWN.
