@@ -11,7 +11,6 @@ import {
   Select,
   Stack,
   Text,
-  Title,
   Tooltip,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
@@ -45,10 +44,12 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useAuth } from 'react-oidc-context'
 import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
-import { useApi } from '../api/client'
+import { ApiError, errorMessage, useApi } from '../api/client'
 import { fetchBackendStatus } from '../api/health'
 import { useAccess, useMe } from '../api/hooks'
 import type { AlertSummary } from '../api/operations'
+import { forgetAll } from '../studio/unsaved'
+import { Loading, PageHeader } from './common'
 
 type NavItem = { label: string; to: string; icon: ReactNode; visible: boolean; badge?: number }
 
@@ -61,6 +62,8 @@ export function AppLayout() {
   const location = useLocation()
   const api = useApi()
   const access = useAccess(tenantId)
+  // Without these two, no page can be shown. A page that asked for them again would only be refused again, for ever.
+  const refused = me.data ? (access.data ? null : access.error) : me.error
   const unread = useQuery({
     queryKey: ['tenant', tenantId, 'notifications', 'unread'],
     queryFn: () => api.get<{ unread: number }>(`/tenants/${tenantId}/notifications/unread-count`),
@@ -136,6 +139,10 @@ export function AppLayout() {
       ]
     : []
 
+  const signOut = () => {
+    forgetAll()
+    void auth.signoutRedirect()
+  }
   const tenants = me.data?.tenants ?? []
   const currentTenant = tenants.find((t) => t.id === tenantId)
 
@@ -145,9 +152,9 @@ export function AppLayout() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
-            <Title order={4} style={{ whiteSpace: 'nowrap' }}>
+            <Text fz="h4" fw={700} style={{ whiteSpace: 'nowrap' }}>
               STUDIO AUTOMATION
-            </Title>
+            </Text>
             {backend.data && backend.data !== 'UP' && (
               <Badge color="red" variant="light">
                 Backend {backend.data}
@@ -180,7 +187,7 @@ export function AppLayout() {
                   </Text>
                 </Menu.Label>
                 <Menu.Divider />
-                <Menu.Item leftSection={<IconLogout size={16} />} onClick={() => void auth.signoutRedirect()}>
+                <Menu.Item leftSection={<IconLogout size={16} />} onClick={signOut}>
                   Sign out
                 </Menu.Item>
               </Menu.Dropdown>
@@ -194,7 +201,7 @@ export function AppLayout() {
           {tenants.length > 0 && (
             <Select
               label="Tenant"
-              data={tenants.map((t) => ({ value: t.id, label: `${t.name} (${t.organizationName})` }))}
+              data={tenants.map((t) => ({ value: t.id, label: `${t.name} (${t.organizationName})${t.status === 'ACTIVE' ? '' : ', suspended'}` }))}
               value={tenantId ?? null}
               onChange={(value) => {
                 if (value) {
@@ -245,9 +252,17 @@ export function AppLayout() {
 
       <AppShell.Main>
         {tenantId && me.data && !currentTenant && !location.pathname.startsWith('/platform') ? (
-          <Alert color="orange" title="Tenant not available">
-            You are not a member of this tenant, or your access was removed.
-          </Alert>
+          <>
+            <PageHeader title="Tenant not available" />
+            <Alert color="orange">You are not a member of this tenant, or your access was removed.</Alert>
+          </>
+        ) : refused ? (
+          <>
+            <PageHeader title={refused instanceof ApiError && refused.status === 403 ? 'No access' : 'Could not load data'} />
+            <Alert color="red">{errorMessage(refused)}</Alert>
+          </>
+        ) : me.isPending || (tenantId && access.isPending) ? (
+          <Loading />
         ) : (
           <Outlet />
         )}

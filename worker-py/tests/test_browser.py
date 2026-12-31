@@ -24,7 +24,7 @@ FORM = """<!doctype html><html><head><title>Vendor portal</title></head><body>
 <label><input type="checkbox" id="terms"> I accept</label>
 <button id="submit" type="button">Submit</button></form>
 <input id="user"><input id="pass"><input id="file" type="file"><a id="get" href="/report.csv" download>Report</a>
-<p id="result" hidden></p><p id="copy"></p>
+<p id="result" hidden></p><p id="copy"></p><input id="locked" disabled>
 <script>
 document.getElementById('pass').addEventListener('input', e => { document.getElementById('copy').textContent =
   e.target.value === 'correct horse battery' ? 'password ok' : 'wrong'; });
@@ -109,6 +109,20 @@ def test_browser_problems_are_reported_as_action_failures(portal: str) -> None:
     unknown = BrowserRunner(1).run(task(portal, step("dance", "#name")), never)
     assert (unknown.error_code, unknown.error_message) == ("ExpectationFailed", "step 1 (dance #name): Unknown action "
                                                            "'dance'.")
+
+
+@needs_chrome
+def test_a_step_that_waits_in_vain_says_why(portal: str) -> None:
+    def said(*steps: dict[str, Any]) -> str:
+        result = BrowserRunner(1).run(task(portal, *steps), never)
+        assert result.error_code == "BrowserActionFailed"
+        return str(result.error_message)
+
+    assert said(step("select", "#country", "Atlantis")) == (
+        "step 1 (select #country) timed out after 1 s: the list has no entry 'Atlantis'. Its entries: India, Germany.")
+    assert said(step("click", "#nowhere")).endswith("timed out after 1 s: nothing on the page matches it.")
+    assert said(step("click", "#result")).endswith("timed out after 1 s: it is on the page, but not visible.")
+    assert said(step("fill", "#locked", "x")).endswith("timed out after 1 s: it is on the page, but disabled.")
 
 
 @needs_chrome

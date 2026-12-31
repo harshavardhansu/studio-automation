@@ -7,6 +7,7 @@ import { useApi } from '../api/client'
 import { tenantApi, useAccess } from '../api/hooks'
 import type { Advice } from '../api/types'
 import { AiLabel } from '../components/Explanation'
+import { many } from '../components/helpers'
 import { stableStringify } from './model'
 import type { WorkflowDefinition } from './types'
 
@@ -40,8 +41,8 @@ export function DraftModal({ opened, onClose, tenantId, automationId, onUse }: {
             <AiLabel model={question.model} />
             <Text size="sm">{question.answer.note}</Text>
             <Text size="sm">
-              {question.answer.definition.nodes.length} activities.{' '}
-              {question.answer.problems.length === 0 ? 'The platform found no errors, which does not mean that it does what you want.' : `${question.answer.problems.length} problem(s) are left for you to solve.`}
+              {many(question.answer.definition.nodes.length, 'activity', 'activities')}.{' '}
+              {question.answer.problems.length === 0 ? 'The platform found no errors, which does not mean that it does what you want.' : `${many(question.answer.problems.length, 'problem is', 'problems are')} left for you to solve.`}
             </Text>
             <Group justify="flex-end">
               <Button

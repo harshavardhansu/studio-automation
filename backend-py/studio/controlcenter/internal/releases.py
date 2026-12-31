@@ -19,7 +19,7 @@ from studio.shared.audit import AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, forbidden, not_found
-from studio.shared.events import EventBus
+from studio.shared.events import EventBus, Settled
 from studio.shared.models import ApiModel, Page, Timestamp, safe_paging
 from studio.workflow import read_definition, to_json
 
@@ -209,6 +209,7 @@ class ReleaseService:
             elif given >= row["approvals_required"]:
                 self._activate(row, user)
             if not approved or given >= row["approvals_required"]:
+                self._events.publish(Settled(TenantContext.require(), [release_id]))
                 self._events.publish(ReleaseDecided(TenantContext.require(), release_id, _title(row), approved,
                                                     user.email, comment.strip(), row["requester_id"]))
             self._record(user, "RELEASE_APPROVED" if approved else "RELEASE_REJECTED", row,
@@ -222,6 +223,7 @@ class ReleaseService:
             if user.id != row["requester_id"]:
                 self._access.require(Permission.RELEASE_APPROVE, row["workspace_id"])
             self._end(release_id, "CANCELLED", user, "")
+            self._events.publish(Settled(TenantContext.require(), [release_id]))
             self._record(user, "RELEASE_CANCELLED", row)
             return self._view(self._row(release_id))
 

@@ -14,7 +14,7 @@ function ApprovalCard({ tenantId, approval }: { tenantId: string; approval: Appr
   const decide = useActionMutation({
     action: (decision: 'APPROVED' | 'REJECTED') =>
       api.post<Approval>(tenantApi(tenantId, `/approvals/${approval.id}/decision`), { decision, comment }),
-    invalidate: [['tenant', tenantId, 'approvals'], ['tenant', tenantId, 'executions']],
+    invalidate: [['tenant', tenantId, 'approvals'], ['tenant', tenantId, 'notifications'], ['tenant', tenantId, 'executions']],
     successMessage: (a) => `${a.resolution?.decision === 'APPROVED' ? 'Approved' : 'Rejected'}: ${a.title}`,
   })
   return (

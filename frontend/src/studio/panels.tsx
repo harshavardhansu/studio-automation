@@ -29,7 +29,7 @@ import { tenantApi, useAccess } from '../api/hooks'
 import type { Automation, AutomationVersion, Connection, Connector, Page } from '../api/types'
 import { ExpressionInput, FieldEditor, MappingRows, type FieldContext } from './fields'
 import { IntelligenceField } from './IntelligenceFields'
-import { categoryColors, DRAG_TYPE, INTELLIGENCE_KINDS } from './model'
+import { categoryColors, DRAG_TYPE, INTELLIGENCE_KINDS, portsOf } from './model'
 import {
   DATA_TYPES,
   type ActivitySpec,
@@ -91,6 +91,16 @@ export function Palette({
                         e.dataTransfer.effectAllowed = 'move'
                       }}
                       onDoubleClick={() => !readOnly && onAdd(a.type)}
+                      // The same without a mouse: Tab to the activity, Enter to add it.
+                      role="button"
+                      tabIndex={readOnly ? undefined : 0}
+                      aria-label={`Add ${a.label}`}
+                      aria-disabled={readOnly || undefined}
+                      onKeyDown={(e) => {
+                        if (readOnly || (e.key !== 'Enter' && e.key !== ' ')) return
+                        e.preventDefault()
+                        onAdd(a.type)
+                      }}
                       style={{ borderLeft: `3px solid var(--mantine-color-${categoryColors[a.category] ?? 'gray'}-6)` }}
                       data-testid={`palette-${a.type}`}
                     >
@@ -114,7 +124,7 @@ export function Palette({
       </ScrollArea>
       {!readOnly && (
         <Text size="xs" c="dimmed">
-          Drag onto the canvas, or double-click to add.
+          Drag onto the canvas, or double-click to add. With the keyboard: Enter.
         </Text>
       )}
     </Stack>
@@ -466,6 +476,26 @@ function ConnectorFields({
   )
 }
 
+/** Where each output leads: the same as drawing a line, for people who do not use a mouse. */
+export function NextActivities({ node, spec, ctx, onLead }: { node: WorkflowNode; spec: ActivitySpec | undefined; ctx: FieldContext; onLead: (port: string, target: string | null) => void }) {
+  const ports = portsOf(node, spec)
+  const targets = ctx.definition.nodes.filter((n) => n.id !== node.id && n.type !== 'start').map((n) => ({ value: n.id, label: n.label ? `${n.label} (${n.id})` : n.id }))
+  return ports.map((p) => (
+    <Select
+      key={p.name}
+      label={ports.length === 1 ? 'Goes on to' : `${p.label} goes on to`}
+      placeholder="Not connected"
+      clearable
+      searchable
+      nothingFoundMessage="No such activity"
+      data={targets}
+      value={(ctx.definition.connections ?? []).find((c) => c.source === node.id && c.sourcePort === p.name)?.target ?? null}
+      readOnly={ctx.readOnly}
+      onChange={(target) => onLead(p.name, target)}
+    />
+  ))
+}
+
 export function NodeProperties({
   tenantId,
   automationId,
@@ -476,6 +506,7 @@ export function NodeProperties({
   breakpoint,
   onBreakpoint,
   onUpdate,
+  onLead,
   onDelete,
 }: {
   tenantId: string
@@ -487,6 +518,7 @@ export function NodeProperties({
   breakpoint: boolean
   onBreakpoint: (on: boolean) => void
   onUpdate: (patch: Partial<WorkflowNode>) => void
+  onLead: (port: string, target: string | null) => void
   onDelete: () => void
 }) {
   const setConfig = (field: string, value: unknown) => {
@@ -567,6 +599,7 @@ export function NodeProperties({
         </>
       )}
       <Divider />
+      <NextActivities node={node} spec={spec} ctx={ctx} onLead={onLead} />
       <Checkbox
         label="Breakpoint (pause debug runs before this activity)"
         checked={breakpoint}
@@ -653,7 +686,10 @@ function formatDefault(value: unknown, type: DataType): string {
 }
 
 function DefaultValueInput({ arg, readOnly, onChange }: { arg: Argument; readOnly: boolean; onChange: (v: unknown) => void }) {
-  const [text, setText] = useState(formatDefault(arg.defaultValue, arg.type))
+  const [typed, setTyped] = useState('')
+  // The value is another one after a change was undone, or after an argument further up was removed.
+  const current = JSON.stringify(parseDefault(typed, arg.type)) === JSON.stringify(arg.defaultValue ?? undefined)
+  const text = current ? typed : formatDefault(arg.defaultValue, arg.type)
   return (
     <TextInput
       label="Default value"
@@ -662,7 +698,7 @@ function DefaultValueInput({ arg, readOnly, onChange }: { arg: Argument; readOnl
       value={text}
       readOnly={readOnly}
       onChange={(e) => {
-        setText(e.currentTarget.value)
+        setTyped(e.currentTarget.value)
         onChange(parseDefault(e.currentTarget.value, arg.type))
       }}
       styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
@@ -729,12 +765,12 @@ export function WorkflowProperties({
                 <Group grow gap="xs">
                   <TextInput label="Name" size="xs" value={a.name} readOnly={readOnly} onChange={(e) => update({ name: e.currentTarget.value })} />
                   <Select label="Direction" size="xs" data={['IN', 'OUT']} value={a.direction} allowDeselect={false} readOnly={readOnly} onChange={(v) => update({ direction: (v ?? 'IN') as 'IN' | 'OUT', defaultValue: undefined, constraint: undefined })} />
-                  {typeSelect(a.type, (type) => update({ type }))}
+                  {typeSelect(a.type, (type) => update({ type, defaultValue: parseDefault(formatDefault(a.defaultValue, a.type), type) }))}
                 </Group>
                 <Checkbox size="xs" label="Required" checked={a.required} disabled={readOnly} onChange={(e) => update({ required: e.currentTarget.checked })} />
                 {a.direction === 'IN' && (
                   <>
-                    <DefaultValueInput key={`${a.type}`} arg={a} readOnly={readOnly} onChange={(defaultValue) => update({ defaultValue })} />
+                    <DefaultValueInput arg={a} readOnly={readOnly} onChange={(defaultValue) => update({ defaultValue })} />
                     <ExpressionInput
                       label="Constraint"
                       description="Optional boolean expression on value, for example value > 0.0."

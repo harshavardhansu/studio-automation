@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from studio.identity import AccessControl, Permission
 from studio.insights.internal.assumptions import AssumptionService, BusinessCaseView, RatesView
@@ -16,6 +16,7 @@ from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, forbidden
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.zones import time_zone
 
 MAX_DAYS = 400
 MONTH = 30.4375  # days
@@ -223,10 +224,7 @@ class FigureService:
             raise forbidden("You do not have the 'insight:read' permission.")
         if q.last_day < q.first_day or (q.last_day - q.first_day).days >= MAX_DAYS:
             raise bad_request(f"Choose a period of 1 to {MAX_DAYS} days.")
-        try:
-            tz = ZoneInfo(q.time_zone)
-        except (ZoneInfoNotFoundError, ValueError):
-            raise bad_request(f"Unknown time zone: {q.time_zone}") from None
+        tz = time_zone(q.time_zone)
         days = (q.last_day - q.first_day).days + 1
         params: dict[str, Any] = {
             "t": TenantContext.require(), "first": datetime.combine(q.first_day, time(), tz),

@@ -6,14 +6,13 @@ import io
 import re
 import zipfile
 from collections.abc import Iterable, Iterator
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
 import openpyxl
 from openpyxl.cell.cell import Cell
 from openpyxl.utils import column_index_from_string, get_column_letter
-from openpyxl.utils.exceptions import InvalidFileException
 
 from studio_worker.connectors.sdk import ConnectorError
 
@@ -29,12 +28,24 @@ def is_csv(name: str) -> bool:
     return name.lower().endswith((".csv", ".txt", ".tsv"))
 
 
+@contextmanager
+def _readable(name: str) -> Iterator[None]:
+    """Damaged workbooks make zipfile and openpyxl fail in many different ways."""
+    try:
+        yield
+    except ConnectorError:
+        raise
+    except Exception as e:
+        raise ConnectorError("InvalidFile", f"'{name}' cannot be read as an Excel file: "
+                             f"{str(e)[:200] or type(e).__name__}") from None
+
+
 def check_excel(content: bytes, name: str, writing: bool = False) -> None:
     """Refuses files that are not Excel workbooks, unpack to too much, or could not be written without loss."""
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             parts = archive.infolist()
-    except (zipfile.BadZipFile, ValueError):
+    except (zipfile.BadZipFile, ValueError, NotImplementedError):
         raise ConnectorError("InvalidFile", f"'{name}' is not an Excel file (.xlsx). Older .xls files and files with a "
                              "password cannot be used.") from None
     if sum(p.file_size for p in parts) > MAX_UNPACKED:
@@ -47,10 +58,8 @@ def check_excel(content: bytes, name: str, writing: bool = False) -> None:
 
 
 def _open(content: bytes, name: str, **options: Any) -> Any:
-    try:
+    with _readable(name):
         return openpyxl.load_workbook(io.BytesIO(content), **options)
-    except (InvalidFileException, KeyError, ValueError, TypeError, zipfile.BadZipFile, SyntaxError) as e:
-        raise ConnectorError("InvalidFile", f"'{name}' cannot be read as an Excel file: {str(e)[:200]}") from None
 
 
 def _sheet(workbook: Any, name: str, file: str) -> Any:
@@ -105,12 +114,13 @@ def read_table(content: bytes, name: str, sheet: str, header: bool, addresses: b
             found = _sheet(workbook, sheet, name)
             sheets, grid = list(workbook.sheetnames), []
             total = 0
-            for line in found.iter_rows():
-                grid.append([(value(c.value), shown(c.value, c.number_format) if c.value is not None else "")
-                             for c in line])
-                total += len(line)
-                if total > MAX_CELLS:
-                    raise ConnectorError("InvalidFile", f"The sheet has more than {MAX_CELLS} cells.")
+            with _readable(name):  # the cells are unpacked only now
+                for line in found.iter_rows():
+                    grid.append([(value(c.value), shown(c.value, c.number_format) if c.value is not None else "")
+                                 for c in line])
+                    total += len(line)
+                    if total > MAX_CELLS:
+                        raise ConnectorError("InvalidFile", f"The sheet has more than {MAX_CELLS} cells.")
         finally:
             workbook.close()
     while grid and all(raw in (None, "") for raw, _ in grid[-1]):

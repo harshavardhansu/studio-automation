@@ -30,6 +30,10 @@ class InvalidToken(Exception):
     pass
 
 
+class ProviderUnusable(Exception):
+    """The identity provider cannot be reached, or does not answer as expected: a maintenance page, for example."""
+
+
 class SigningKeys:
     """The keys the identity provider signs with.
 
@@ -84,14 +88,17 @@ class SigningKeys:
 
     def _published(self) -> dict[str, Any]:
         # The issuer is contacted on first use, so the platform starts even if it is still down.
-        metadata = httpx.get(f"{self._discovery}/.well-known/openid-configuration", timeout=5)
-        metadata.raise_for_status()
-        if metadata.json().get("issuer") != self._issuer:
-            raise RuntimeError("The identity provider reports a different issuer than configured")
-        published = httpx.get(metadata.json()["jwks_uri"], timeout=5)
-        published.raise_for_status()
-        return {k.key_id: k.key for k in jwt.PyJWKSet.from_dict(published.json()).keys
-                if k.key_id and k.public_key_use in (None, "sig")}
+        try:
+            metadata = httpx.get(f"{self._discovery}/.well-known/openid-configuration", timeout=5)
+            metadata.raise_for_status()
+            if metadata.json().get("issuer") != self._issuer:
+                raise ProviderUnusable("It reports a different issuer than configured")
+            published = httpx.get(metadata.json()["jwks_uri"], timeout=5)
+            published.raise_for_status()
+            return {k.key_id: k.key for k in jwt.PyJWKSet.from_dict(published.json()).keys
+                    if k.key_id and k.public_key_use in (None, "sig")}
+        except (httpx.HTTPError, jwt.PyJWTError, ValueError, LookupError, TypeError, AttributeError) as e:
+            raise ProviderUnusable(f"{type(e).__name__}: {e}") from e
 
 
 class TokenVerifier:
@@ -142,8 +149,8 @@ class AuthenticationMiddleware:
                     log.info("Rejected an access token: %s", e)
                     await _unauthenticated('Bearer error="invalid_token"')(scope, receive, send)
                     return
-                except httpx.HTTPError as e:
-                    log.error("The identity provider is unreachable: %s", e)
+                except (ProviderUnusable, httpx.HTTPError) as e:
+                    log.error("The identity provider cannot be used: %s", e)
                     await problem(503, "identity-provider-unavailable", "Identity provider unavailable",
                                   "Sign-in cannot be checked right now. Try again shortly.")(scope, receive, send)
                     return

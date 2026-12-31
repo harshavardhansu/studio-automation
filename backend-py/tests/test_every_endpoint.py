@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from studio.secrets.internal.vault import VaultSecretStore
-from tests.conftest import AUTOMATION_DEVELOPER, PLATFORM_ADMIN, TENANT_ADMINISTRATOR, Api, Studio, bearer
+from tests.conftest import AUTOMATION_DEVELOPER, PLATFORM_ADMIN, TENANT_ADMINISTRATOR, Api, Studio, Tenant, bearer
 from tests.test_credentials import store, vault  # noqa: F401 - fixtures
 from tests.test_documents import kind, upload
 from tests.test_resilience import waiting
@@ -96,6 +96,31 @@ def endpoints(api: Api) -> list[Endpoint]:
              for path, methods in description["paths"].items() for method, details in methods.items()]
     assert len(found) > 200
     return found
+
+
+def test_the_description_names_every_part_of_an_address(api: Api) -> None:
+    """Clients can be generated from the description only if it explains each {name} in a path."""
+    for path, methods in api.client.get("/api/openapi.json").json()["paths"].items():
+        for method, details in methods.items():
+            described = {p["name"] for p in details.get("parameters", []) if p["in"] == "path"}
+            assert described == set(re.findall(r"\{(\w+)\}", path)), f"{method} {path}"
+
+
+def test_refusals_look_as_described(tenant: Tenant) -> None:
+    description = tenant.api.client.get("/api/openapi.json").json()
+    for path, methods in description["paths"].items():
+        for method, details in methods.items():
+            assert "4XX" in details["responses"] and "422" not in details["responses"], f"{method} {path}"
+    problem = description["components"]["schemas"]["Refusal"]
+    entry = problem["properties"]["errors"]["items"]["properties"]
+    for path, body, status in (("/groups", {}, 400), ("/groups", {"name": "x" * 5000}, 400), ("/nothing", {}, 404),
+                               ("/roles", {"name": "R", "permissions": ["no:such"]}, 400)):
+        r = tenant.api.client.post(tenant.path(path), json=body, headers=bearer(tenant.admin))
+        answer = r.json()
+        assert (r.status_code, answer["status"], r.headers["content-type"]) == (
+            status, status, "application/problem+json")
+        assert set(problem["required"]) <= set(answer) <= set(problem["properties"])
+        assert all(set(e) == set(entry) for e in answer.get("errors", []))
 
 
 def objects(studio: Studio) -> dict[str, str]:

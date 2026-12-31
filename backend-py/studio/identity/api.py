@@ -135,6 +135,9 @@ class MemberDirectory(Protocol):
     """Authorization facts about any member of the current tenant, for work done on someone's
     behalf without a request from them: scheduled runs and approvals."""
 
+    def tenant_suspended(self) -> bool:
+        """Members of a suspended tenant have no access, so they cannot stop anything either."""
+
     def active_member_email(self, user_id: UUID) -> str | None: ...
 
     def has(self, user_id: UUID, permission: Permission, workspace_id: UUID | None) -> bool: ...

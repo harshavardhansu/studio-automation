@@ -13,7 +13,7 @@ const severityColor = { INFO: 'blue', WARNING: 'orange', CRITICAL: 'red' } as co
 
 /** The page a message is about. */
 function target(tenantId: string, n: Notification): string | null {
-  const paths: Record<string, string> = { execution: `executions/${n.resourceId}`, release: `releases?status=ALL&release=${n.resourceId}`, alert: 'monitoring', connection: 'connections' }
+  const paths: Record<string, string> = { approval: 'approvals', review: `reviews/${n.resourceId}`, execution: `executions/${n.resourceId}`, release: `releases?status=ALL&release=${n.resourceId}`, alert: 'monitoring', connection: 'connections' }
   return n.resourceType && paths[n.resourceType] ? `/t/${tenantId}/${paths[n.resourceType]}` : null
 }
 
@@ -70,7 +70,7 @@ export function NotificationsPage() {
           ) : (
             <Stack gap="sm">
               {result.items.map((n) => (
-                <Card key={n.id} withBorder padding="md" style={{ opacity: n.readAt ? 0.7 : 1 }}>
+                <Card key={n.id} withBorder padding="md" bg={n.readAt ? 'transparent' : undefined}>
                   <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Stack gap={4}>
                       <Group gap="xs">
@@ -93,7 +93,7 @@ export function NotificationsPage() {
                       </Text>
                     </Stack>
                     {!n.readAt && (
-                      <Button size="xs" variant="subtle" onClick={() => markRead.mutate(n.id)}>
+                      <Button size="xs" variant="subtle" style={{ flexShrink: 0 }} onClick={() => markRead.mutate(n.id)}>
                         Mark read
                       </Button>
                     )}

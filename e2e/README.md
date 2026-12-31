@@ -4,6 +4,7 @@ They install the **production composition** of `deploy/` on this machine with th
 
 ```bash
 # With the worker's environment (Windows paths; on Linux .venv/bin/python). Needs Docker, Chrome and bash.
+(cd frontend && npm ci)   # once: the rules for screen readers
 cd worker-py && .venv/Scripts/python -m pytest -s ../e2e
 ```
 

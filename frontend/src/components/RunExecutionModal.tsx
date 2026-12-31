@@ -1,4 +1,4 @@
-import { Alert, Button, Group, JsonInput, Modal, NumberInput, Select, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -6,24 +6,13 @@ import { useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
 import type { ExecutionPolicy } from '../api/governance'
 import type { AutomationVersion, Environment, Execution } from '../api/types'
+import type { Argument } from '../studio/types'
+import { Row } from './common'
 import { useActionMutation } from './helpers'
+import { InputFields } from './InputFields'
+import { useInputs } from './inputs'
 
-type Argument = { name: string; direction: 'IN' | 'OUT' | 'IN_OUT'; type: string; required: boolean; defaultValue?: string }
 type VersionDetail = AutomationVersion & { definition: { arguments?: Argument[] } | null }
-
-/** A starting value for each input argument, so the JSON editor shows what the workflow expects. */
-function template(args: Argument[]): string {
-  const example: Record<string, unknown> = {}
-  for (const a of args.filter((x) => x.direction !== 'OUT')) {
-    example[a.name] =
-      a.type === 'INTEGER' || a.type === 'NUMBER' ? 0
-      : a.type === 'BOOLEAN' ? false
-      : a.type === 'LIST' ? []
-      : a.type === 'OBJECT' ? {}
-      : ''
-  }
-  return JSON.stringify(example, null, 2)
-}
 
 /** Starts an execution of a published version: version, environment, inputs and priority. */
 export function RunExecutionModal({
@@ -32,12 +21,15 @@ export function RunExecutionModal({
   automationName,
   opened,
   onClose,
+  like,
 }: {
   tenantId: string
   automationId: string
   automationName: string
   opened: boolean
   onClose: () => void
+  /** An earlier execution whose choices and inputs are filled in. */
+  like?: Execution
 }) {
   const api = useApi()
   const navigate = useNavigate()
@@ -64,10 +56,10 @@ export function RunExecutionModal({
   )
   const [chosenVersionId, setVersionId] = useState<string | null>(null)
   const latest = runnable.length > 0 ? runnable.reduce((a, b) => (a.versionNumber > b.versionNumber ? a : b)).id : null
-  const versionId = chosenVersionId ?? latest
-  const [environmentId, setEnvironmentId] = useState<string | null>(null)
-  const [editedInputs, setInputs] = useState<{ versionId: string | null; text: string } | null>(null)
-  const [priority, setPriority] = useState<number | string>(50)
+  const same = runnable.find((v) => v.versionNumber === like?.versionNumber)?.id
+  const versionId = chosenVersionId ?? same ?? latest
+  const [environmentId, setEnvironmentId] = useState(like?.environmentId ?? null)
+  const [priority, setPriority] = useState<number | string>(like?.priority ?? 50)
   // One key per attempt: a double click or a retried request starts one execution.
   const idempotencyKey = useRef(crypto.randomUUID())
 
@@ -76,30 +68,15 @@ export function RunExecutionModal({
     queryFn: () => api.get<VersionDetail>(tenantApi(tenantId, `/automations/${automationId}/versions/${versionId}`)),
     enabled: opened && !!versionId,
   })
-  const args = version.data?.definition?.arguments ?? []
-  const inputArgs = args.filter((a) => a.direction !== 'OUT')
-
-  // The editor starts from the selected version's input template until the user edits it.
-  const inputs =
-    editedInputs && editedInputs.versionId === versionId ? editedInputs.text : template(version.data?.definition?.arguments ?? [])
-
-  let parsed: Record<string, unknown> | null = null
-  let parseError: string | null = null
-  try {
-    const value: unknown = JSON.parse(inputs || '{}')
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) parseError = 'Inputs must be a JSON object.'
-    else parsed = value as Record<string, unknown>
-  } catch {
-    parseError = 'Inputs are not valid JSON.'
-  }
+  const inputs = useInputs(version.data?.definition?.arguments ?? [], null, like?.inputs ?? {})
 
   const start = useActionMutation({
-    action: () =>
+    action: (collected: Record<string, unknown>) =>
       api.postWithHeaders<Execution>(tenantApi(tenantId, '/executions'), {
         automationId,
         versionNumber: runnable.find((v) => v.id === versionId)?.versionNumber,
         environmentId,
-        inputs: parsed,
+        inputs: collected,
         priority: typeof priority === 'number' ? priority : 50,
       }, { 'Idempotency-Key': idempotencyKey.current }),
     invalidate: [['tenant', tenantId, 'executions']],
@@ -111,13 +88,18 @@ export function RunExecutionModal({
     },
   })
 
+  const run = () => {
+    const collected = inputs.collect()
+    if (collected) start.mutate(collected)
+  }
+
   return (
     <Modal opened={opened} onClose={onClose} title={`Run ${automationName}`} size="lg">
       <Stack>
         {versions.data && runnable.length === 0 && (
           <Alert color="orange">This automation has no published version with a workflow. Publish one in the Studio first.</Alert>
         )}
-        <Group grow align="flex-start">
+        <Row>
           <Select
             label="Version"
             data={runnable.map((v) => ({ value: v.id, label: `v${v.versionNumber}${v.changeNotes ? ` · ${v.changeNotes}` : ''}` }))}
@@ -135,22 +117,8 @@ export function RunExecutionModal({
             clearable
           />
           <NumberInput label="Priority" min={0} max={100} value={priority} onChange={setPriority} />
-        </Group>
-        <JsonInput
-          label="Inputs"
-          description={
-            inputArgs.length === 0
-              ? 'This workflow takes no inputs.'
-              : inputArgs.map((a) => `${a.name}: ${a.type}${a.required ? ' (required)' : ''}`).join(' · ')
-          }
-          value={inputs}
-          onChange={(text) => setInputs({ versionId, text })}
-          autosize
-          minRows={4}
-          maxRows={16}
-          formatOnBlur
-          error={parseError}
-        />
+        </Row>
+        {version.data && <InputFields state={inputs} />}
         <Text size="xs" c="dimmed">
           The execution runs with your permissions. Inputs are checked before it is queued; invalid inputs fail it at once with the
           reasons.
@@ -159,7 +127,7 @@ export function RunExecutionModal({
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => start.mutate(undefined)} loading={start.isPending} disabled={!versionId || !!parseError || (required && !environmentId)}>
+          <Button onClick={run} loading={start.isPending} disabled={!version.data || inputs.wrong || (required && !environmentId)}>
             Run
           </Button>
         </Group>

@@ -2,6 +2,7 @@ import { Button, Checkbox, Chip, Group, Modal, NumberInput, Select, Stack, Text,
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/client'
+import { Row } from './common'
 import { tenantApi } from '../api/hooks'
 import type { ServiceLevel, ServiceLevelInput } from '../api/operations'
 import type { Automation, Environment, Page } from '../api/types'
@@ -45,7 +46,7 @@ export function ServiceLevelModal({ tenantId, level, onClose }: { tenantId: stri
   return (
     <Modal opened onClose={onClose} title={level ? 'Change service level' : 'New service level'} size="lg">
       <Stack>
-        <Group grow align="flex-start">
+        <Row>
           <Select label="Automation" data={(automations.data?.items ?? []).map((a) => ({ value: a.id, label: a.name }))} value={values.automationId || null} onChange={(id) => id && change({ automationId: id })} searchable required />
           <Select
             label="Environment"
@@ -55,11 +56,11 @@ export function ServiceLevelModal({ tenantId, level, onClose }: { tenantId: stri
             onChange={(environmentId) => change({ environmentId })}
             clearable
           />
-        </Group>
-        <Group grow align="flex-start">
+        </Row>
+        <Row onPhones={2}>
           <NumberInput label="Done within (minutes)" description="From the request to the successful end" min={1} max={43200} value={values.maxMinutes} onChange={(v) => change({ maxMinutes: Number(v) || 0 })} />
           <NumberInput label="For how many percent" description="Of all executions that were not cancelled" min={1} max={100} value={values.targetPercent} onChange={(v) => change({ targetPercent: Number(v) || 0 })} />
-        </Group>
+        </Row>
         <Checkbox
           label="It also has to be done until a certain time of day"
           checked={values.dueTime !== null}

@@ -54,4 +54,5 @@ Search over everything, a view of security events, export as CSV or with all fie
 
 - A tenant with a single person cannot approve releases. It has to leave them off or add a second person.
 - Running executions continue when a release is withdrawn or an environment is stopped.
+- A suspended tenant is like one whose environments are all stopped: nothing new starts, work items wait, and running executions come to their end. Its members have no access, so they could not stop anything themselves.
 - Whoever owns the database can still change everything, including the remembered end of the audit history. Only copies outside the platform protect against that. The export with checksums is meant for them.

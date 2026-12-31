@@ -18,7 +18,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { categoryColors, connect, connectionId, DRAG_TYPE, fallbackPosition, moveNode, nodeSummary, portsOf, removeConnections, removeNodes } from './model'
+import { categoryColors, connect, connectionId, DRAG_TYPE, fallbackPosition, FIT, moveNode, nodeSummary, portsOf, removeConnections, removeNodes } from './model'
 import type { ActivitySpec, StepStatus, ValidationIssue, WorkflowDefinition, WorkflowNode } from './types'
 import './studio.css'
 
@@ -182,6 +182,8 @@ type CanvasProps = {
   readOnly: boolean
   selectedNodeId: string | null
   onSelectNode: (id: string | null) => void
+  /** With the keyboard: the focus moves on to the properties. */
+  onOpenNode: (id: string) => void
   onUpdate: (change: (definition: WorkflowDefinition) => WorkflowDefinition) => void
   onAddActivity: (type: string, position: { x: number; y: number }) => void
 }
@@ -191,7 +193,7 @@ type CanvasProps = {
  * state; everything that is part of the workflow (nodes, configuration, connections, layout)
  * lives in the definition and is written back through onUpdate.
  */
-export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate, onAddActivity }: CanvasProps) {
+export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onOpenNode, onUpdate, onAddActivity }: CanvasProps) {
   const { definition, specs } = view
   const flow = useReactFlow()
   const byId = useMemo(() => new Map(definition.nodes.map((n) => [n.id, n])), [definition.nodes])
@@ -214,7 +216,7 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
   useEffect(() => {
     if (!nodesInitialized || fitted.current) return
     fitted.current = true
-    void flow.fitView({ padding: 0.2, maxZoom: 1, nodes: selectedNodeId ? [{ id: selectedNodeId }] : undefined })
+    void flow.fitView({ ...FIT, nodes: selectedNodeId ? [{ id: selectedNodeId }] : undefined })
   }, [nodesInitialized, flow, selectedNodeId])
 
   // Bring React Flow's nodes in line with the definition (added, removed or moved from outside).
@@ -309,6 +311,12 @@ export function Canvas({ view, readOnly, selectedNodeId, onSelectNode, onUpdate,
         }}
         isValidConnection={isValidConnection}
         onNodeClick={(_event, node) => onSelectNode(node.id)}
+        // React Flow marks a node when Enter is pressed on it, but does not report it as a click.
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id')
+          if (id) onOpenNode(id)
+        }}
         onPaneClick={() => onSelectNode(null)}
         onDragOver={(event) => {
           if (readOnly) return

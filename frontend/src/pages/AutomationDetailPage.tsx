@@ -1,4 +1,4 @@
-import { Anchor, Badge, Breadcrumbs, Button, Card, Modal, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Breadcrumbs, Button, Card, Modal, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
 import { IconPlayerPlay, IconSitemap } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -7,8 +7,8 @@ import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Automation, AutomationVersion, Execution, Member, Page } from '../api/types'
 import { AutomationForm, type AutomationFormValues } from '../components/AutomationForm'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
-import { formatDateTime, useActionMutation } from '../components/helpers'
+import { ButtonsHead, EmptyState, OwnWord, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
+import { formatDateTime, many, useActionMutation } from '../components/helpers'
 import { ReleasesPanel } from '../components/releases'
 import { RunExecutionModal } from '../components/RunExecutionModal'
 import { TriggersPanel } from '../components/TriggersPanel'
@@ -71,7 +71,7 @@ export function AutomationDetailPage() {
   })
 
   return (
-    <QueryState query={automation}>
+    <QueryState query={automation} page="Automation">
       {(a) => {
         const canManage = permissions.can('automation:manage', a.workspaceId)
         return (
@@ -121,9 +121,9 @@ export function AutomationDetailPage() {
                     {a.tags.length === 0
                       ? '—'
                       : a.tags.map((tag) => (
-                          <Badge key={tag} size="sm" variant="outline" mr={4}>
+                          <OwnWord key={tag} size="sm" mr={4}>
                             {tag}
-                          </Badge>
+                          </OwnWord>
                         ))}
                   </Field>
                   <Field label="Created">{formatDateTime(a.createdAt)}</Field>
@@ -137,7 +137,7 @@ export function AutomationDetailPage() {
               </Card>
 
               <div>
-                <Title order={4} mb="sm">
+                <Title order={2} size="h4" mb="sm">
                   Versions
                 </Title>
                 <QueryState query={versions}>
@@ -145,59 +145,57 @@ export function AutomationDetailPage() {
                     items.length === 0 ? (
                       <EmptyState>No versions yet. Design the workflow in the Studio and publish it.</EmptyState>
                     ) : (
-                      <Table.ScrollContainer minWidth={600}>
-                        <Table striped>
-                          <Table.Thead>
-                            <Table.Tr>
-                              <Table.Th>Version</Table.Th>
-                              <Table.Th>Status</Table.Th>
-                              <Table.Th>Change notes</Table.Th>
-                              <Table.Th>Created</Table.Th>
-                              <Table.Th />
-                            </Table.Tr>
-                          </Table.Thead>
-                          <Table.Tbody>
-                            {items.map((v) => (
-                              <Table.Tr key={v.id}>
-                                <Table.Td>
-                                  {v.definitionHash ? (
-                                    <Anchor component={Link} to={`/t/${tenantId}/automations/${a.id}/studio?version=${v.id}`} size="sm">
-                                      v{v.versionNumber}
-                                    </Anchor>
-                                  ) : (
-                                    <Text size="sm" title="Registered before workflow definitions existed">
-                                      v{v.versionNumber}
-                                    </Text>
-                                  )}
-                                </Table.Td>
-                                <Table.Td>
-                                  <StatusBadge value={v.status} />
-                                </Table.Td>
-                                <Table.Td>{v.changeNotes || '—'}</Table.Td>
-                                <Table.Td>
-                                  <Text size="sm">{formatDateTime(v.createdAt)}</Text>
-                                  <Text size="xs" c="dimmed">
-                                    {v.createdByEmail}
+                      <WideTable minWidth={600} striped>
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th>Version</Table.Th>
+                            <Table.Th>Status</Table.Th>
+                            <Table.Th>Change notes</Table.Th>
+                            <Table.Th>Created</Table.Th>
+                            <ButtonsHead />
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {items.map((v) => (
+                            <Table.Tr key={v.id}>
+                              <Table.Td>
+                                {v.definitionHash ? (
+                                  <Anchor component={Link} to={`/t/${tenantId}/automations/${a.id}/studio?version=${v.id}`} size="sm">
+                                    v{v.versionNumber}
+                                  </Anchor>
+                                ) : (
+                                  <Text size="sm" title="Registered before workflow definitions existed">
+                                    v{v.versionNumber}
                                   </Text>
-                                </Table.Td>
-                                <Table.Td>
-                                  {canManage && v.status !== 'RETIRED' && (
-                                    <Button
-                                      size="xs"
-                                      variant="subtle"
-                                      color="red"
-                                      loading={retire.isPending && retire.variables === v.id}
-                                      onClick={() => retire.mutate(v.id)}
-                                    >
-                                      Retire
-                                    </Button>
-                                  )}
-                                </Table.Td>
-                              </Table.Tr>
-                            ))}
-                          </Table.Tbody>
-                        </Table>
-                      </Table.ScrollContainer>
+                                )}
+                              </Table.Td>
+                              <Table.Td>
+                                <StatusBadge value={v.status} />
+                              </Table.Td>
+                              <Table.Td>{v.changeNotes || '—'}</Table.Td>
+                              <Table.Td>
+                                <Text size="sm">{formatDateTime(v.createdAt)}</Text>
+                                <Text size="xs" c="dimmed">
+                                  {v.createdByEmail}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                {canManage && v.status !== 'RETIRED' && (
+                                  <Button
+                                    size="xs"
+                                    variant="subtle"
+                                    color="red"
+                                    loading={retire.isPending && retire.variables === v.id}
+                                    onClick={() => retire.mutate(v.id)}
+                                  >
+                                    Retire
+                                  </Button>
+                                )}
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </WideTable>
                     )
                   }
                 </QueryState>
@@ -211,7 +209,7 @@ export function AutomationDetailPage() {
               />
               {permissions.can('execution:read', a.workspaceId) && (
                 <div>
-                  <Title order={4} mb="sm">
+                  <Title order={2} size="h4" mb="sm">
                     Recent executions
                   </Title>
                   <QueryState query={executions}>
@@ -223,7 +221,7 @@ export function AutomationDetailPage() {
                           <ExecutionTable tenantId={tenantId} items={p.items} showAutomation={false} />
                           {p.totalItems > p.items.length && (
                             <Anchor component={Link} to={`/t/${tenantId}/executions?automationId=${a.id}`} size="sm">
-                              All {p.totalItems} executions
+                              All {many(p.totalItems, 'execution')}
                             </Anchor>
                           )}
                         </>

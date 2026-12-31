@@ -174,6 +174,8 @@ def test_days_follow_the_time_zone_and_tables_can_be_exported(studio: Studio) ->
     # Browsers still use this old name, and not every database knows it.
     assert days("Asia/Calcutta") == {"2026-11-02": 1}
     assert days("America/New_York") == {"2026-11-01": 1}  # a day of 25 hours
+    for unknown in ("Mars/Base", "America", "x" * 300, "a%0Ab"):  # the second is a folder of the time zone database
+        s.get(f"/insights?from=2026-11-01&to=2026-11-03&timeZone={unknown}", 400)
     r = s.api.client.get(s.path("/insights/export?what=automations&from=2026-11-01&to=2026-11-03"),
                          headers=bearer(s.admin))
     assert 'filename="automations-2026-11-01-2026-11-03.csv"' in r.headers["content-disposition"]

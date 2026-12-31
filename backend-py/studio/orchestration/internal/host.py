@@ -51,6 +51,7 @@ class DurableHost:
         self._services = services
         self._requested: set[str] = set()
         self.new_approvals: list[UUID] = []
+        self.closed: list[UUID] = []
         self._waits = {row["wait_key"]: Wait(**row) for row in db.all("""
             select id, wait_key, kind, status, due_at, resolution from execution_wait
              where tenant_id = :t and execution_id = :e""", t=execution.tenant_id, e=execution.id)}
@@ -75,6 +76,7 @@ class DurableHost:
             self._db.execute("""
                 update execution_wait set status = 'RESOLVED', resolution = cast(:r as jsonb), resolved_at = :now
                  where id = :id and status = 'PENDING'""", r=jsonb(wait.resolution), now=self._now, id=wait.id)
+            self.closed.append(wait.id)
         return wait.resolution
 
     def release(self, key: str) -> None:
@@ -128,6 +130,7 @@ class DurableHost:
     def _cancel(self, wait: Wait) -> None:
         self._db.execute("update execution_wait set status = 'CANCELLED' where id = :id and status = 'PENDING'",
                          id=wait.id)
+        self.closed.append(wait.id)
         wait.status = "CANCELLED"
         if wait.kind == "WORKER":
             worker_waits.cancel_for_wait(self._db, self._execution.id, wait.wait_key, self._now)

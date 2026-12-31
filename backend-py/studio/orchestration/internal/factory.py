@@ -29,6 +29,7 @@ from studio.shared.db import Database
 from studio.shared.errors import bad_request
 from studio.workflow import (
     ACTIVITIES,
+    DataType,
     Node,
     WorkflowDefinition,
     check_inputs,
@@ -177,6 +178,18 @@ class ExecutionFactory:
             problems.append(failure.message)
         return problems
 
+    def refused_inputs(self, version: WorkflowVersion, inputs: dict[str, Any], environment_id: UUID | None,
+                       later: str | None, takes_a_result: bool = False) -> str | None:
+        """Why a version would refuse these inputs. ``later``: the argument whose value exists only when the run
+        starts: an item of a queue, or the result of another automation. What else is missing, such as a setting, can
+        still be added before the first run."""
+        definition = read_definition(version.definition)
+        for a in definition.inputs:
+            if takes_a_result and a.name == later and a.type not in (DataType.OBJECT, DataType.ANY):
+                return f"'{a.name}' cannot take a result: it is {a.type.describe()}."
+        failure = check_inputs(definition, inputs, self.environment({}), environment_id, later)
+        return failure.message if failure and failure.code == "InvalidInput" else None
+
     def full(self) -> str | None:
         """Why the tenant cannot start more executions now: a trigger or a program that starts too many must not
         slow down everybody (ADR-0020)."""
@@ -186,16 +199,24 @@ class ExecutionFactory:
         return f"{self._most_open} executions are open already. New ones can start when some of them have ended." \
             if opened >= self._most_open else None
 
+    def stopped(self, environment_id: UUID | None) -> str | None:
+        """Why nothing new may start now, whatever it is. What runs already comes to its end."""
+        if self._members.tenant_suspended():
+            return "This tenant is suspended."
+        place = self._directory.environment(environment_id) if environment_id else None
+        return f"New executions are stopped in '{place.name}': {place.stopped_reason}" if place and place.stopped \
+            else None
+
     def blocked(self, automation: AutomationRef, version_number: int, environment_id: UUID | None,
                 runner: UUID | None) -> str | None:
         """Why the rules for environments (ADR-0017) do not let this version run now. The workflows it calls
         have fixed versions, so its release covers them."""
+        if stopped := self.stopped(environment_id):
+            return stopped
         place = self._directory.environment(environment_id) if environment_id else None
         if place is None:
             return "Every execution needs an environment here. Choose one." if environment_id is None \
                 and self._directory.environment_required() else None
-        if place.stopped:
-            return f"New executions are stopped in '{place.name}': {place.stopped_reason}"
         if place.runner_role_ids and not (runner and any(
                 self._members.holds_role(runner, role, automation.workspace_id) for role in place.runner_role_ids)):
             return f"Only members with certain roles may run automations in '{place.name}'."

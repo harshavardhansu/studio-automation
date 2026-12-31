@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Anchor,
   Badge,
@@ -18,11 +19,13 @@ import {
   Text,
   Textarea,
   Tooltip,
+  VisuallyHidden,
 } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import {
   IconArrowBackUp,
+  IconArrowForwardUp,
   IconChevronDown,
   IconDeviceFloppy,
   IconDownload,
@@ -36,16 +39,22 @@ import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError, errorMessage, useApi } from '../api/client'
-import { tenantApi, useAccess, useTenantId } from '../api/hooks'
+import { tenantApi, useAccess, useMe, useTenantId } from '../api/hooks'
 import type { Automation, AutomationVersion, Role } from '../api/types'
-import { StatusBadge } from '../components/common'
-import { formatDateTime } from '../components/helpers'
+import { signingIn } from '../auth/session'
+import { PageHeader, StatusBadge } from '../components/common'
+import { formatDateTime, many } from '../components/helpers'
 import { AdvicePanel, DraftModal } from './AssistantPanels'
+import { forget, keep, toGoOnWith } from './unsaved'
+import { useTooNarrow } from './useTooNarrow'
 import { Canvas, type StudioView } from './Canvas'
 import { DebugPanel } from './DebugPanel'
+import { inText, useHistory } from './history'
 import {
   addNode,
+  FIT,
   issuesByNode,
+  leadTo,
   parseImportedDefinition,
   pruneDanglingPorts,
   removeNodes,
@@ -71,6 +80,21 @@ type LocationState = { loadDefinition?: WorkflowDefinition; loadedFrom?: string 
 export function StudioPage() {
   const [search] = useSearchParams()
   const versionId = search.get('version')
+  const { tenantId, automationId } = useParams()
+  if (useTooNarrow()) {
+    return (
+      <>
+        <PageHeader title="Studio" />
+        <Alert title="The Studio needs a wider screen">
+          Workflows are drawn on a computer, or on a tablet held sideways. Here you can{' '}
+          <Anchor component={Link} to={`/t/${tenantId}/automations/${automationId}`} inherit>
+            look at this automation and start it
+          </Anchor>
+          .
+        </Alert>
+      </>
+    )
+  }
   return (
     <ReactFlowProvider key={versionId ?? 'draft'}>
       <StudioLoader versionId={versionId} />
@@ -131,6 +155,7 @@ function StudioLoader({ versionId }: { versionId: string | null }) {
   const state = location.state as LocationState
   return (
     <Editor
+      key={automationId}
       tenantId={tenantId}
       automation={automation.data}
       catalog={catalog.data}
@@ -175,7 +200,12 @@ function Editor({
   const specs = useMemo(() => new Map<string, ActivitySpec>(catalog.activities.map((a) => [a.type, a])), [catalog])
 
   const initial = version?.definition ?? seedDraft.definition
-  const [definition, setDefinition] = useState<WorkflowDefinition>(imported ?? initial)
+  // What was not saved is still in this tab after a reload or a new sign-in.
+  const userId = useMe().data?.id ?? ''
+  const { key: entry } = useLocation()
+  const [kept] = useState(() => (readOnly ? null : toGoOnWith(userId, automationId, { draft: seedDraft, entry, loaded: !!imported })))
+  const first = kept?.definition ?? imported
+  const { now: definition, change, undo, redo, canUndo, canRedo } = useHistory<WorkflowDefinition>(first ?? initial, first ? initial : undefined)
   const [baseline, setBaseline] = useState<WorkflowDefinition>(initial)
   const [saved, setSaved] = useState(seedDraft.saved)
   const [draftVersion, setDraftVersion] = useState<number | null>(seedDraft.version)
@@ -193,7 +223,9 @@ function Editor({
   const [publishOpen, setPublishOpen] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
   const [drafting, setDrafting] = useState(false)
+  const [choosing, setChoosing] = useState(!!kept?.outdated)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const propertiesRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const dirty = !readOnly && !sameDefinition(definition, baseline)
@@ -202,17 +234,19 @@ function Editor({
   const upToDate = saved && !dirty && draft.latestVersionHash !== null && savedHash === draft.latestVersionHash
 
   useEffect(() => {
-    if (imported) {
+    if (kept) {
+      if (!kept.outdated) notifications.show({ id: 'unsaved', message: 'Your changes that were not saved are back. Undo shows the saved draft.' })
+    } else if (imported) {
       notifications.show({ message: `Loaded ${importedFrom ?? 'the definition'} into the draft. Review and save it.` })
     }
-  }, [imported, importedFrom])
+  }, [kept, imported, importedFrom])
 
   const update = useCallback(
-    (change: (d: WorkflowDefinition) => WorkflowDefinition) => {
+    (make: (d: WorkflowDefinition) => WorkflowDefinition) => {
       if (readOnly) return
-      setDefinition((d) => pruneDanglingPorts(change(d), specs))
+      change((d) => pruneDanglingPorts(make(d), specs))
     },
-    [readOnly, specs],
+    [readOnly, specs, change],
   )
 
   // Live validation by the server, which is the source of truth for what is valid.
@@ -235,6 +269,14 @@ function Editor({
     }
   }, [api, tenantId, automationId, definition, version])
 
+  // Every change is kept at once. While it is not clear which one goes on, what was kept stays as it is.
+  const safe = useRef(false)
+  useEffect(() => {
+    if (readOnly || choosing) return
+    if (dirty) safe.current = keep(userId, automationId, { definition, draftVersion, entry })
+    else forget(userId, automationId)
+  }, [readOnly, choosing, dirty, userId, automationId, definition, draftVersion, entry])
+
   // Warn before leaving with unsaved changes.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -242,7 +284,9 @@ function Editor({
   )
   useEffect(() => {
     if (!dirty) return
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!(signingIn() && safe.current)) event.preventDefault()
+    }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [dirty])
@@ -267,7 +311,7 @@ function Editor({
       const errorCount = result.issues.filter((i) => i.severity === 'ERROR').length
       notifications.show({
         color: errorCount ? 'yellow' : 'green',
-        message: errorCount ? `Draft saved with ${errorCount} validation error(s). Fix them before publishing.` : 'Draft saved',
+        message: errorCount ? `Draft saved with ${many(errorCount, 'validation error')}. Fix that before publishing.` : 'Draft saved',
       })
     },
     onError: (error) =>
@@ -281,6 +325,14 @@ function Editor({
   const canSave = !readOnly && (dirty || !saved) && !save.isPending
   const doSave = () => canSave && save.mutate(definition)
   useHotkeys([['mod+S', () => doSave()]], [])
+  const unlessTyping = (act: () => void) => (event: KeyboardEvent) => {
+    // While a window covers the drawing, nothing changes there.
+    if (inText(event.target) || publishOpen || compareOpen || drafting || choosing) return
+    event.preventDefault()
+    act()
+  }
+  const own = { preventDefault: false }
+  useHotkeys([['mod+Z', unlessTyping(undo), own], ['mod+Y', unlessTyping(redo), own], ['mod+shift+Z', unlessTyping(redo), own]], [])
 
   const exportFile = useMutation({
     mutationFn: () =>
@@ -297,10 +349,10 @@ function Editor({
       if (parsed.schemaVersion !== catalog.schemaVersion) {
         throw new Error(`The file uses schema ${parsed.schemaVersion}; this Studio supports ${catalog.schemaVersion}.`)
       }
-      setDefinition(parsed)
+      change(() => parsed)
       setSelectedNodeId(null)
       setRun(null)
-      setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1 }), 50)
+      setTimeout(() => void flow.fitView(FIT), 50)
       notifications.show({ message: `Imported ${file.name}. Review the problems and save to keep it.` })
     } catch (error) {
       notifications.show({ color: 'red', title: 'Import failed', message: errorMessage(error) })
@@ -361,6 +413,7 @@ function Editor({
     <Stack h="calc(100dvh - 56px - 2 * var(--mantine-spacing-lg))" gap="xs">
       <Group justify="space-between" wrap="nowrap">
         <Stack gap={2} style={{ minWidth: 0 }}>
+          <VisuallyHidden component="h1">{automation.name}: Studio</VisuallyHidden>
           <Breadcrumbs>
             <Anchor component={Link} to={`/t/${tenantId}/automations`} size="sm">
               Automations
@@ -414,8 +467,8 @@ function Editor({
               </>
             )}
             <Badge color={errors.length ? 'red' : 'green'} variant="light" style={{ cursor: 'pointer' }} onClick={() => setBottomTab('problems')}>
-              {errors.length ? `${errors.length} error(s)` : 'Valid'}
-              {warnings ? `, ${warnings} warning(s)` : ''}
+              {errors.length ? many(errors.length, 'error') : 'Valid'}
+              {warnings ? `, ${many(warnings, 'warning')}` : ''}
             </Badge>
           </Group>
         </Stack>
@@ -442,6 +495,19 @@ function Editor({
           ) : (
             !readOnly && (
               <>
+                {/* Never truly disabled: such a button would lose the focus, and then the keys would do nothing. */}
+                <ActionIcon.Group>
+                  <Tooltip label="Undo (Ctrl+Z)">
+                    <ActionIcon variant="default" size={30} aria-label="Undo" data-disabled={!canUndo || undefined} aria-disabled={!canUndo} onClick={undo}>
+                      <IconArrowBackUp size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Tooltip label="Redo (Ctrl+Y)">
+                    <ActionIcon variant="default" size={30} aria-label="Redo" data-disabled={!canRedo || undefined} aria-disabled={!canRedo} onClick={redo}>
+                      <IconArrowForwardUp size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                </ActionIcon.Group>
                 <Button size="xs" leftSection={<IconDeviceFloppy size={14} />} disabled={!canSave} loading={save.isPending} onClick={doSave}>
                   Save
                 </Button>
@@ -529,12 +595,16 @@ function Editor({
             readOnly={readOnly}
             selectedNodeId={selectedNodeId}
             onSelectNode={setSelectedNodeId}
+            onOpenNode={(id) => {
+              setSelectedNodeId(id)
+              setTimeout(() => propertiesRef.current?.focus(), 0)
+            }}
             onUpdate={update}
             onAddActivity={addActivity}
           />
         </div>
         <Box w={360} style={{ borderLeft: '1px solid var(--mantine-color-default-border)', flexShrink: 0 }}>
-          <ScrollArea h="100%" type="auto">
+          <ScrollArea h="100%" type="auto" viewportRef={propertiesRef} viewportProps={{ tabIndex: 0, role: 'region', 'aria-label': 'Properties' }}>
             <Box p="sm">
               {selectedNode ? (
                 <NodeProperties
@@ -555,6 +625,7 @@ function Editor({
                     })
                   }
                   onUpdate={(patch) => update((d) => updateNode(d, selectedNode.id, patch))}
+                  onLead={(port, target) => update((d) => leadTo(d, selectedNode.id, port, target))}
                   onDelete={() => {
                     update((d) => removeNodes(d, [selectedNode.id]))
                     setSelectedNodeId(null)
@@ -575,7 +646,7 @@ function Editor({
       </div>
 
       <Box style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-sm)', flexShrink: 0 }}>
-        <Tabs value={bottomTab} onChange={(v) => setBottomTab(v === bottomTab ? null : v)} keepMounted>
+        <Tabs value={bottomTab} onChange={(v) => setBottomTab(v === bottomTab ? null : v)} keepMounted pos="relative">
           <Tabs.List>
             <Tabs.Tab value="problems">
               Problems{' '}
@@ -596,12 +667,12 @@ function Editor({
                 )}
               </Tabs.Tab>
             )}
-            {bottomTab && (
-              <Button size="compact-xs" variant="subtle" color="gray" ml="auto" mr="xs" my={6} onClick={() => setBottomTab(null)}>
-                Hide
-              </Button>
-            )}
           </Tabs.List>
+          {bottomTab && (
+            <Button size="compact-xs" variant="subtle" color="gray" pos="absolute" top={6} right={10} onClick={() => setBottomTab(null)}>
+              Hide
+            </Button>
+          )}
           <Tabs.Panel value="problems">
             <ScrollArea h={190} type="auto">
               <ProblemsPanel issues={issues} nodeLabel={nodeLabel} onSelect={selectIssueTarget} />
@@ -659,10 +730,10 @@ function Editor({
         tenantId={tenantId}
         automationId={automationId}
         onUse={(drafted) => {
-          setDefinition(drafted)
+          change(() => drafted)
           setSelectedNodeId(null)
           setRun(null)
-          setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1 }), 50)
+          setTimeout(() => void flow.fitView(FIT), 50)
           notifications.show({ message: 'The AI draft is in the editor. Check every step, then save it if you want to keep it.' })
         }}
       />
@@ -674,8 +745,36 @@ function Editor({
             <Button variant="default" onClick={() => blocker.reset?.()}>
               Stay
             </Button>
-            <Button color="red" onClick={() => blocker.proceed?.()}>
+            <Button
+              color="red"
+              onClick={() => {
+                forget(userId, automationId)
+                blocker.proceed?.()
+              }}
+            >
               Discard changes
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+      <Modal opened={choosing} onClose={() => setChoosing(false)} withCloseButton={false} closeOnEscape={false} closeOnClickOutside={false} title="This draft was saved meanwhile">
+        <Stack>
+          <Text size="sm">
+            Your changes that were not saved are still here. But meanwhile somebody saved this draft, or you did in another tab. Which one do you
+            want to go on with? With Undo and Redo you can change your mind, until you save.
+          </Text>
+          <Group justify="flex-end">
+            <Button
+              variant="default"
+              onClick={() => {
+                undo()
+                setChoosing(false)
+              }}
+            >
+              The saved draft
+            </Button>
+            <Button onClick={() => setChoosing(false)} data-autofocus>
+              My changes
             </Button>
           </Group>
         </Stack>
@@ -817,7 +916,7 @@ function CompareModal({ opened, onClose, tenantId, automationId }: { opened: boo
                 ? result.layoutChanged
                   ? 'Only the layout differs; the workflows behave the same.'
                   : 'The two workflows are identical.'
-                : `${result.changes.length} change(s)${result.layoutChanged ? ', and the layout differs' : ''}.`}
+                : `${many(result.changes.length, 'change')}${result.layoutChanged ? ', and the layout differs' : ''}.`}
             </Text>
             {result.changes.length > 0 && (
               <ScrollArea.Autosize mah={420} type="auto">

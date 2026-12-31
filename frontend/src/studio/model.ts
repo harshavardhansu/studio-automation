@@ -15,6 +15,9 @@ import type {
 
 export const MAX_PARALLEL_BRANCHES = 10
 
+/** How a drawing is brought into view: with some room around it. (A plain number would be a margin in pixels.) */
+export const FIT = { padding: '8%', maxZoom: 1 } as const
+
 /** Output ports of a node, including those defined by its configuration (mirrors ActivityCatalog.ports). */
 export function portsOf(node: WorkflowNode, spec: ActivitySpec | undefined): PortSpec[] {
   if (!spec) return []
@@ -135,6 +138,12 @@ export function connect(definition: WorkflowDefinition, connection: Connection):
     (c) => !(c.source === connection.source && c.sourcePort === connection.sourcePort),
   )
   return { ...definition, connections: [...others, connection] }
+}
+
+/** Leads an output port to an activity, or to none. */
+export function leadTo(definition: WorkflowDefinition, source: string, sourcePort: string, target: string | null): WorkflowDefinition {
+  if (target) return connect(definition, { source, sourcePort, target })
+  return removeConnections(definition, (definition.connections ?? []).filter((c) => c.source === source && c.sourcePort === sourcePort).map(connectionId))
 }
 
 export function removeConnections(definition: WorkflowDefinition, ids: string[]): WorkflowDefinition {
@@ -315,6 +324,8 @@ export function nodeSummary(node: WorkflowNode): string {
   }
 }
 
+const TOO_LONG = 'Enter at most 15 digits. A longer number has to be a text.'
+
 /** Converts the text typed for an input into the value sent to the server, by the argument's type. */
 export function parseInput(text: string, arg: Pick<Argument, 'type'>): { value?: unknown; error?: string } {
   if (text.trim() === '') return {}
@@ -322,17 +333,25 @@ export function parseInput(text: string, arg: Pick<Argument, 'type'>): { value?:
     case 'STRING':
       return { value: text }
     case 'INTEGER':
-      return /^-?\d+$/.test(text.trim()) ? { value: Number(text.trim()) } : { error: 'Enter a whole number.' }
+      if (!/^-?\d+$/.test(text.trim())) return { error: 'Enter a whole number.' }
+      // Browsers would round a longer one without a word.
+      return Number.isSafeInteger(Number(text)) ? { value: Number(text) } : { error: TOO_LONG }
     case 'NUMBER':
-      return Number.isFinite(Number(text.trim())) ? { value: Number(text.trim()) } : { error: 'Enter a number.' }
+      if (!Number.isFinite(Number(text))) return { error: 'Enter a number, with a point for the decimals: 1234.50' }
+      return /^-?\d+$/.test(text.trim()) && !Number.isSafeInteger(Number(text)) ? { error: TOO_LONG } : { value: Number(text) }
     case 'BOOLEAN':
       return text.trim() === 'true' || text.trim() === 'false' ? { value: text.trim() === 'true' } : { error: 'Enter true or false.' }
-    default:
+    default: {
+      const wrong = { error: arg.type === 'LIST' ? 'Enter a list, for example [1, 2].' : 'Enter an object, for example {"a": 1}.' }
       try {
-        return { value: JSON.parse(text) }
+        const value: unknown = JSON.parse(text)
+        if (arg.type === 'LIST') return Array.isArray(value) ? { value } : wrong
+        return arg.type === 'ANY' || (value !== null && typeof value === 'object' && !Array.isArray(value)) ? { value } : wrong
       } catch {
-        return arg.type === 'ANY' ? { value: text } : { error: 'Enter JSON, for example [1, 2] or {"a": 1}.' }
+        // Any value may be a plain text, but not JSON with a mistake in it.
+        return arg.type === 'ANY' && !/^\s*[[{"]/.test(text) ? { value: text } : arg.type === 'ANY' ? { error: 'This is not valid JSON.' } : wrong
       }
+    }
   }
 }
 

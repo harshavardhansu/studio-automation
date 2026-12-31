@@ -11,7 +11,7 @@ from studio.orchestration import ApprovalRequested, ExecutionFinished, Execution
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.errors import not_found
-from studio.shared.events import EventBus, Notice
+from studio.shared.events import EventBus, Notice, Settled
 from studio.shared.models import ApiModel, Page, Timestamp, safe_paging
 
 
@@ -48,6 +48,7 @@ class NotificationProducer:
         events.subscribe(ReleaseRequested, self._release_requested)
         events.subscribe(ReleaseDecided, self._release_decided)
         events.subscribe(Notice, self._notice)
+        events.subscribe(Settled, self._settled)
 
     def _member_added(self, event: MemberAdded) -> None:
         self._insert(event.tenant_id, event.user_id, "ACCESS", "INFO", f"You were added to {event.tenant_name}",
@@ -71,7 +72,8 @@ class NotificationProducer:
         for user_id in event.approver_user_ids:
             self._insert(event.tenant_id, user_id, "APPROVAL", "INFO",
                          event.title if event.is_review else f"Approval needed: {event.title}",
-                         f"{event.automation_name} is waiting for your decision.", "execution", event.execution_id)
+                         f"{event.automation_name} is waiting for your decision.",
+                         "review" if event.is_review else "approval", event.approval_id)
 
     def _connection_failed(self, event: ConnectionFailed) -> None:
         if event.notify_user_id:
@@ -93,6 +95,12 @@ class NotificationProducer:
     def _notice(self, n: Notice) -> None:
         for user_id in n.user_ids:
             self._insert(n.tenant_id, user_id, n.category, n.severity, n.title, n.body, n.resource_type, n.resource_id)
+
+    def _settled(self, event: Settled) -> None:
+        self._db.execute("""
+            update notification set read_at = now()
+             where tenant_id = :t and resource_id = any(:ids) and read_at is null""", t=event.tenant_id,
+                         ids=[str(i) for i in event.resource_ids])
 
     def _insert(self, tenant_id: UUID, user_id: UUID, category: str, severity: str, title: str, body: str,
                 resource_type: str, resource_id: UUID | str) -> None:

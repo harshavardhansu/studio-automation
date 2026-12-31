@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/AppLayout'
+import { Loading } from './components/common'
 import { RouteError } from './components/RouteError'
 import { AccessPage } from './pages/AccessPage'
 import { AiPage } from './pages/AiPage'
@@ -44,8 +45,8 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/platform', element: <PlatformPage /> },
+      { path: '/', element: <HomePage />, errorElement: <RouteError /> },
+      { path: '/platform', element: <PlatformPage />, errorElement: <RouteError /> },
       {
         path: '/t/:tenantId',
         errorElement: <RouteError />,
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
           {
             path: 'automations/:automationId/studio',
             // The Studio (React Flow and the editors) is loaded only when it is opened.
+            hydrateFallbackElement: <Loading />,
             lazy: async () => ({ Component: (await import('./studio/StudioPage')).StudioPage }),
           },
           { path: 'executions', element: <ExecutionsPage /> },

@@ -27,7 +27,7 @@ Enterprise automation and orchestration platform: **Build. Orchestrate. Execute.
 - Python 3.12
 - Google Chrome or Microsoft Edge on machines that run a worker
 - Node.js 24 or newer
-- A container runtime for PostgreSQL, Keycloak and database-backed tests (Colima locally; CI uses GitHub's Docker)
+- A program that runs containers, for PostgreSQL, Keycloak, Vault and database-backed tests (Docker Desktop, or Colima on macOS; CI uses GitHub's Docker)
 
 Step-by-step setup, development users and tests: [docs/local-development.md](docs/local-development.md).
 
@@ -35,7 +35,7 @@ Step-by-step setup, development users and tests: [docs/local-development.md](doc
 
 ```bash
 # Local services: PostgreSQL, Keycloak and Vault (needs .env, see docs/local-development.md)
-docker-compose up -d
+docker compose up -d
 
 # Backend: install (Windows paths; on Linux and macOS use .venv/bin/)
 cd backend-py && py -3.12 -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"

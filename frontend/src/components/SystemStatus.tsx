@@ -2,8 +2,8 @@ import { Alert, Card, SimpleGrid, Stack, Table, Text, Title } from '@mantine/cor
 import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/client'
 import type { SystemStatus as Status } from '../api/operations'
-import { EmptyState, QueryState, StatusBadge } from './common'
-import { formatDateTime } from './helpers'
+import { EmptyState, QueryState, StatusBadge, WideTable } from './common'
+import { formatDateTime, many } from './helpers'
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -33,17 +33,17 @@ export function SystemStatus() {
           <SimpleGrid cols={{ base: 2, md: 4 }}>
             <Fact label="Platform" value={s.version} note={`database schema ${s.schemaVersion}`} />
             <Fact label="PostgreSQL" value={s.database.split(' ')[0]} note={`${(s.databaseBytes / 1024 ** 2).toFixed(0)} MB`} />
-            <Fact label="Database connections" value={`${s.connections.mainOpen - s.connections.mainIdle} of ${s.connections.mainMost} in use`} note={`${s.connections.mainWaiting} request(s) waiting`} />
+            <Fact label="Database connections" value={`${s.connections.mainOpen - s.connections.mainIdle} of ${s.connections.mainMost} in use`} note={`${many(s.connections.mainWaiting, 'request')} waiting`} />
             <Fact label="Secret store" value={s.secretStore.replaceAll('_', ' ').toLowerCase()} note={`tracing ${s.tracing ? 'on' : 'off'}`} />
           </SimpleGrid>
           <div>
-            <Title order={4} mb="xs">
+            <Title order={2} size="h4" mb="xs">
               Engine
             </Title>
             <Text size="sm" mb="sm">
-              {s.overdue === 0 ? 'No task is overdue.' : `${s.overdue} task(s) are overdue, the oldest for ${s.oldestOverdueSeconds} s.`}
+              {s.overdue === 0 ? 'No task is overdue.' : `${many(s.overdue, 'task is', 'tasks are')} overdue, the oldest for ${s.oldestOverdueSeconds} s.`}
             </Text>
-            <Table striped>
+            <WideTable striped>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Server</Table.Th>
@@ -64,16 +64,16 @@ export function SystemStatus() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           </div>
           <div>
-            <Title order={4} mb="xs">
+            <Title order={2} size="h4" mb="xs">
               Tasks that fail
             </Title>
             {s.failing.length === 0 ? (
               <EmptyState>None.</EmptyState>
             ) : (
-              <Table striped>
+              <WideTable striped>
                 <Table.Tbody>
                   {s.failing.map((f) => (
                     <Table.Tr key={`${f.kind}${f.subjectId}`}>
@@ -91,7 +91,7 @@ export function SystemStatus() {
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
-              </Table>
+              </WideTable>
             )}
           </div>
         </Stack>

@@ -53,7 +53,7 @@ function show(element: React.ReactNode) {
 
 it('says who may approve a release, and wants a reason for a rejection', async () => {
   show(<ReleaseModal tenantId="t1" releaseId="r1" onClose={() => {}} />)
-  expect(await screen.findByText(/0 of 2 approval\(s\) given.*boss@test/)).toBeTruthy()
+  expect(await screen.findByText(/0 of 2 approvals given.*boss@test/)).toBeTruthy()
   expect(screen.getByText('Lookup v2')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
   const button = await screen.findByRole('button', { name: 'Reject' })

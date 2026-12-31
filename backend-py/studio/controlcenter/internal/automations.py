@@ -164,6 +164,9 @@ class AutomationService:
         with self._db.tx():
             before = self.find(automation_id)
             self._access.require(Permission.AUTOMATION_MANAGE, before.workspace_id)
+            if before.status == "ARCHIVED" and status == "ACTIVE" and \
+                    self._workspaces.find_project(before.project_id).status == "ARCHIVED":
+                raise conflict("The project is archived. Restore that first.")
             columns = request.columns()
             try:
                 updated = self._db.execute("""

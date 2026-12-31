@@ -5,9 +5,10 @@ import { Link, useNavigate } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import { COMPATIBILITY, type Compatibility, type CompatibilityEntry, type MigrationProject } from '../api/migration'
-import type { Project, Workspace } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { ProjectChoice } from '../components/ProjectChoice'
+import { useProjectChoice } from '../components/places'
 import { CompatibilityBadge } from '../components/migration'
 
 function NewProject({ opened, onClose }: { opened: boolean; onClose: () => void }) {
@@ -17,55 +18,25 @@ function NewProject({ opened, onClose }: { opened: boolean; onClose: () => void 
   const { permissions } = useAccess(tenantId)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null)
-  const [targetProjectId, setTargetProjectId] = useState<string | null>(null)
+  const place = useProjectChoice(tenantId, (id) => permissions.can('migration:manage', id), opened)
   const [timeZone, setTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
-  const workspaces = useQuery({
-    queryKey: ['tenant', tenantId, 'workspaces'],
-    queryFn: () => api.get<Workspace[]>(tenantApi(tenantId, '/workspaces')),
-    enabled: opened,
-  })
-  const projects = useQuery({
-    queryKey: ['tenant', tenantId, 'workspaces', workspaceId, 'projects'],
-    queryFn: () => api.get<Project[]>(tenantApi(tenantId, `/workspaces/${workspaceId}/projects`)),
-    enabled: opened && !!workspaceId,
-  })
   const create = useActionMutation({
-    action: () => api.post<MigrationProject>(tenantApi(tenantId, '/migration-projects'), { name, description, targetProjectId, timeZone }),
+    action: () => api.post<MigrationProject>(tenantApi(tenantId, '/migration-projects'), { name, description, targetProjectId: place.projectId, timeZone }),
     invalidate: [['tenant', tenantId, 'migration-projects']],
     onSuccess: (created) => navigate(`/t/${tenantId}/migration/${created.id}`),
   })
-  const usable = (workspaces.data ?? []).filter((w) => w.status === 'ACTIVE' && permissions.can('migration:manage', w.id))
   return (
     <Modal opened={opened} onClose={onClose} title="New migration project">
       <Stack>
         <TextInput label="Name" required value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={150} />
         <Textarea label="Description" autosize minRows={2} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
-        <Select
-          label="Workspace"
-          required
-          data={usable.map((w) => ({ value: w.id, label: w.name }))}
-          value={workspaceId}
-          onChange={(v) => {
-            setWorkspaceId(v)
-            setTargetProjectId(null)
-          }}
-        />
-        <Select
-          label="Project"
-          required
-          description="The migrated automations are created here."
-          disabled={!workspaceId}
-          data={(projects.data ?? []).filter((p) => p.status === 'ACTIVE').map((p) => ({ value: p.id, label: p.name }))}
-          value={targetProjectId}
-          onChange={setTargetProjectId}
-        />
+        <ProjectChoice state={place} description="The migrated automations are created here." />
         <TextInput label="Time zone of the bots' machines" description="Dates that bots write as text follow it." value={timeZone} onChange={(e) => setTimeZone(e.currentTarget.value)} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!name.trim() || !targetProjectId} loading={create.isPending} onClick={() => create.mutate(undefined)}>
+          <Button disabled={!name.trim() || !place.projectId} loading={create.isPending} onClick={() => create.mutate(undefined)}>
             Create
           </Button>
         </Group>
@@ -87,7 +58,7 @@ function Projects() {
         found.length === 0 ? (
           <EmptyState>No migration projects yet. Create one, then import the bots you exported from the Control Room.</EmptyState>
         ) : (
-          <Table striped highlightOnHover>
+          <WideTable striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Name</Table.Th>
@@ -116,7 +87,7 @@ function Projects() {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         )
       }
     </QueryState>
@@ -156,7 +127,7 @@ function CompatibilityTable() {
         {(all) => {
           const found = all.filter((e) => (!level || e.compatibility === level) && (!wanted || `${e.feature} ${e.target} ${e.reason}`.toLowerCase().includes(wanted)))
           return (
-            <Table striped>
+            <WideTable striped>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Feature</Table.Th>
@@ -179,7 +150,7 @@ function CompatibilityTable() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }}
       </QueryState>

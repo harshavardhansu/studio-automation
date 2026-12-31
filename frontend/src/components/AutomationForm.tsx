@@ -1,6 +1,7 @@
 import { Button, Group, Select, Stack, TagsInput, TextInput, Textarea } from '@mantine/core'
 import { useState } from 'react'
 import type { Criticality, Lifecycle, Member } from '../api/types'
+import { Row } from './common'
 import type { AutomationFormValues } from './helpers'
 
 export type { AutomationFormValues }
@@ -50,7 +51,7 @@ export function AutomationForm({
           value={values.businessProcess}
           onChange={(e) => set('businessProcess', e.currentTarget.value)}
         />
-        <Group grow>
+        <Row>
           <Select
             label="Criticality"
             data={['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']}
@@ -68,7 +69,7 @@ export function AutomationForm({
               onChange={(value) => set('ownerUserId', value)}
             />
           ) : null}
-        </Group>
+        </Row>
         <TagsInput label="Tags" maxTags={20} value={values.tags} onChange={(tags) => set('tags', tags)} />
         {showStatus && (
           <Select

@@ -1,7 +1,9 @@
+import { getViewportForBounds } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
 import activities from '../../../backend-py/studio/workflow/activities.json'
 import {
   addNode,
+  FIT,
   INTELLIGENCE_KINDS,
   connect,
   connectionId,
@@ -113,12 +115,19 @@ describe('workflow editing model', () => {
     expect(parseInput('', { type: 'INTEGER' })).toEqual({})
     expect(parseInput('42', { type: 'INTEGER' })).toEqual({ value: 42 })
     expect(parseInput('4.2', { type: 'INTEGER' }).error).toBeDefined()
+    // 17 digits: JavaScript would make 12345678901234568 of it.
+    expect(parseInput('12345678901234567', { type: 'INTEGER' }).error).toContain('15 digits')
     expect(parseInput('4.2', { type: 'NUMBER' })).toEqual({ value: 4.2 })
     expect(parseInput('true', { type: 'BOOLEAN' })).toEqual({ value: true })
     expect(parseInput(' hi ', { type: 'STRING' })).toEqual({ value: ' hi ' })
     expect(parseInput('[1,2]', { type: 'LIST' })).toEqual({ value: [1, 2] })
     expect(parseInput('[1,', { type: 'LIST' }).error).toBeDefined()
+    expect(parseInput('{"a": 1}', { type: 'OBJECT' })).toEqual({ value: { a: 1 } })
+    for (const text of ['[1]', '5', 'null', 'a: 1']) expect(parseInput(text, { type: 'OBJECT' }).error).toContain('object')
+    expect(parseInput('{"a": 1}', { type: 'LIST' }).error).toContain('list')
     expect(parseInput('plain', { type: 'ANY' })).toEqual({ value: 'plain' })
+    expect(parseInput('5', { type: 'ANY' })).toEqual({ value: 5 })
+    expect(parseInput('{"a": ', { type: 'ANY' }).error).toContain('not valid JSON')
   })
 
   it('validates imported files before loading them', () => {
@@ -154,5 +163,15 @@ describe('documents and agents', () => {
     const together = ['AUTOMATION_REF', 'INPUT_MAPPINGS', 'RESULT_MAPPINGS', 'CONNECTOR_REF', 'OPERATION_REF', 'CONNECTION_REF']
     const simple = ['EXPRESSION', 'TEXT', 'MULTILINE_TEXT', 'IDENTIFIER', 'INTEGER', 'SELECT', 'DATA_TYPE', 'VARIABLE_REF', 'CREDENTIAL_REF', 'ROLE_REF', 'ASSIGNMENTS', 'CASES', 'HEADERS', 'BROWSER_STEPS', 'DESKTOP_STEPS', 'OUTPUT_MAPPINGS']
     expect([...kinds].filter((k) => ![...together, ...simple, ...INTELLIGENCE_KINDS].includes(k))).toEqual([])
+  })
+})
+
+describe('bringing a drawing into view', () => {
+  it('leaves room around it', () => {
+    // Start and End of a new workflow, in the drawing area of a laptop.
+    const drawing = { x: 80, y: 200, width: 540, height: 78 }
+    const { x, zoom } = getViewportForBounds(drawing, 438, 416, 0.2, FIT.maxZoom, FIT.padding)
+    expect(x + drawing.x * zoom).toBeGreaterThan(30)
+    expect(438 - (x + (drawing.x + drawing.width) * zoom)).toBeGreaterThan(30)
   })
 })

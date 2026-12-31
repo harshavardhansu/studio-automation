@@ -109,6 +109,9 @@ def test_codec_rejects_unknown_fields_and_unsupported_schema_versions() -> None:
             ('{"schemaVersion":"1.0","nodes":[{"id":"a","type":"log","config":{"x":NaN}}]}', "out of range"),
             ('{"schemaVersion":"1.0","nodes":[{"id":"a","type":"log","config":{"x":9223372036854775808}}]}', "range"),
             ('{"schemaVersion":"1.0","description":"\\ud800"}', "Unicode"),
+            ('{"schemaVersion":"1.0","nodes":[{"id":null,"type":"start"}]}', "needs an id"),
+            ('{"schemaVersion":"1.0","nodes":[{"id":"a"},{"type":"end"}]}', "needs an id"),
+            ('{"schemaVersion":"1.0","connections":[{"source":"a","target":"b"}]}', "needs source"),
             (json.dumps({"schemaVersion": "1.0", "description": "x" * 1_000_001}), "1 MB")):
         with pytest.raises(InvalidDefinition, match=message):
             read_definition(text)
@@ -125,6 +128,25 @@ def test_expressions_are_type_checked_against_declared_variables() -> None:
     assert by_code["invalid-expression"].node_id == "check"
     assert "undeclared reference to 'totl'" in by_code["invalid-expression"].message
     assert "must produce a string but produces double" in by_code["type-mismatch"].message
+
+
+@pytest.mark.parametrize(("written", "hint"), [
+    ("Hello world", "'Hello world'"), ("Hello", "'Hello'"), ("3 days left!", "'3 days left!'"),
+    ("report.xlsx", "'report.xlsx'"), ("Don't worry", '"Don\'t worry"'), ("Order in Berlin", "'Order in Berlin'"),
+    ("Grüße an Zoë", "'Grüße an Zoë'"), ("x" * 90, f"'{'x' * 57}...'"),
+    # These are formulas with another mistake.
+    ("totl + 1", None), ("size(totl)", None), ("'Hello' world", None), ("params.limit", None),
+    ("totl > 3 ? 'a' : 'b'", None)])
+def test_text_without_quotation_marks_is_explained(written: str, hint: str | None) -> None:
+    def message(kind: str, *links: str, **config: str) -> str:
+        found = errors(Wf().node("start", "start").node("step", kind, **config).node("end", "end")
+                       .link("start>step", *links))
+        return next(i.message for i in found if i.code == "invalid-expression")
+
+    asked = "If this is meant as text, it needs quotation marks: "
+    shown = message("log", "step>end", level="INFO", message=written)
+    assert shown.endswith(f" {asked}{hint}") if hint else asked not in shown
+    assert asked not in message("if", "step:true>end", "step:false>end", condition=written)  # that is never a text
 
 
 def test_structure_rules_are_enforced() -> None:

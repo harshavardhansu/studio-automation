@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useTenantId } from '../api/hooks'
 import type { Approval, DocumentReview, FoundTable, FoundValue, TableRow, ValueType } from '../api/types'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
 import { Confidence, PagePicture, Problems, type Mark } from '../components/documents'
 import { shown, useActionMutation } from '../components/helpers'
 
@@ -30,7 +30,7 @@ function ReviewForm({ tenantId, review }: { tenantId: string; review: DocumentRe
   const [active, setActive] = useState<string | null>(null)
   const decide = useActionMutation({
     action: (decision: 'ACCEPTED' | 'REJECTED') => api.post<Approval>(tenantApi(tenantId, `/reviews/${review.review.id}/decision`), { decision, fields, tables, comment }),
-    invalidate: [['tenant', tenantId, 'approvals'], ['tenant', tenantId, 'documents'], ['tenant', tenantId, 'executions']],
+    invalidate: [['tenant', tenantId, 'approvals'], ['tenant', tenantId, 'notifications'], ['tenant', tenantId, 'documents'], ['tenant', tenantId, 'executions']],
     successMessage: 'Decision saved. The workflow goes on.',
     onSuccess: () => navigate(`/t/${tenantId}/approvals`),
   })
@@ -92,34 +92,32 @@ function ReviewForm({ tenantId, review }: { tenantId: string; review: DocumentRe
                     </Text>
                     {original && <Confidence value={original} acceptAt={kind.acceptAt} />}
                   </Group>
-                  <Table.ScrollContainer minWidth={t.columns.length * 110}>
-                    <Table verticalSpacing={2} horizontalSpacing={4}>
-                      <Table.Thead>
-                        <Table.Tr>
-                          {t.columns.map((c) => (
-                            <Table.Th key={c.name}>{c.heading}</Table.Th>
-                          ))}
-                          <Table.Th />
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {rows.map((row, i) => (
-                          <Table.Tr key={i}>
-                            {t.columns.map((c) => (
-                              <Table.Td key={c.name}>
-                                <ValueInput type={c.type} label={`${c.heading}, row ${i + 1}`} value={row[c.name] ?? null} onChange={(value) => set(rows.map((r, j) => (j === i ? { ...r, [c.name]: value } : r)))} />
-                              </Table.Td>
-                            ))}
-                            <Table.Td>
-                              <ActionIcon variant="subtle" color="red" aria-label={`Remove row ${i + 1}`} onClick={() => set(rows.filter((_, j) => j !== i))}>
-                                <IconTrash size={14} />
-                              </ActionIcon>
-                            </Table.Td>
-                          </Table.Tr>
+                  <WideTable minWidth={t.columns.length * 110} verticalSpacing={2} horizontalSpacing={4}>
+                    <Table.Thead>
+                      <Table.Tr>
+                        {t.columns.map((c) => (
+                          <Table.Th key={c.name}>{c.heading}</Table.Th>
                         ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
+                        <ButtonsHead />
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {rows.map((row, i) => (
+                        <Table.Tr key={i}>
+                          {t.columns.map((c) => (
+                            <Table.Td key={c.name}>
+                              <ValueInput type={c.type} label={`${c.heading}, row ${i + 1}`} value={row[c.name] ?? null} onChange={(value) => set(rows.map((r, j) => (j === i ? { ...r, [c.name]: value } : r)))} />
+                            </Table.Td>
+                          ))}
+                          <Table.Td>
+                            <ActionIcon variant="subtle" color="red" aria-label={`Remove row ${i + 1}`} onClick={() => set(rows.filter((_, j) => j !== i))}>
+                              <IconTrash size={14} />
+                            </ActionIcon>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </WideTable>
                   <Button size="compact-xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => set([...rows, Object.fromEntries(t.columns.map((c) => [c.name, null]))])}>
                     Add row
                   </Button>
@@ -152,7 +150,7 @@ export function ReviewPage() {
     refetchOnWindowFocus: false, // the reviewer's corrections must not be overwritten
   })
   return (
-    <QueryState query={review}>
+    <QueryState query={review} page="Review">
       {(r) => (
         <>
           <Breadcrumbs mb="sm">

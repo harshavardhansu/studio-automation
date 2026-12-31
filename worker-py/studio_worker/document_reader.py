@@ -123,7 +123,10 @@ def _pdf_pages(content: bytes) -> Iterator[Page]:
                          "The file is not a readable PDF.") from None
     _check_count(len(pdf))
     for index in range(len(pdf)):
-        page = pdf[index]
+        try:
+            page = pdf[index]
+        except pypdfium2.PdfiumError:
+            raise Unreadable("DocumentUnreadable", f"Page {index + 1} of the PDF is damaged.") from None
         width, height = page.get_size()
         if not (1 <= width <= 20_000 and 1 <= height <= 20_000):
             raise Unreadable("DocumentUnreadable", f"Page {index + 1} has an unusual size.")

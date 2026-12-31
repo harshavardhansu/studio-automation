@@ -5,8 +5,9 @@ import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Page, WorkItem, WorkItemEvent, WorkItemStatus, WorkQueue } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { useVersions } from '../components/inputs'
 import { AddItemForm, QueueForm, type QueueFormValues } from '../components/QueueForms'
 
 const ITEM_STATUSES: WorkItemStatus[] = ['NEW', 'IN_PROGRESS', 'RETRY_PENDING', 'SUCCEEDED', 'FAILED', 'DEAD_LETTER', 'CANCELLED']
@@ -126,6 +127,8 @@ export function QueueDetailPage() {
     queryFn: () => api.get<WorkQueue>(tenantApi(tenantId, `/queues/${queueId}`)),
     refetchInterval: 5000,
   })
+  const { args } = useVersions(tenantId, queue.data?.automationId ?? null, queue.data?.versionNumber ?? null)
+  const argument = args?.find((a) => a.name === queue.data?.itemArgument)
   const query = new URLSearchParams({ page: String(page), size: '50' })
   statuses.forEach((s) => query.append('status', s))
   const items = useQuery({
@@ -150,7 +153,7 @@ export function QueueDetailPage() {
   })
 
   return (
-    <QueryState query={queue}>
+    <QueryState query={queue} page="Work queue">
       {(q) => {
         const canManage = permissions.can('queue:manage', q.workspaceId)
         const values: QueueFormValues = {
@@ -245,7 +248,7 @@ export function QueueDetailPage() {
                     <EmptyState>No items.</EmptyState>
                   ) : (
                     <>
-                      <Table striped highlightOnHover>
+                      <WideTable striped highlightOnHover>
                         <Table.Thead>
                           <Table.Tr>
                             <Table.Th>Reference</Table.Th>
@@ -276,7 +279,7 @@ export function QueueDetailPage() {
                             </Table.Tr>
                           ))}
                         </Table.Tbody>
-                      </Table>
+                      </WideTable>
                       {p.totalItems > p.size && (
                         <Pagination total={Math.ceil(p.totalItems / p.size)} value={page + 1} onChange={(n) => setPage(n - 1)} />
                       )}
@@ -287,7 +290,7 @@ export function QueueDetailPage() {
             </Stack>
             <ItemDrawer tenantId={tenantId} itemId={openItem} canManage={canManage} onClose={() => setOpenItem(null)} />
             <Modal opened={adding} onClose={() => setAdding(false)} title="Add work item" size="lg">
-              <AddItemForm submitting={add.isPending} onCancel={() => setAdding(false)} onSubmit={(body) => add.mutate(body)} />
+              <AddItemForm argument={argument} submitting={add.isPending} onCancel={() => setAdding(false)} onSubmit={(body) => add.mutate(body)} />
             </Modal>
             <Modal opened={editing} onClose={() => setEditing(false)} title="Queue settings" size="xl">
               <QueueForm

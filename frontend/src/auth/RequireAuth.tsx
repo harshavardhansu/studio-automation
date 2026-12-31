@@ -2,6 +2,7 @@ import { Alert, Button, Center, Loader, Stack, Text } from '@mantine/core'
 import { useEffect, type ReactNode } from 'react'
 import { hasAuthParams, useAuth } from 'react-oidc-context'
 import { useLocation } from 'react-router'
+import { renew, signInAgain } from './session'
 
 /** Shows children only to signed-in users; otherwise starts the identity provider's sign-in. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -13,18 +14,27 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const shouldRedirect = !hasAuthParams() && !auth.isAuthenticated && !auth.activeNavigator && !auth.isLoading && !auth.error
 
   useEffect(() => {
-    if (shouldRedirect) {
-      void auth.signinRedirect({ state: { returnTo: window.location.pathname + window.location.search } })
-    }
+    if (shouldRedirect) void signInAgain(auth)
   }, [shouldRedirect, auth])
 
-  if (auth.error) {
+  // The token could not be renewed, for example because the connection is away for a moment. People keep their page,
+  // with all that is not saved yet, and we try again. If the session has ended, the next request leads to the sign-in.
+  const interrupted = auth.isAuthenticated && auth.error?.source === 'renewSilent'
+  useEffect(() => {
+    if (!interrupted) return
+    const timer = setInterval(() => {
+      renew().then((token) => token === null && clearInterval(timer), () => {})
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [interrupted])
+
+  if (auth.error && !interrupted) {
     return (
       <Center h="100vh">
         <Alert color="red" title="Sign-in failed" maw={480}>
           <Stack gap="sm">
             <Text size="sm">{auth.error.message}</Text>
-            <Button variant="light" onClick={() => void auth.signinRedirect()}>
+            <Button variant="light" onClick={() => void (hasAuthParams() ? auth.signinRedirect() : signInAgain(auth))}>
               Try again
             </Button>
           </Stack>

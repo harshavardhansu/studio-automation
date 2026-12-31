@@ -14,7 +14,7 @@ from studio.shared import telemetry
 from studio.shared.audit import Actor, AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
-from studio.shared.events import EventBus
+from studio.shared.events import EventBus, Settled
 from studio.workflow import json_safe, to_json
 
 # The engine acting on its own: timers, retries, recovery.
@@ -168,9 +168,11 @@ class ExecutionLifecycle:
             update execution set outputs = cast(:o as jsonb), error = cast(:err as jsonb) where id = :id""",
                          o=jsonb(outputs), err=jsonb(error), id=e.id)
         ended = self.transition(e, to, reason, actor)
-        self._db.execute("""
-            update execution_wait set status = 'CANCELLED'
-             where tenant_id = :t and execution_id = :e and status = 'PENDING'""", t=e.tenant_id, e=e.id)
+        if cancelled := self._db.scalars("""
+                update execution_wait set status = 'CANCELLED'
+                 where tenant_id = :t and execution_id = :e and status = 'PENDING' returning id""",
+                                         t=e.tenant_id, e=e.id):
+            self._events.publish(Settled(e.tenant_id, cancelled))
         worker_waits.cancel_for_execution(self._db, e.id, self.now())
         self._tasks.cancel("ADVANCE", e.id)
         self._tasks.cancel("TIMEOUT", e.id)

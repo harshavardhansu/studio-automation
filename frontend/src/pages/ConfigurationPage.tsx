@@ -5,10 +5,32 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { ConfigurationEntry, Environment } from '../api/types'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { InputField } from '../components/InputFields'
+import { asText } from '../components/inputs'
+import { parseInput } from '../studio/model'
 
-type Draft = { key: string; environmentId: string | null; value: string; description: string; version: number | null }
+const KINDS = [
+  { value: 'STRING', label: 'Text' },
+  { value: 'NUMBER', label: 'Number' },
+  { value: 'BOOLEAN', label: 'Yes or no' },
+  { value: 'JSON', label: 'List or object (JSON)' },
+] as const
+type Kind = (typeof KINDS)[number]['value']
+type Draft = { key: string; environmentId: string | null; kind: Kind; text: string; description: string; version: number | null }
+
+const kindOf = (value: unknown): Kind => (typeof value === 'string' ? 'STRING' : typeof value === 'number' ? 'NUMBER' : typeof value === 'boolean' ? 'BOOLEAN' : 'JSON')
+
+/** The value that was typed; none while the field is empty. */
+function read(d: Draft): { value?: unknown; error?: string } {
+  if (d.kind !== 'JSON') return parseInput(d.text, { type: d.kind })
+  try {
+    return { value: JSON.parse(d.text) }
+  } catch {
+    return { error: 'Enter valid JSON, for example [1, 2] or {"a": 1}.' }
+  }
+}
 
 export function ConfigurationPage() {
   const tenantId = useTenantId()
@@ -29,20 +51,13 @@ export function ConfigurationPage() {
   const envName = (id: string | null) =>
     id === null ? 'Default (all environments)' : (environments.data?.find((e) => e.id === id)?.name ?? id)
 
-  let parsed: { ok: true; value: unknown } | { ok: false } = { ok: false }
-  if (draft) {
-    try {
-      parsed = { ok: true, value: JSON.parse(draft.value) }
-    } catch {
-      parsed = { ok: false }
-    }
-  }
+  const typed = draft ? read(draft) : {}
   const save = useActionMutation({
     action: (d: Draft) =>
       api.put<ConfigurationEntry>(tenantApi(tenantId, '/configuration'), {
         key: d.key,
         environmentId: d.environmentId,
-        value: JSON.parse(d.value),
+        value: read(d).value,
         description: d.description,
         version: d.version,
       }),
@@ -60,10 +75,10 @@ export function ConfigurationPage() {
     <>
       <PageHeader
         title="Configuration"
-        description="Tenant settings as JSON values, with optional per-environment overrides. Never store secrets here."
+        description="Values that workflows read by their name, such as an address or a limit. An environment can have its own. Never store secrets here."
         actions={
           canManage && (
-            <Button onClick={() => setDraft({ key: '', environmentId: null, value: '""', description: '', version: null })}>New entry</Button>
+            <Button onClick={() => setDraft({ key: '', environmentId: null, kind: 'STRING', text: '', description: '', version: null })}>New entry</Button>
           )
         }
       />
@@ -72,76 +87,78 @@ export function ConfigurationPage() {
           items.length === 0 ? (
             <EmptyState>No configuration entries.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={800}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Key</Table.Th>
-                    <Table.Th>Scope</Table.Th>
-                    <Table.Th>Value</Table.Th>
-                    <Table.Th>Updated</Table.Th>
-                    <Table.Th />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((e) => (
-                    <Table.Tr key={e.id}>
-                      <Table.Td>
-                        <Code>{e.key}</Code>
-                        {e.description && (
-                          <Text size="xs" c="dimmed">
-                            {e.description}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>{envName(e.environmentId)}</Table.Td>
-                      <Table.Td maw={320}>
-                        <Text size="xs" ff="monospace" lineClamp={3}>
-                          {JSON.stringify(e.value)}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(e.updatedAt)}</Text>
+            <WideTable minWidth={800} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Key</Table.Th>
+                  <Table.Th>Scope</Table.Th>
+                  <Table.Th>Value</Table.Th>
+                  <Table.Th>Updated</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((e) => (
+                  <Table.Tr key={e.id}>
+                    <Table.Td>
+                      <Code>{e.key}</Code>
+                      {e.description && (
                         <Text size="xs" c="dimmed">
-                          {e.updatedByEmail}
+                          {e.description}
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        {canManage && (
-                          <Group gap={4} justify="flex-end" wrap="nowrap">
-                            <ActionIcon
-                              variant="subtle"
-                              aria-label={`Edit ${e.key}`}
-                              onClick={() =>
-                                setDraft({
-                                  key: e.key,
-                                  environmentId: e.environmentId,
-                                  value: JSON.stringify(e.value, null, 2),
-                                  description: e.description,
-                                  version: e.version,
-                                })
-                              }
-                            >
-                              <IconPencil size={16} />
-                            </ActionIcon>
-                            <ActionIcon
-                              variant="subtle"
-                              color="red"
-                              aria-label={`Delete ${e.key}`}
-                              onClick={() => {
-                                if (window.confirm(`Delete ${e.key} (${envName(e.environmentId)})?`)) remove.mutate(e)
-                              }}
-                            >
-                              <IconTrash size={16} />
-                            </ActionIcon>
-                          </Group>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                      )}
+                    </Table.Td>
+                    <Table.Td>{envName(e.environmentId)}</Table.Td>
+                    <Table.Td maw={320}>
+                      <Text size="xs" ff="monospace" lineClamp={3}>
+                        {asText(e.value)}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {KINDS.find((k) => k.value === kindOf(e.value))!.label}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(e.updatedAt)}</Text>
+                      <Text size="xs" c="dimmed">
+                        {e.updatedByEmail}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {canManage && (
+                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                          <ActionIcon
+                            variant="subtle"
+                            aria-label={`Edit ${e.key}`}
+                            onClick={() =>
+                              setDraft({
+                                key: e.key,
+                                environmentId: e.environmentId,
+                                kind: kindOf(e.value),
+                                text: typeof e.value === 'object' ? JSON.stringify(e.value, null, 2) : asText(e.value),
+                                description: e.description,
+                                version: e.version,
+                              })
+                            }
+                          >
+                            <IconPencil size={16} />
+                          </ActionIcon>
+                          <ActionIcon
+                            variant="subtle"
+                            color="red"
+                            aria-label={`Delete ${e.key}`}
+                            onClick={() => {
+                              if (window.confirm(`Delete ${e.key} (${envName(e.environmentId)})?`)) remove.mutate(e)
+                            }}
+                          >
+                            <IconTrash size={16} />
+                          </ActionIcon>
+                        </Group>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>
@@ -167,21 +184,18 @@ export function ConfigurationPage() {
               onChange={(value) => setDraft({ ...draft, environmentId: value || null })}
               allowDeselect={false}
             />
-            <JsonInput
-              label="Value (JSON)"
-              required
-              autosize
-              minRows={3}
-              value={draft.value}
-              onChange={(value) => setDraft({ ...draft, value })}
-              error={parsed.ok ? undefined : 'Enter valid JSON, e.g. 30, "text", true or {"a": 1}'}
-            />
+            <Select label="Kind of value" data={KINDS} value={draft.kind} onChange={(kind) => setDraft({ ...draft, kind: kind as Kind })} allowDeselect={false} />
+            {draft.kind === 'JSON' ? (
+              <JsonInput label="Value" required autosize minRows={3} value={draft.text} onChange={(text) => setDraft({ ...draft, text })} error={typed.error} />
+            ) : (
+              <InputField argument={{ name: 'Value', direction: 'IN', type: draft.kind, required: true }} text={draft.text} onChange={(text) => setDraft({ ...draft, text })} error={typed.error} />
+            )}
             <TextInput label="Description" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.currentTarget.value })} />
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setDraft(null)}>
                 Cancel
               </Button>
-              <Button loading={save.isPending} disabled={!draft.key.trim() || !parsed.ok} onClick={() => save.mutate(draft)}>
+              <Button loading={save.isPending} disabled={!draft.key.trim() || typed.value === undefined} onClick={() => save.mutate(draft)}>
                 Save
               </Button>
             </Group>

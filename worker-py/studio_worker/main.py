@@ -10,6 +10,7 @@ import argparse
 import logging
 import os
 import platform
+import re
 import signal
 import socket
 import sys
@@ -78,8 +79,15 @@ def machine(home: Path) -> dict[str, Any]:
 
 
 def register(home: Path, server: str, key: str) -> None:
+    server = server.strip().rstrip("/")
+    if not re.match(r"https?://[^/\s]", server):
+        raise ValueError("The server's address must begin with https:// or http://, for example "
+                         "https://studio.example.com.")
     key = sys.stdin.readline() if key == "-" else key
-    r = ControlPlane(server).register(key.strip(), describe(home, 1, None))
+    try:
+        r = ControlPlane(server).register(key.strip(), describe(home, 1, None))
+    except httpx.TransportError as e:
+        raise ConnectionError(f"Cannot reach {server}. Is the address right, and is the platform running? ({e})") from e
     file = WorkerConfig(server, r["workerId"], r["tenantId"], r["name"], r["pool"],
                         dpapi.protect(r["secret"])).save(home)
     kept = "encrypted with Windows DPAPI" if dpapi.PROTECTION.startswith("dpapi") else "readable for this user only"

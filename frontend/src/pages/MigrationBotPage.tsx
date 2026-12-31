@@ -5,8 +5,8 @@ import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { LineResult, MigrationBotDetail, MigrationProjectDetail, ReportLine } from '../api/migration'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
-import { useActionMutation } from '../components/helpers'
+import { EmptyState, PageHeader, QueryState, Row, StatusBadge, WideTable } from '../components/common'
+import { many, useActionMutation } from '../components/helpers'
 import { LineBar, ResultBadge, RiskBadge } from '../components/migration'
 import { MigrationHistory } from './MigrationProjectPage'
 import { MigrationTests } from './MigrationTests'
@@ -24,7 +24,7 @@ function Lines({ detail }: { detail: MigrationBotDetail }) {
       {found.length === 0 ? (
         <EmptyState>Every action was converted, and none needs a check.</EmptyState>
       ) : (
-        <Table striped>
+        <WideTable striped>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Line</Table.Th>
@@ -63,19 +63,23 @@ function Lines({ detail }: { detail: MigrationBotDetail }) {
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+        </WideTable>
       )}
     </Stack>
   )
 }
 
-function Facts({ detail, projectId }: { detail: MigrationBotDetail; projectId: string }) {
-  const tenantId = useTenantId()
+function useProject(tenantId: string, projectId: string) {
   const api = useApi()
-  const project = useQuery({
+  return useQuery({
     queryKey: ['tenant', tenantId, 'migration-projects', projectId],
     queryFn: () => api.get<MigrationProjectDetail>(tenantApi(tenantId, `/migration-projects/${projectId}`)),
   })
+}
+
+function Facts({ detail, projectId }: { detail: MigrationBotDetail; projectId: string }) {
+  const tenantId = useTenantId()
+  const project = useProject(tenantId, projectId)
   const i = detail.inventory
   const lists: [string, string[]][] = [
     ['Inputs', Object.entries(detail.inputs).map(([k, t]) => `${k} (${t.toLowerCase()})`)],
@@ -91,7 +95,7 @@ function Facts({ detail, projectId }: { detail: MigrationBotDetail; projectId: s
   ]
   return (
     <Stack>
-      <Group grow align="stretch">
+      <Row>
         <Card withBorder>
           <Text size="xs" c="dimmed">
             Lines
@@ -104,7 +108,7 @@ function Facts({ detail, projectId }: { detail: MigrationBotDetail; projectId: s
           <Text size="xs" c="dimmed">
             Error handling
           </Text>
-          <Text>{i.tryBlocks ? `${i.tryBlocks} try block(s); ${i.unprotected} action(s) outside` : 'none'}</Text>
+          <Text>{i.tryBlocks ? `${many(i.tryBlocks, 'try block')}; ${many(i.unprotected, 'action')} outside` : 'none'}</Text>
         </Card>
         <Card withBorder>
           <Text size="xs" c="dimmed">
@@ -114,7 +118,7 @@ function Facts({ detail, projectId }: { detail: MigrationBotDetail; projectId: s
             {detail.sha256}
           </Text>
         </Card>
-      </Group>
+      </Row>
       {i.calledBots.length > 0 && (
         <div>
           <Text size="sm" fw={600}>
@@ -262,11 +266,12 @@ export function MigrationBotPage() {
     queryFn: () => api.get<MigrationBotDetail>(tenantApi(tenantId, `/migration-bots/${botId}`)),
     refetchInterval: 15_000,
   })
+  const project = useProject(tenantId, migrationId)
   const invalidate = [['tenant', tenantId, 'migration-bots'], ['tenant', tenantId, 'migration-projects'], ['tenant', tenantId, 'automations']]
   const convert = useActionMutation({
     action: (replaceChanges: boolean) => api.post<MigrationBotDetail>(tenantApi(tenantId, `/migration-bots/${botId}/conversion`), { replaceChanges }),
     invalidate,
-    successMessage: (d) => (d.openPoints ? `Converted; ${d.openPoints} point(s) are to be built in the Studio` : 'Converted completely'),
+    successMessage: (d) => (d.openPoints ? `Converted; ${many(d.openPoints, 'point is', 'points are')} to be built in the Studio` : 'Converted completely'),
     onSuccess: () => setAsking(null),
   })
   const exclude = useActionMutation({
@@ -275,7 +280,7 @@ export function MigrationBotPage() {
     onSuccess: () => setAsking(null),
   })
   return (
-    <QueryState query={detail}>
+    <QueryState query={detail} page="Migrated bot">
       {(d) => {
         const { bot } = d
         const canManage = permissions.canAnywhere('migration:manage')
@@ -288,7 +293,7 @@ export function MigrationBotPage() {
                 Migration
               </Anchor>
               <Anchor component={Link} to={`/t/${tenantId}/migration/${migrationId}`} size="sm">
-                Project
+                {project.data?.project.name ?? 'Project'}
               </Anchor>
             </Breadcrumbs>
             <PageHeader
@@ -335,7 +340,7 @@ export function MigrationBotPage() {
               </Alert>
             )}
             {d.openPoints !== null && (d.openPoints > 0 || d.draftErrors.length > 0) && (
-              <Alert color="yellow" mb="md" title={d.openPoints > 0 ? `${d.openPoints} open point(s) in the workflow` : 'The workflow is not valid yet'}>
+              <Alert color="yellow" mb="md" title={d.openPoints > 0 ? `${many(d.openPoints, 'open point')} in the workflow` : 'The workflow is not valid yet'}>
                 <Text size="sm">Replace every open point in the Studio, then publish the workflow.</Text>
                 {d.draftErrors.map((e) => (
                   <Text key={e} size="sm">

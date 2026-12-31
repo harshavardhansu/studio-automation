@@ -5,8 +5,9 @@ import { useState, type ReactNode } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Connection, DocumentType, DocumentTypeAccuracy, DocumentTypeDefinition, ValueType } from '../api/types'
-import { EmptyState, QueryState } from '../components/common'
-import { formatDateTime, useActionMutation } from '../components/helpers'
+import { ButtonsHead, EmptyState, QueryState, WideTable } from '../components/common'
+import { formatDateTime, many, useActionMutation } from '../components/helpers'
+import { asKey, asName, following } from '../components/suggest'
 
 const TYPES: { value: ValueType; label: string }[] = [
   { value: 'STRING', label: 'Text' },
@@ -25,7 +26,17 @@ const EMPTY: DocumentTypeDefinition = {
   acceptAt: 0.8,
 }
 
-type Form = { id: string | null; key: string; name: string; version: number; definition: DocumentTypeDefinition }
+type Form = {
+  id: string | null
+  key: string
+  name: string
+  version: number
+  definition: DocumentTypeDefinition
+  /** Technical names that were saved: workflows may use them. */
+  kept: string[]
+}
+
+const namesIn = (d: DocumentTypeDefinition) => [...d.fields, ...d.tables, ...d.tables.flatMap((t) => t.columns)].map((x) => x.name)
 
 function Section({ title, help, add, addLabel, children }: { title: string; help: string; add: () => void; addLabel: string; children: ReactNode }) {
   return (
@@ -63,7 +74,7 @@ function Editor({ form, setForm, connections }: { form: Form; setForm: (f: Form)
   return (
     <Stack gap="lg">
       <SimpleGrid cols={2}>
-        <TextInput label="Name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
+        <TextInput label="Name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.currentTarget.value, key: form.id ? form.key : following(form.key, form.name, e.currentTarget.value, asKey) })} />
         <TextInput label="Key" required disabled={!!form.id} description="Workflows use it. Small letters, digits and '-'." value={form.key} onChange={(e) => setForm({ ...form, key: e.currentTarget.value })} />
         <Select label="Decimal separator" data={[{ value: '.', label: '1,234.56' }, { value: ',', label: '1.234,56' }]} value={d.decimalSeparator} onChange={(v) => change({ decimalSeparator: (v ?? '.') as '.' | ',' })} allowDeselect={false} />
         <Select label="Order of dates" data={[{ value: 'DMY', label: '31.12.2026' }, { value: 'MDY', label: '12/31/2026' }, { value: 'YMD', label: '2026-12-31' }]} value={d.dateOrder} onChange={(v) => change({ dateOrder: (v ?? 'DMY') as DocumentTypeDefinition['dateOrder'] })} allowDeselect={false} />
@@ -75,7 +86,14 @@ function Editor({ form, setForm, connections }: { form: Form; setForm: (f: Form)
           return (
             <Card key={i} withBorder padding="sm">
               <Group align="flex-end" wrap="nowrap">
-                <TextInput label="Label" required value={f.label} onChange={(e) => set({ label: e.currentTarget.value })} style={{ flex: 2 }} />
+                <TextInput
+                  label="Label"
+                  required
+                  value={f.label}
+                  onChange={(e) => set({ label: e.currentTarget.value, name: following(f.name, f.label, e.currentTarget.value, asName, form.kept) })}
+                  onBlur={() => f.captions.length === 0 && f.label.trim() && set({ captions: [f.label.trim()] })}
+                  style={{ flex: 2 }}
+                />
                 <TextInput label="Name" required value={f.name} onChange={(e) => set({ name: e.currentTarget.value })} style={{ flex: 2 }} />
                 <Select label="Type" data={TYPES} value={f.type} onChange={(v) => set({ type: (v ?? 'STRING') as ValueType })} allowDeselect={false} w={110} />
                 <Checkbox label="Required" checked={f.required} onChange={(e) => set({ required: e.currentTarget.checked })} mb={8} />
@@ -97,7 +115,7 @@ function Editor({ form, setForm, connections }: { form: Form; setForm: (f: Form)
             <Card key={i} withBorder padding="sm">
               <Stack gap="xs">
                 <Group align="flex-end" wrap="nowrap">
-                  <TextInput label="Label" required value={t.label} onChange={(e) => set({ label: e.currentTarget.value })} style={{ flex: 1 }} />
+                  <TextInput label="Label" required value={t.label} onChange={(e) => set({ label: e.currentTarget.value, name: following(t.name, t.label, e.currentTarget.value, asName, form.kept) })} style={{ flex: 1 }} />
                   <TextInput label="Name" required value={t.name} onChange={(e) => set({ name: e.currentTarget.value })} style={{ flex: 1 }} />
                   <Checkbox label="Required" checked={t.required} onChange={(e) => set({ required: e.currentTarget.checked })} mb={8} />
                   <Remove what={t.label || t.name} onClick={() => change({ tables: put(d.tables, i, undefined) })} />
@@ -110,7 +128,7 @@ function Editor({ form, setForm, connections }: { form: Form; setForm: (f: Form)
                   const setColumn = (patch: Partial<typeof c>) => set({ columns: put(t.columns, j, { ...c, ...patch }) })
                   return (
                     <Group key={j} wrap="nowrap">
-                      <TextInput aria-label="Heading" placeholder="Heading in the document" value={c.heading} onChange={(e) => setColumn({ heading: e.currentTarget.value })} style={{ flex: 1 }} />
+                      <TextInput aria-label="Heading" placeholder="Heading in the document" value={c.heading} onChange={(e) => setColumn({ heading: e.currentTarget.value, name: following(c.name, c.heading, e.currentTarget.value, asName, form.kept) })} style={{ flex: 1 }} />
                       <TextInput aria-label="Name" placeholder="name" value={c.name} onChange={(e) => setColumn({ name: e.currentTarget.value })} style={{ flex: 1 }} />
                       <Select aria-label="Type" data={TYPES} value={c.type} onChange={(v) => setColumn({ type: (v ?? 'STRING') as ValueType })} allowDeselect={false} w={110} />
                       <Remove what={c.heading || c.name} onClick={() => set({ columns: put(t.columns, j, undefined) })} />
@@ -159,11 +177,11 @@ function Accuracy({ type, onClose }: { type: DocumentType | null; onClose: () =>
         {(a) => (
           <Stack>
             <Text size="sm">
-              Measured on {a.checked} document(s) that a person checked and accepted. {a.acceptedWithoutReview} more were accepted without a person; nothing is known about how
+              Measured on {many(a.checked, 'document')} that a person checked and accepted. {a.acceptedWithoutReview} more were accepted without a person; nothing is known about how
               well those were read.
             </Text>
             {a.checked > 0 && (
-              <Table>
+              <WideTable>
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Field</Table.Th>
@@ -180,7 +198,7 @@ function Accuracy({ type, onClose }: { type: DocumentType | null; onClose: () =>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
-              </Table>
+              </WideTable>
             )}
           </Stack>
         )}
@@ -225,21 +243,21 @@ export function DocumentTypes() {
         <Text size="sm" c="dimmed">
           What to look for in each kind of document, and when a person has to check it.
         </Text>
-        {canDesign && <Button size="sm" variant="light" onClick={() => setForm({ id: null, key: '', name: '', version: 0, definition: EMPTY })}>New document type</Button>}
+        {canDesign && <Button size="sm" variant="light" onClick={() => setForm({ id: null, key: '', name: '', version: 0, definition: EMPTY, kept: [] })}>New document type</Button>}
       </Group>
       <QueryState query={types}>
         {(items) =>
           items.length === 0 ? (
             <EmptyState>No document types yet.</EmptyState>
           ) : (
-            <Table striped>
+            <WideTable striped>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
                   <Table.Th>Key</Table.Th>
                   <Table.Th>Reads</Table.Th>
                   <Table.Th>Changed</Table.Th>
-                  <Table.Th />
+                  <ButtonsHead />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -254,7 +272,7 @@ export function DocumentTypes() {
                         {[...t.definition.fields, ...t.definition.tables].map((f) => f.label).join(', ')}
                       </Text>
                       <Text size="xs" c="dimmed">
-                        {t.definition.rules.length} rule(s){t.definition.aiConnection && ` · asks ${t.definition.aiConnection} for missing values`}
+                        {many(t.definition.rules.length, 'rule')}{t.definition.aiConnection && ` · asks ${t.definition.aiConnection} for missing values`}
                       </Text>
                     </Table.Td>
                     <Table.Td>
@@ -272,7 +290,7 @@ export function DocumentTypes() {
                             </ActionIcon>
                           </Tooltip>
                           <Tooltip label="Edit">
-                            <ActionIcon variant="subtle" aria-label={`Edit ${t.name}`} onClick={() => setForm({ id: t.id, key: t.key, name: t.name, version: t.version, definition: t.definition })}>
+                            <ActionIcon variant="subtle" aria-label={`Edit ${t.name}`} onClick={() => setForm({ id: t.id, key: t.key, name: t.name, version: t.version, definition: t.definition, kept: namesIn(t.definition) })}>
                               <IconPencil size={16} />
                             </ActionIcon>
                           </Tooltip>
@@ -287,7 +305,7 @@ export function DocumentTypes() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>

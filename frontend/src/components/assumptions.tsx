@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
 import type { BusinessCase, BusinessCaseView, Rates } from '../api/insights'
-import { QueryState } from './common'
+import { QueryState, Row } from './common'
 import { useActionMutation } from './helpers'
 
 const amount = (v: number | string): number | null => (v === '' ? null : Number(v))
@@ -83,14 +83,14 @@ function CaseForm({ tenantId, automationId, known, onClose }: { tenantId: string
         value={values.unit}
         onChange={(unit) => setValues({ ...values, unit: unit as BusinessCase['unit'] })}
       />
-      <Group grow>
+      <Row>
         {field('minutesPerUnit', 'Minutes of work saved')}
         {field('personHour', 'Cost of a working hour')}
-      </Group>
-      <Group grow align="flex-start">
+      </Row>
+      <Row>
         {field('buildCost', 'Cost to build it', 'Once')}
         {field('monthCost', 'Further cost per month', 'Beyond the cost rates')}
-      </Group>
+      </Row>
       <Textarea label="Where do these numbers come from?" required value={values.source} maxLength={1000} onChange={(e) => setValues({ ...values, source: e.currentTarget.value })} />
       <Group justify="space-between">
         {known ? (

@@ -6,8 +6,8 @@ import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Batch, FeatureUse, ImportResult, MigrationBot, MigrationEvent, MigrationProjectDetail } from '../api/migration'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
-import { formatDateTime, useActionMutation } from '../components/helpers'
+import { EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
+import { formatDateTime, many, useActionMutation } from '../components/helpers'
 import { CompatibilityBadge, LineBar, RiskBadge, TestState } from '../components/migration'
 
 function ImportModal({ projectId, opened, onClose }: { projectId: string; opened: boolean; onClose: () => void }) {
@@ -68,60 +68,58 @@ function Bots({ detail, canManage }: { detail: MigrationProjectDetail; canManage
   })
   if (detail.bots.length === 0) return <EmptyState>No bots yet. Import an export of the Control Room.</EmptyState>
   return (
-    <Table.ScrollContainer minWidth={900}>
-      <Table striped highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Bot</Table.Th>
-            <Table.Th>Status</Table.Th>
-            <Table.Th>Risk</Table.Th>
-            <Table.Th>Lines</Table.Th>
-            <Table.Th>Agreed tests passed</Table.Th>
-            {detail.batches.length > 0 && <Table.Th>Batch</Table.Th>}
+    <WideTable minWidth={900} striped highlightOnHover>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Bot</Table.Th>
+          <Table.Th>Status</Table.Th>
+          <Table.Th>Risk</Table.Th>
+          <Table.Th>Lines</Table.Th>
+          <Table.Th>Agreed tests passed</Table.Th>
+          {detail.batches.length > 0 && <Table.Th>Batch</Table.Th>}
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {detail.bots.map((b) => (
+          <Table.Tr key={b.id} c={b.status === 'EXCLUDED' ? 'dimmed' : undefined}>
+            <Table.Td>
+              <Anchor component={Link} to={`/t/${tenantId}/migration/${detail.project.id}/bots/${b.id}`} size="sm">
+                {b.name}
+              </Anchor>
+              <Text size="xs" c="dimmed">
+                {b.path}
+              </Text>
+            </Table.Td>
+            <Table.Td>
+              <StatusBadge value={b.status} />
+            </Table.Td>
+            <Table.Td>
+              <RiskBadge risk={b.risk} />
+            </Table.Td>
+            <Table.Td>
+              <LineBar lines={b.lines} />
+            </Table.Td>
+            <Table.Td>
+              <TestState tests={b.tests} />
+            </Table.Td>
+            {detail.batches.length > 0 && (
+              <Table.Td>
+                <Select
+                  size="xs"
+                  aria-label={`Batch of ${b.name}`}
+                  placeholder="None"
+                  clearable
+                  disabled={!canManage}
+                  data={detail.batches.map((x) => ({ value: x.id, label: x.name }))}
+                  value={b.batchId}
+                  onChange={(batchId) => assign.mutate({ bot: b, batchId })}
+                />
+              </Table.Td>
+            )}
           </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {detail.bots.map((b) => (
-            <Table.Tr key={b.id} opacity={b.status === 'EXCLUDED' ? 0.6 : 1}>
-              <Table.Td>
-                <Anchor component={Link} to={`/t/${tenantId}/migration/${detail.project.id}/bots/${b.id}`} size="sm">
-                  {b.name}
-                </Anchor>
-                <Text size="xs" c="dimmed">
-                  {b.path}
-                </Text>
-              </Table.Td>
-              <Table.Td>
-                <StatusBadge value={b.status} />
-              </Table.Td>
-              <Table.Td>
-                <RiskBadge risk={b.risk} />
-              </Table.Td>
-              <Table.Td>
-                <LineBar lines={b.lines} />
-              </Table.Td>
-              <Table.Td>
-                <TestState tests={b.tests} />
-              </Table.Td>
-              {detail.batches.length > 0 && (
-                <Table.Td>
-                  <Select
-                    size="xs"
-                    aria-label={`Batch of ${b.name}`}
-                    placeholder="None"
-                    clearable
-                    disabled={!canManage}
-                    data={detail.batches.map((x) => ({ value: x.id, label: x.name }))}
-                    value={b.batchId}
-                    onChange={(batchId) => assign.mutate({ bot: b, batchId })}
-                  />
-                </Table.Td>
-              )}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+        ))}
+      </Table.Tbody>
+    </WideTable>
   )
 }
 
@@ -138,7 +136,7 @@ function Features({ projectId }: { projectId: string }) {
         found.length === 0 ? (
           <EmptyState>Nothing to show before bots are imported.</EmptyState>
         ) : (
-          <Table striped>
+          <WideTable striped>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Action</Table.Th>
@@ -167,7 +165,7 @@ function Features({ projectId }: { projectId: string }) {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         )
       }
     </QueryState>
@@ -205,7 +203,7 @@ function Names({ detail, canManage }: { detail: MigrationProjectDetail; canManag
       {needs.length === 0 ? (
         <EmptyState>The bots need no connection or credential.</EmptyState>
       ) : (
-        <Table striped>
+        <WideTable striped>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Used by the bots</Table.Th>
@@ -239,7 +237,7 @@ function Names({ detail, canManage }: { detail: MigrationProjectDetail; canManag
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+        </WideTable>
       )}
       <Group align="flex-end">
         <TextInput label="Time zone of the bots' machines" disabled={!canManage} value={timeZone} onChange={(e) => setTimeZone(e.currentTarget.value)} />
@@ -356,7 +354,7 @@ export function MigrationHistory({ projectId, botId }: { projectId: string; botI
   return (
     <QueryState query={events}>
       {(found) => (
-        <Table striped>
+        <WideTable striped>
           <Table.Tbody>
             {found.map((e, i) => (
               <Table.Tr key={i}>
@@ -374,7 +372,7 @@ export function MigrationHistory({ projectId, botId }: { projectId: string; botI
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+        </WideTable>
       )}
     </QueryState>
   )
@@ -397,14 +395,14 @@ export function MigrationProjectPage() {
       return bots.length
     },
     invalidate: [['tenant', tenantId, 'migration-projects'], ['tenant', tenantId, 'automations']],
-    successMessage: (n) => `${n} bot(s) converted`,
+    successMessage: (n) => `${many(n, 'bot')} converted`,
   })
   const report = useActionMutation({
     action: () => api.download(tenantApi(tenantId, `/migration-projects/${migrationId}/report`), 'migration.md'),
     invalidate: [],
   })
   return (
-    <QueryState query={detail}>
+    <QueryState query={detail} page="Migration project">
       {(d) => {
         const canManage = permissions.can('migration:manage', d.project.workspaceId)
         const waiting = d.bots.filter((b) => b.status === 'IMPORTED')
@@ -426,7 +424,7 @@ export function MigrationProjectPage() {
                   </Button>
                   {canManage && waiting.length > 0 && (
                     <Button variant="default" loading={convertAll.isPending} onClick={() => convertAll.mutate(waiting)}>
-                      Convert {waiting.length} bot(s)
+                      Convert {many(waiting.length, 'bot')}
                     </Button>
                   )}
                   {canManage && <Button onClick={() => setImporting(true)}>Import bots</Button>}

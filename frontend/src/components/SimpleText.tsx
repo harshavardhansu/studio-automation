@@ -24,7 +24,7 @@ export function SimpleText({ text }: { text: string }) {
         const code = rest.length > 0 && rest.every((l) => l.startsWith('    '))
         return (
           <div key={i}>
-            {heading && <Title order={heading[1].length === 1 ? 4 : 5}>{inline(heading[2])}</Title>}
+            {heading && <Title order={heading[1].length === 1 ? 2 : 3} size={heading[1].length === 1 ? 'h4' : 'h5'}>{inline(heading[2])}</Title>}
             {code ? (
               <Code block>{rest.map((l) => l.slice(4)).join('\n')}</Code>
             ) : rest.length > 0 && item.test(rest[0]) ? (

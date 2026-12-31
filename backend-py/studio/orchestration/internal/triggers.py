@@ -267,6 +267,12 @@ class TriggerService:
                 raise bad_request("A completion trigger needs an existing source automation.")
             if not r.source_statuses or not set(r.source_statuses) <= set(FINISHED_STATUSES):
                 raise bad_request(f"sourceStatuses must name end statuses: {', '.join(FINISHED_STATUSES)}")
+        version = self._directory.version(r.automation_id, r.version_number)
+        assert version
+        if refused := self._factory.refused_inputs(version, r.inputs or {}, r.environment_id,
+                                                   r.upstream_argument if r.kind == "COMPLETION" else None,
+                                                   takes_a_result=True):
+            raise bad_request(refused)
         return automation
 
     @staticmethod
@@ -316,7 +322,7 @@ class TriggerService:
             self._schedule(trigger_id, following)
 
     def _launch(self, t: Row, fire_time: datetime, late: bool, now: datetime) -> None:
-        if problem := self._owner_problem(t) or self._stopped(t) or self._factory.full():
+        if problem := self._factory.stopped(t["environment_id"]) or self._owner_problem(t) or self._factory.full():
             self._event(t["id"], "FAILED", problem, now, fire_time)
             return
         owner = self._members.active_member_email(t["owner_user_id"])
@@ -336,11 +342,6 @@ class TriggerService:
             return "The trigger's owner no longer holds execution:run for the workspace."
         return None
 
-    def _stopped(self, t: Row) -> str | None:
-        place = self._directory.environment(t["environment_id"]) if t["environment_id"] else None
-        return f"New executions are stopped in '{place.name}': {place.stopped_reason}" if place and place.stopped \
-            else None
-
     def _problem(self, t: Row) -> str | None:
         automation = self._directory.automation(t["automation_id"])
         return self._owner_problem(t) or (self._factory.blocked(
@@ -355,7 +356,7 @@ class TriggerService:
             return
         source, now = self._lifecycle.get(event.execution_id), self._lifecycle.now()
         for t in triggers:
-            problem = self._owner_problem(t) or self._stopped(t) or self._factory.full()
+            problem = self._factory.stopped(t["environment_id"]) or self._owner_problem(t) or self._factory.full()
             if source.chain_depth >= MAX_CHAIN_DEPTH:
                 problem = (f"Not started: completion chains stop at depth {MAX_CHAIN_DEPTH} (source execution "
                            f"{source.id})")

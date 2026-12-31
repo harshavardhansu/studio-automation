@@ -113,6 +113,9 @@ jobs:
       - run: ruff check e2e
       - run: playwright install --with-deps firefox
         if: matrix.browser == 'firefox'
+      # The rules for screen readers that every page has to keep.
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
       # Installs it with the scripts of the guide, does real work in Chrome, and restores a backup.
       - run: python -m pytest -s --rootdir e2e e2e
         env:

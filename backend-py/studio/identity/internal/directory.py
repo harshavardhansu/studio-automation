@@ -31,6 +31,10 @@ class DirectoryService:
     def __init__(self, db: Database) -> None:
         self._db = db
 
+    def tenant_suspended(self) -> bool:
+        status: str = self._db.scalar("select status from tenant where id = :t", t=TenantContext.require())
+        return status != "ACTIVE"
+
     def active_member_email(self, user_id: UUID) -> str | None:
         email: str | None = self._db.scalar("""
             select u.email from tenant_membership m join app_user u on u.id = m.user_id

@@ -126,7 +126,30 @@ async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
                    "An unexpected error occurred. Quote the errorId when reporting it.", errorId=error_id)
 
 
+# For the description of the API. FastAPI would announce its own form of validation errors with status 422 instead.
+REFUSED: dict[int | str, dict[str, Any]] = {"4XX": {
+    "description": "Refused. The answer says why.",
+    "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Refusal"}}}}}
+_REFUSAL = {
+    "title": "Refusal", "type": "object", "required": ["type", "title", "status"],
+    "description": "RFC 9457. Some kinds of problems have more properties.",
+    "properties": {
+        "type": {"type": "string", "description": "The kind, such as urn:studio-automation:problem:validation"},
+        "title": {"type": "string"}, "status": {"type": "integer"}, "detail": {"type": "string"},
+        "errors": {"type": "array", "description": "What is wrong with which field of the request",
+                   "items": {"type": "object", "required": ["field", "message"], "properties": {
+                       "field": {"type": "string"}, "message": {"type": "string"}}}}}}
+
+
 def install(app: FastAPI) -> None:
+    describe = app.openapi
+
+    def with_problems() -> dict[str, Any]:
+        description = describe()
+        assert description["components"]["schemas"].setdefault("Refusal", _REFUSAL) is _REFUSAL, "the name is taken"
+        return description
+
+    app.openapi = with_problems  # type: ignore[method-assign]
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(HTTPException, _http)

@@ -47,7 +47,7 @@ def test_runs_loops_conditions_and_returns_outputs() -> None:
     assert trace.status == "COMPLETED"
     assert trace.outputs == {"total": 115.5, "flagged": True}
     assert [s.node_id for s in trace.steps] == ["start", "loop", "add", "add", "check", "warn", "end"]
-    assert trace.steps[1].detail == "2 item(s) processed"
+    assert trace.steps[1].detail == "2 items processed"
     assert trace.steps[3].context == "loop #2"
     assert trace.steps[3].variables["sum"] == 115.5
     [log] = trace.logs
@@ -166,7 +166,7 @@ def test_inputs_are_validated_before_the_run_starts() -> None:
     assert message() == "Input 'amount' is required."
     assert "expected a number but got a string" in message(amount="ten")
     assert "does not satisfy its constraint" in message(amount=-5)
-    assert "no IN argument 'extra'" in message(amount=5, extra=1)
+    assert "The workflow has no input 'extra'" in message(amount=5, extra=1)
     assert debug(wf, {"amount": 5}).status == "COMPLETED"
 
 

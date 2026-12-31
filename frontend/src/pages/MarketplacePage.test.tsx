@@ -27,7 +27,7 @@ let trusted = false
 const sent: { method: string; path: string; body: unknown }[] = []
 
 beforeEach(() => {
-  permissions = ['package:read', 'package:manage', 'package:publish']
+  permissions = ['package:read', 'package:manage', 'package:publish', 'automation:manage']
   trusted = false
   sent.length = 0
   vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
@@ -89,12 +89,8 @@ it('installs with the names of this tenant', async () => {
   fireEvent.click(within(await screen.findByRole('article', { name: 'Report' })).getByRole('button', { name: 'Details' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Install' }))
   fireEvent.change(await screen.findByRole('combobox', { name: "Connection 'mail' (email)" }), { target: { value: 'office_mail' } })
-  for (const [label, option] of [['Workspace', 'Finance'], ['Project', 'AP']]) {
-    const input = screen.getByRole('combobox', { name: label })
-    await waitFor(() => expect(input.hasAttribute('disabled')).toBe(false))
-    fireEvent.click(input)
-    fireEvent.click(await screen.findByRole('option', { name: option, hidden: true }))
-  }
+  // There is only one workspace and one project, so nothing has to be chosen.
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Project' }).value).toBe('AP'))
   fireEvent.click(screen.getByRole('button', { name: 'Install' }))
   expect(await screen.findByText('Approver role is required.')).toBeTruthy()
   expect(sent).toEqual([{ method: 'POST', path: '/packages/acme/report/1.1.0/installations', body: { projectId: 'p', prefix: '', names: { connections: { mail: 'office_mail' } }, publish: false } }])

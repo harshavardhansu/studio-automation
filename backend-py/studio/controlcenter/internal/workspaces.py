@@ -12,6 +12,7 @@ from studio.shared.context import TenantContext
 from studio.shared.db import Database
 from studio.shared.errors import conflict, not_found, stale_version
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.words import many
 
 
 class WorkspaceView(ApiModel):
@@ -112,6 +113,8 @@ class WorkspaceService(NamedRecords):
         with self._db.tx():
             before = self._find(workspace_id)
             self._access.require(Permission.WORKSPACE_MANAGE, workspace_id)
+            if status == "ARCHIVED":
+                self._require_inactive("project", "workspace", workspace_id)
             self._update("workspace", before, name, description, status, version, self._DUPLICATE_WORKSPACE)
             return self._find(workspace_id)
 
@@ -148,6 +151,10 @@ class WorkspaceService(NamedRecords):
         with self._db.tx():
             before = self.find_project(project_id)
             self._access.require(Permission.PROJECT_MANAGE, before.workspace_id)
+            if status == "ARCHIVED":
+                self._require_inactive("automation", "project", project_id)
+            elif before.status == "ARCHIVED" and self._find(before.workspace_id).status == "ARCHIVED":
+                raise conflict("The workspace is archived. Restore that first.")
             self._update("project", before, name, description, status, version, self._DUPLICATE_PROJECT)
             return self.find_project(project_id)
 
@@ -163,6 +170,15 @@ class WorkspaceService(NamedRecords):
         if row is None:
             raise not_found("Project")
         return ProjectView(**row)
+
+    def _require_inactive(self, table: str, place: str, place_id: UUID) -> None:
+        """What is active goes on running, for example by its schedule. That must not happen in an archived place."""
+        active = self._db.scalar(f"""
+            select count(*) from {table} where tenant_id = :t and {place}_id = :id and status = 'ACTIVE'""",
+                                 t=TenantContext.require(), id=place_id)
+        if active:
+            raise conflict(f"The {place} still has {many(active, f'active {table}')}. "
+                           f"Archive {'that' if active == 1 else 'them'} first.")
 
     def _find(self, workspace_id: UUID) -> WorkspaceView:
         row = self._db.optional(_WORKSPACE + " and w.id = :id", t=TenantContext.require(), id=workspace_id)

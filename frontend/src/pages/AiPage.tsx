@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Assistant, Connection, ModelUsage } from '../api/types'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
 
 function Usage() {
   const tenantId = useTenantId()
@@ -41,39 +41,37 @@ function Usage() {
           rows.length === 0 ? (
             <EmptyState>No language model was used in this period.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={720}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Month (UTC)</Table.Th>
-                    <Table.Th>Connection</Table.Th>
-                    <Table.Th>Model that answered</Table.Th>
-                    <Table.Th>Used for</Table.Th>
-                    <Table.Th ta="right">Answers</Table.Th>
-                    <Table.Th ta="right">Input tokens</Table.Th>
-                    <Table.Th ta="right">Output tokens</Table.Th>
-                    <Table.Th ta="right">Cost</Table.Th>
+            <WideTable minWidth={720} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Month (UTC)</Table.Th>
+                  <Table.Th>Connection</Table.Th>
+                  <Table.Th>Model that answered</Table.Th>
+                  <Table.Th>Used for</Table.Th>
+                  <Table.Th ta="right">Answers</Table.Th>
+                  <Table.Th ta="right">Input tokens</Table.Th>
+                  <Table.Th ta="right">Output tokens</Table.Th>
+                  <Table.Th ta="right">Cost</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {rows.map((u, i) => (
+                  <Table.Tr key={i}>
+                    <Table.Td>{u.month}</Table.Td>
+                    <Table.Td>{u.connectionName}</Table.Td>
+                    <Table.Td>{u.model}</Table.Td>
+                    <Table.Td>{u.purpose}</Table.Td>
+                    <Table.Td ta="right">{u.answers.toLocaleString()}</Table.Td>
+                    <Table.Td ta="right">{u.inputTokens.toLocaleString()}</Table.Td>
+                    <Table.Td ta="right">{u.outputTokens.toLocaleString()}</Table.Td>
+                    <Table.Td ta="right">
+                      {u.cost === null ? 'unknown' : Number(u.cost).toFixed(4)}
+                      {u.cost !== null && u.answersWithoutPrice > 0 && ` + ${u.answersWithoutPrice} without price`}
+                    </Table.Td>
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {rows.map((u, i) => (
-                    <Table.Tr key={i}>
-                      <Table.Td>{u.month}</Table.Td>
-                      <Table.Td>{u.connectionName}</Table.Td>
-                      <Table.Td>{u.model}</Table.Td>
-                      <Table.Td>{u.purpose}</Table.Td>
-                      <Table.Td ta="right">{u.answers.toLocaleString()}</Table.Td>
-                      <Table.Td ta="right">{u.inputTokens.toLocaleString()}</Table.Td>
-                      <Table.Td ta="right">{u.outputTokens.toLocaleString()}</Table.Td>
-                      <Table.Td ta="right">
-                        {u.cost === null ? 'unknown' : Number(u.cost).toFixed(4)}
-                        {u.cost !== null && u.answersWithoutPrice > 0 && ` + ${u.answersWithoutPrice} without price`}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>
@@ -123,7 +121,7 @@ export function AiPage() {
                       </Text>
                     </Accordion.Control>
                     <Accordion.Panel>
-                      <Table>
+                      <WideTable>
                         <Table.Tbody>
                           {PARTS.map(([part, label]) => (
                             <Table.Tr key={part}>
@@ -132,7 +130,7 @@ export function AiPage() {
                             </Table.Tr>
                           ))}
                         </Table.Tbody>
-                      </Table>
+                      </WideTable>
                     </Accordion.Panel>
                   </Accordion.Item>
                 ))}

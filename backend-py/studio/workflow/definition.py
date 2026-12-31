@@ -233,7 +233,6 @@ def read_definition(source: str | dict[str, Any] | None) -> WorkflowDefinition:
         raise InvalidDefinition("The workflow definition must be a JSON object.")
     try:
         definition = WorkflowDefinition.model_validate(data)
-        size = len(canonical(definition).encode())
     except ValidationError as e:
         error = e.errors()[0]
         if error["type"] == "extra_forbidden":
@@ -241,12 +240,8 @@ def read_definition(source: str | dict[str, Any] | None) -> WorkflowDefinition:
         else:
             message = error["msg"].removeprefix("Value error, ")
         raise InvalidDefinition(f"The workflow definition is not valid: {message}{_location(error['loc'])}") from None
-    except UnicodeEncodeError:
-        raise InvalidDefinition("The workflow definition contains text that is not valid Unicode.") from None
     except RecursionError:
         raise InvalidDefinition("The workflow definition is nested too deeply.") from None
-    if size > MAX_BYTES:
-        raise InvalidDefinition("The workflow definition is larger than 1 MB.")
     if definition.schema_version != SCHEMA_VERSION:
         raise InvalidDefinition(f"Unsupported schemaVersion '{definition.schema_version or 'null'}'; this platform "
                                 f"reads {SCHEMA_VERSION}.")
@@ -256,6 +251,14 @@ def read_definition(source: str | dict[str, Any] | None) -> WorkflowDefinition:
         raise InvalidDefinition("Every activity needs an id and a type.")
     if any(c.model_fields_set != {"source", "source_port", "target"} for c in definition.connections):
         raise InvalidDefinition("Every connection needs source, sourcePort and target.")
+    try:
+        size = len(canonical(definition).encode())
+    except UnicodeEncodeError:
+        raise InvalidDefinition("The workflow definition contains text that is not valid Unicode.") from None
+    except RecursionError:
+        raise InvalidDefinition("The workflow definition is nested too deeply.") from None
+    if size > MAX_BYTES:
+        raise InvalidDefinition("The workflow definition is larger than 1 MB.")
     return definition
 
 

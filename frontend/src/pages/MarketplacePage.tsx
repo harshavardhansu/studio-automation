@@ -7,7 +7,7 @@ import { ApiError, errorMessage, useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Installation, PackageDetail, PackageSummary, Publisher } from '../api/packages'
 import type { Automation, Connector, Page } from '../api/types'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { ButtonsHead, EmptyState, OwnWord, PageHeader, QueryState, Row, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { InstalledItems, PackageModal, PublishedBy, UpdateModal } from '../components/packages'
 
@@ -113,16 +113,16 @@ function CreatePackage({ onClose }: { onClose: () => void }) {
       <Stack>
         <Text size="sm">The newest published version of the automation and of every workflow it runs goes into one signed file. Connections, credentials, values of settings and roles stay here.</Text>
         <Select label="Automation" required searchable data={(automations.data?.items ?? []).map((a) => ({ value: a.id, label: a.name }))} value={form.automationId} onChange={(v) => set({ automationId: v, name: form.name || (automations.data?.items.find((a) => a.id === v)?.name ?? '') })} />
-        <Group grow align="flex-start">
+        <Row>
           <TextInput label="Id" required description="publisher/name, in lowercase letters, digits and '-'" value={form.packageId} onChange={(e) => set({ packageId: e.currentTarget.value })} />
           <TextInput label="Version" required description="For example 1.2.0. A version never changes." value={form.version} onChange={(e) => set({ version: e.currentTarget.value })} />
-        </Group>
+        </Row>
         <TextInput label="Name" required maxLength={100} value={form.name} onChange={(e) => set({ name: e.currentTarget.value })} />
         <TextInput label="What it does, in one sentence" required maxLength={500} value={form.summary} onChange={(e) => set({ summary: e.currentTarget.value })} />
-        <Group grow align="flex-start">
+        <Row>
           <TextInput label="Publisher" required maxLength={100} value={form.publisher} onChange={(e) => set({ publisher: e.currentTarget.value })} />
           <TextInput label="Licence" required maxLength={100} value={form.license} onChange={(e) => set({ license: e.currentTarget.value })} />
-        </Group>
+        </Row>
         <Textarea label="Guide" description="What to do after the installation. Headings with #, lists with 1. or -" autosize minRows={4} maxRows={14} value={form.readme} onChange={(e) => set({ readme: e.currentTarget.value })} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
@@ -149,9 +149,9 @@ function Packages({ onOpen }: { onOpen: (packageId: string, version: string) => 
                 <Stack gap="xs">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <Text fw={600}>{p.name}</Text>
-                    <Badge variant="outline" color="gray" style={{ flexShrink: 0 }}>
+                    <OwnWord color="gray">
                       {p.version}
-                    </Badge>
+                    </OwnWord>
                   </Group>
                   <Text size="sm">{p.summary}</Text>
                 </Stack>
@@ -199,9 +199,9 @@ function Installed({ canManage }: { canManage: boolean }) {
                   <Stack gap={2}>
                     <Group gap="xs">
                       <Text fw={600}>{[i.prefix, i.name].filter(Boolean).join(' ')}</Text>
-                      <Badge variant="outline" color="gray">
+                      <OwnWord color="gray">
                         {i.version}
-                      </Badge>
+                      </OwnWord>
                       {i.newest !== i.version && (
                         <Badge variant="light" color="blue">
                           {i.newest} is available
@@ -255,9 +255,9 @@ function Connectors() {
                 <Stack gap="xs">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <Text fw={600}>{c.name}</Text>
-                    <Badge variant="outline" color="gray" style={{ flexShrink: 0 }}>
+                    <OwnWord color="gray">
                       {c.version}
-                    </Badge>
+                    </OwnWord>
                   </Group>
                   <Text size="sm">{c.description}</Text>
                   <PublishedBy publisher={c.extension ? `${c.extension.publisher} (${c.extension.package} ${c.extension.version})` : ''} fingerprint={c.extension?.fingerprint ?? null} />
@@ -327,13 +327,13 @@ function Publishers({ canManage }: { canManage: boolean }) {
           items.length === 0 ? (
             <EmptyState>No publisher is trusted yet. Only the templates of the platform and your own packages can be installed.</EmptyState>
           ) : (
-            <Table>
+            <WideTable>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Publisher</Table.Th>
                   <Table.Th>Key</Table.Th>
                   <Table.Th>Trusted by</Table.Th>
-                  <Table.Th />
+                  <ButtonsHead />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -366,7 +366,7 @@ function Publishers({ canManage }: { canManage: boolean }) {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>

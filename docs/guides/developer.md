@@ -7,7 +7,7 @@ Two kinds of developers: those who **build workflows** in the Studio, and those 
 ## The first one
 
 1. **Automations > Register automation**, then **Open in Studio**.
-2. Drag activities from the left, connect them, set them up on the right.
+2. Drag activities from the left, connect them, set them up on the right. **Undo** (Ctrl+Z) takes a step back, **Redo** (Ctrl+Y) does it again. What is not saved stays in the tab, also after a new sign-in. It is gone when you close the tab.
 3. **Variables** hold values while it runs. **Arguments** are inputs and results.
 4. **Debug** runs it here, without workers and without changing anything outside.
 5. **Publish.** A version never changes afterwards.
@@ -16,7 +16,7 @@ Templates to start from: **Marketplace**.
 
 ## Expressions
 
-Values are expressions in [CEL](https://github.com/google/cel-spec): `invoice.total > 1000.0`, `'Order ' + string(id)`, `rows.filter(r, r.open)`. The editor completes and checks them.
+Values are expressions in [CEL](https://github.com/google/cel-spec): `invoice.total > 1000.0`, `'Order ' + string(id)`, `rows.filter(r, r.open)`. The editor completes and checks them. **A text needs quotation marks:** `'Hello'`. Without them, `Hello` is the name of a value.
 
 | Often needed | |
 |---|---|
@@ -24,6 +24,12 @@ Values are expressions in [CEL](https://github.com/google/cel-spec): `invoice.to
 | Date | `formatTime(timestamp(run.startedAt), 'yyyy-MM-dd', 'Europe/Berlin')` |
 | Setting per environment | a parameter, then `params.name` |
 | May be missing | `has(order.note) ? order.note : ''` |
+
+## Schedules
+
+**Add trigger** on the page of the automation: choose how often, on which days and at what time. The window shows the next three times. Days on which nothing should happen, such as holidays, are named there too. For anything else there is *Cron expression*. The pencil changes a schedule later.
+
+The inputs are checked when you save, so that a schedule does not fail every night.
 
 ## Rules for good workflows
 

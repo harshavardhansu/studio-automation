@@ -8,8 +8,8 @@ import { tenantApi, useTenantId } from '../api/hooks'
 import { recordingTemplate, type Expected, type MigrationBotDetail, type TestCase } from '../api/migration'
 import type { DataType } from '../studio/types'
 import type { Environment } from '../api/types'
-import { EmptyState, QueryState } from '../components/common'
-import { formatDateTime, shown, useActionMutation } from '../components/helpers'
+import { ButtonsHead, EmptyState, QueryState, WideTable } from '../components/common'
+import { formatDateTime, many, shown, useActionMutation } from '../components/helpers'
 import { parseInput } from '../studio/model'
 
 type Form = { id?: string; version?: number; origin: TestCase['origin']; active: boolean; name: string; inputs: Record<string, string>; known: boolean; status: Expected['status']; outputs: Record<string, string>; parts: string[]; error: string; maxSeconds: string }
@@ -160,7 +160,7 @@ export function MigrationTests({ detail, canManage, canAccept }: { detail: Migra
     invalidate,
     onSuccess: () => setForm(null),
   })
-  const added = (r: { added: number }) => (r.added ? `${r.added} test(s) added` : 'Nothing new to add')
+  const added = (r: { added: number }) => (r.added ? `${many(r.added, 'test')} added` : 'Nothing new to add')
   const suggest = useActionMutation({ action: () => api.post<{ added: number }>(`${base}/tests/generated`), invalidate, successMessage: added })
   const record = useActionMutation({ action: (f: File) => api.upload<{ added: number }>(`${base}/tests/recorded`, f), invalidate, successMessage: added })
   const remove = useActionMutation({ action: (id: string) => api.del(tenantApi(tenantId, `/migration-tests/${id}`)), invalidate })
@@ -172,7 +172,7 @@ export function MigrationTests({ detail, canManage, canAccept }: { detail: Migra
   const run = useActionMutation({
     action: () => api.post<{ started: number }>(`${base}/test-runs`, { environmentId, caseIds: chosen.length ? chosen : null }),
     invalidate,
-    successMessage: (r) => `${r.started} test(s) started`,
+    successMessage: (r) => `${many(r.started, 'test')} started`,
   })
   const places = (environments.data ?? []).filter((e) => e.status === 'ACTIVE' && e.type !== 'PRODUCTION')
   return (
@@ -208,77 +208,75 @@ export function MigrationTests({ detail, canManage, canAccept }: { detail: Migra
             <EmptyState>No tests yet.</EmptyState>
           ) : (
             <>
-              <Table.ScrollContainer minWidth={900}>
-                <Table striped>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>
-                        <Checkbox aria-label="Choose all" checked={chosen.length === found.length} indeterminate={chosen.length > 0 && chosen.length < found.length} onChange={(e) => setChosen(e.currentTarget.checked ? found.map((c) => c.id) : [])} />
-                      </Table.Th>
-                      <Table.Th>Test</Table.Th>
-                      <Table.Th>Inputs</Table.Th>
-                      <Table.Th>Original</Table.Th>
-                      <Table.Th>Agreed</Table.Th>
-                      <Table.Th>Migrated</Table.Th>
-                      <Table.Th />
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {found.map((c) => (
-                      <Table.Tr key={c.id} opacity={c.active ? 1 : 0.6}>
-                        <Table.Td>
-                          <Checkbox aria-label={`Choose ${c.name}`} checked={chosen.includes(c.id)} onChange={(e) => setChosen(e.currentTarget.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))} />
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="sm">{c.name}</Text>
-                          <Text size="xs" c="dimmed">
-                            {ORIGINS[c.origin]}
-                            {c.active ? '' : ', not used'}
+              <WideTable minWidth={900} striped>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>
+                      <Checkbox aria-label="Choose all" checked={chosen.length === found.length} indeterminate={chosen.length > 0 && chosen.length < found.length} onChange={(e) => setChosen(e.currentTarget.checked ? found.map((c) => c.id) : [])} />
+                    </Table.Th>
+                    <Table.Th>Test</Table.Th>
+                    <Table.Th>Inputs</Table.Th>
+                    <Table.Th>Original</Table.Th>
+                    <Table.Th>Agreed</Table.Th>
+                    <Table.Th>Migrated</Table.Th>
+                    <ButtonsHead />
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {found.map((c) => (
+                    <Table.Tr key={c.id} c={c.active ? undefined : 'dimmed'}>
+                      <Table.Td>
+                        <Checkbox aria-label={`Choose ${c.name}`} checked={chosen.includes(c.id)} onChange={(e) => setChosen(e.currentTarget.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{c.name}</Text>
+                        <Text size="xs" c="dimmed">
+                          {ORIGINS[c.origin]}
+                          {c.active ? '' : ', not used'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs">{brief(c.inputs) || 'default values'}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        {c.expected ? (
+                          <Text size="xs">{c.expected.status === 'FAILED' ? `fails${c.expected.error ? `: ${c.expected.error}` : ''}` : brief({ ...c.expected.outputs, ...Object.fromEntries(Object.entries(c.expected.contains).map(([k, v]) => [k, `… ${v} …`])) }) || 'succeeds'}</Text>
+                        ) : (
+                          <Text size="xs" c="orange">
+                            not known yet
                           </Text>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="xs">{brief(c.inputs) || 'default values'}</Text>
-                        </Table.Td>
-                        <Table.Td>
-                          {c.expected ? (
-                            <Text size="xs">{c.expected.status === 'FAILED' ? `fails${c.expected.error ? `: ${c.expected.error}` : ''}` : brief({ ...c.expected.outputs, ...Object.fromEntries(Object.entries(c.expected.contains).map(([k, v]) => [k, `… ${v} …`])) }) || 'succeeds'}</Text>
-                          ) : (
-                            <Text size="xs" c="orange">
-                              not known yet
-                            </Text>
-                          )}
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="xs">{c.agreedBy ? `${c.agreedBy}, ${formatDateTime(c.agreedAt)}` : 'no'}</Text>
-                        </Table.Td>
-                        <Table.Td>
-                          <LastRun run={c.lastRun} />
-                        </Table.Td>
-                        <Table.Td>
-                          {canManage && (
-                            <Group gap={4} wrap="nowrap">
-                              <ActionIcon variant="subtle" aria-label={`Change ${c.name}`} onClick={() => setForm(toForm(c))}>
-                                <IconPencil size={16} />
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs">{c.agreedBy ? `${c.agreedBy}, ${formatDateTime(c.agreedAt)}` : 'no'}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <LastRun run={c.lastRun} />
+                      </Table.Td>
+                      <Table.Td>
+                        {canManage && (
+                          <Group gap={4} wrap="nowrap">
+                            <ActionIcon variant="subtle" aria-label={`Change ${c.name}`} onClick={() => setForm(toForm(c))}>
+                              <IconPencil size={16} />
+                            </ActionIcon>
+                            {!c.lastRun && (
+                              <ActionIcon variant="subtle" color="red" aria-label={`Delete ${c.name}`} onClick={() => remove.mutate(c.id)}>
+                                <IconTrash size={16} />
                               </ActionIcon>
-                              {!c.lastRun && (
-                                <ActionIcon variant="subtle" color="red" aria-label={`Delete ${c.name}`} onClick={() => remove.mutate(c.id)}>
-                                  <IconTrash size={16} />
-                                </ActionIcon>
-                              )}
-                            </Group>
-                          )}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                            )}
+                          </Group>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </WideTable>
               <Group align="flex-end">
                 {canManage && (
                   <>
                     <Select label="Run in" placeholder="Environment" data={places.map((e) => ({ value: e.id, label: e.name }))} value={environmentId} onChange={setEnvironmentId} />
                     <Button disabled={!environmentId || detail.bot.versionNumber === null} loading={run.isPending} onClick={() => run.mutate(undefined)}>
-                      Run {chosen.length || 'all'} test(s)
+                      {chosen.length ? `Run ${many(chosen.length, 'test')}` : 'Run all tests'}
                     </Button>
                   </>
                 )}

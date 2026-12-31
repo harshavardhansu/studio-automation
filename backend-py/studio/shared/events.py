@@ -23,6 +23,15 @@ class Notice:
     resource_id: str
 
 
+@dataclass(frozen=True)
+class Settled:
+    """Nobody has to act on these any more, for example because somebody has decided. Open notifications about them
+    count as read."""
+
+    tenant_id: UUID
+    resource_ids: list[UUID]
+
+
 class EventBus:
     def __init__(self) -> None:
         self._listeners: dict[type, list[Callable[[Any], None]]] = defaultdict(list)

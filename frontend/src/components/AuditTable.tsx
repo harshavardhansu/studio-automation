@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/client'
 import type { AuditEvent, AuditVerification, Page } from '../api/types'
-import { EmptyState, QueryState, StatusBadge } from './common'
-import { formatDateTime } from './helpers'
+import { EmptyState, QueryState, StatusBadge, WideTable } from './common'
+import { formatDateTime, many } from './helpers'
 
 const PAGE_SIZE = 50
 
@@ -50,46 +50,44 @@ export function AuditTable({ basePath, filters, queryKey }: { basePath: string; 
             <EmptyState>No audit events match.</EmptyState>
           ) : (
             <>
-              <Table.ScrollContainer minWidth={800}>
-                <Table striped highlightOnHover>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>#</Table.Th>
-                      <Table.Th>Time</Table.Th>
-                      <Table.Th>Actor</Table.Th>
-                      <Table.Th>Action</Table.Th>
-                      <Table.Th>Resource</Table.Th>
-                      <Table.Th>Outcome</Table.Th>
+              <WideTable minWidth={800} striped highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>#</Table.Th>
+                    <Table.Th>Time</Table.Th>
+                    <Table.Th>Actor</Table.Th>
+                    <Table.Th>Action</Table.Th>
+                    <Table.Th>Resource</Table.Th>
+                    <Table.Th>Outcome</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {result.items.map((e) => (
+                    <Table.Tr key={e.id} style={{ cursor: 'pointer' }} onClick={() => setSelected(e)}>
+                      <Table.Td>{e.sequence}</Table.Td>
+                      <Table.Td>{formatDateTime(e.occurredAt)}</Table.Td>
+                      <Table.Td>{e.actorLabel}</Table.Td>
+                      <Table.Td>
+                        <Code>{e.action}</Code>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{e.resourceType}</Text>
+                        {e.resourceId && (
+                          <Text size="xs" c="dimmed" ff="monospace">
+                            {e.resourceId}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <StatusBadge value={e.outcome} />
+                      </Table.Td>
                     </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {result.items.map((e) => (
-                      <Table.Tr key={e.id} style={{ cursor: 'pointer' }} onClick={() => setSelected(e)}>
-                        <Table.Td>{e.sequence}</Table.Td>
-                        <Table.Td>{formatDateTime(e.occurredAt)}</Table.Td>
-                        <Table.Td>{e.actorLabel}</Table.Td>
-                        <Table.Td>
-                          <Code>{e.action}</Code>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="sm">{e.resourceType}</Text>
-                          {e.resourceId && (
-                            <Text size="xs" c="dimmed" ff="monospace">
-                              {e.resourceId}
-                            </Text>
-                          )}
-                        </Table.Td>
-                        <Table.Td>
-                          <StatusBadge value={e.outcome} />
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                  ))}
+                </Table.Tbody>
+              </WideTable>
               <Group justify="space-between">
                 <Text size="sm" c="dimmed">
-                  {result.totalItems} events
+                  {many(result.totalItems, 'event')}
                 </Text>
                 {result.totalItems > PAGE_SIZE && (
                   <Pagination total={Math.ceil(result.totalItems / PAGE_SIZE)} value={page} onChange={setPage} />

@@ -33,6 +33,7 @@ from studio.shared.db import Database, Row
 from studio.shared.errors import ApiError, bad_request, conflict, not_found
 from studio.shared.models import ApiModel, NotBlank, Timestamp
 from studio.shared.packages import Package, PackageError, fingerprint, pack, public_key, satisfies, unpack, version_key
+from studio.shared.words import many
 from studio.workflow import SCHEMA_VERSION, read_definition, to_tree
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -427,8 +428,9 @@ class PackageService:
                               id=row["id"]):
             visible = self._access.has(Permission.AUTOMATION_READ, i["workspace_id"])
             draft = self._author.draft(i["automation_id"]) if visible else None
-            errors = [] if draft is None else [
-                *draft.errors, *([f"{draft.open_points} part(s) are still to be built"] if draft.open_points else [])]
+            errors = [] if draft is None else list(draft.errors)
+            if draft and draft.open_points:
+                errors.append(f"{many(draft.open_points, 'part is', 'parts are')} still to be built")
             items.append(InstalledItem(
                 key=i["key"], automation_id=i["automation_id"], automation_name=i["name"], errors=errors,
                 published_version=self._directory.latest_published_version(i["automation_id"]),

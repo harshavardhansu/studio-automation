@@ -34,10 +34,10 @@ export function LineBar({ lines }: { lines: LineCounts }) {
   const share = (n: number) => (total ? (n / total) * 100 : 0)
   return (
     <Stack gap={2} miw={160}>
-      <Progress.Root size="sm" aria-label={`${lines.converted} converted, ${lines.check} to check, ${lines.open} to be built`}>
-        <Progress.Section value={share(lines.converted)} color="green" />
-        <Progress.Section value={share(lines.check)} color="yellow" />
-        <Progress.Section value={share(lines.open)} color="red" />
+      <Progress.Root size="sm" role="img" aria-label={`${lines.converted} converted, ${lines.check} to check, ${lines.open} to be built`}>
+        <Progress.Section withAria={false} value={share(lines.converted)} color="green" />
+        <Progress.Section withAria={false} value={share(lines.check)} color="yellow" />
+        <Progress.Section withAria={false} value={share(lines.open)} color="red" />
       </Progress.Root>
       <Text size="xs" c="dimmed">
         {lines.converted} converted · {lines.check} check · {lines.open} to build

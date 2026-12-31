@@ -8,7 +8,7 @@ import { subjectLink, type Alert, type AlertKind, type AlertRule, type ServiceLe
 import type { Page } from '../api/types'
 import { AlertRuleModal } from '../components/AlertRuleModal'
 import { RowBar } from '../components/charts'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { ServiceLevelModal } from '../components/ServiceLevelModal'
 
@@ -209,63 +209,61 @@ function RulesTab({ tenantId, canManage }: { tenantId: string; canManage: boolea
           items.length === 0 ? (
             <EmptyState>No rules yet, so nobody is told about problems.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={700}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Rule</Table.Th>
-                    <Table.Th>Looks for</Table.Th>
-                    <Table.Th>Severity</Table.Th>
-                    <Table.Th>Open alerts</Table.Th>
-                    <Table.Th>Last look</Table.Th>
-                    <Table.Th />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((r) => (
-                    <Table.Tr key={r.id} style={{ opacity: r.enabled ? 1 : 0.6 }}>
-                      <Table.Td>
-                        <Text size="sm" fw={500}>
-                          {r.name}
-                        </Text>
-                        {!r.enabled && (
-                          <Text size="xs" c="dimmed">
-                            switched off
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{r.kindLabel}</Text>
+            <WideTable minWidth={700} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Rule</Table.Th>
+                  <Table.Th>Looks for</Table.Th>
+                  <Table.Th>Severity</Table.Th>
+                  <Table.Th>Open alerts</Table.Th>
+                  <Table.Th>Last look</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((r) => (
+                  <Table.Tr key={r.id} c={r.enabled ? undefined : 'dimmed'}>
+                    <Table.Td>
+                      <Text size="sm" fw={500}>
+                        {r.name}
+                      </Text>
+                      {!r.enabled && (
                         <Text size="xs" c="dimmed">
-                          {settings(r)}
+                          switched off
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge color={colors[r.severity]} variant="light">
-                          {r.severity}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>{r.openAlerts}</Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(r.lastCheckedAt)}</Text>
-                        {r.lastError && (
-                          <Text size="xs" c="red">
-                            {r.lastError}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        {canManage && (
-                          <Button size="xs" variant="subtle" onClick={() => setEditing(r)}>
-                            Change
-                          </Button>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{r.kindLabel}</Text>
+                      <Text size="xs" c="dimmed">
+                        {settings(r)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge color={colors[r.severity]} variant="light">
+                        {r.severity}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>{r.openAlerts}</Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(r.lastCheckedAt)}</Text>
+                      {r.lastError && (
+                        <Text size="xs" c="red">
+                          {r.lastError}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {canManage && (
+                        <Button size="xs" variant="subtle" onClick={() => setEditing(r)}>
+                          Change
+                        </Button>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>
@@ -293,68 +291,66 @@ function LevelsTab({ tenantId, canManage }: { tenantId: string; canManage: boole
           items.length === 0 ? (
             <EmptyState>Nothing was promised yet. A service level says how long an automation may take.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={800}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Automation</Table.Th>
-                    <Table.Th>Promise</Table.Th>
-                    <Table.Th w={280}>On time in the last 30 days</Table.Th>
-                    <Table.Th />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((l) => {
-                    const share = l.counted ? (100 * l.onTime) / l.counted : null
-                    return (
-                      <Table.Tr key={l.id}>
-                        <Table.Td>
-                          <Anchor component={Link} to={`/t/${tenantId}/automations/${l.automationId}`} size="sm">
-                            {l.automationName}
-                          </Anchor>
+            <WideTable minWidth={800} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Automation</Table.Th>
+                  <Table.Th>Promise</Table.Th>
+                  <Table.Th w={280}>On time in the last 30 days</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((l) => {
+                  const share = l.counted ? (100 * l.onTime) / l.counted : null
+                  return (
+                    <Table.Tr key={l.id}>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/t/${tenantId}/automations/${l.automationId}`} size="sm">
+                          {l.automationName}
+                        </Anchor>
+                        <Text size="xs" c="dimmed">
+                          {l.environmentName ?? 'every environment'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">
+                          {l.targetPercent} % within {l.maxMinutes} minute{l.maxMinutes === 1 ? "" : "s"}
+                        </Text>
+                        {l.dueTime && (
                           <Text size="xs" c="dimmed">
-                            {l.environmentName ?? 'every environment'}
+                            Done by {l.dueTime.slice(0, 5)} on {l.dueWeekdays.map((d) => DAYS[d - 1]).join(', ')} ({l.timeZone})
                           </Text>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="sm">
-                            {l.targetPercent} % within {l.maxMinutes} minute{l.maxMinutes === 1 ? "" : "s"}
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        {share === null ? (
+                          <Text size="sm" c="dimmed">
+                            no executions
                           </Text>
-                          {l.dueTime && (
-                            <Text size="xs" c="dimmed">
-                              Done by {l.dueTime.slice(0, 5)} on {l.dueWeekdays.map((d) => DAYS[d - 1]).join(', ')} ({l.timeZone})
+                        ) : (
+                          <Group wrap="nowrap" gap="sm">
+                            <Text size="sm" w={110} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {share.toFixed(1)} % of {l.counted}
                             </Text>
-                          )}
-                        </Table.Td>
-                        <Table.Td>
-                          {share === null ? (
-                            <Text size="sm" c="dimmed">
-                              no executions
-                            </Text>
-                          ) : (
-                            <Group wrap="nowrap" gap="sm">
-                              <Text size="sm" w={110} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                                {share.toFixed(1)} % of {l.counted}
-                              </Text>
-                              <div style={{ flex: 1 }}>
-                                <RowBar share={share} target={l.targetPercent} bad={share < l.targetPercent} label={`${share.toFixed(1)} percent on time, promised ${l.targetPercent} percent`} />
-                              </div>
-                            </Group>
-                          )}
-                        </Table.Td>
-                        <Table.Td>
-                          {canManage && (
-                            <Button size="xs" variant="subtle" onClick={() => setEditing(l)}>
-                              Change
-                            </Button>
-                          )}
-                        </Table.Td>
-                      </Table.Tr>
-                    )
-                  })}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                            <div style={{ flex: 1 }}>
+                              <RowBar share={share} target={l.targetPercent} bad={share < l.targetPercent} label={`${share.toFixed(1)} percent on time, promised ${l.targetPercent} percent`} />
+                            </div>
+                          </Group>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        {canManage && (
+                          <Button size="xs" variant="subtle" onClick={() => setEditing(l)}>
+                            Change
+                          </Button>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  )
+                })}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>

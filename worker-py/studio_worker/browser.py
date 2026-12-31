@@ -208,11 +208,13 @@ class _Task:
 
     def run(self, start_url: str, steps: list[dict[str, Any]]) -> Result:
         page, current = self._page, f"open {start_url}" if start_url else "go on in the open browser"
+        waiting: dict[str, Any] = {}
         try:
             self._note(current)
             if start_url:
                 page.goto(start_url)
             for index, step in enumerate(steps, 1):
+                waiting = step
                 if self._context.cancelled():
                     self._note(f"cancelled before step {index}")
                     return self._failure("Cancelled", "The task was cancelled.")
@@ -234,10 +236,34 @@ class _Task:
         except PlaywrightTimeout as e:
             self._note(f"timeout: {_first_line(e)}")
             return self._failure("BrowserActionFailed", f"{current} timed out after {self._timeout:g} s: "
-                                 f"{_first_line(e)}", screenshot=True)
+                                 f"{self._why_in_vain(waiting) or _first_line(e)}", screenshot=True)
         except PlaywrightError as e:
             self._note(f"failed: {_first_line(e)}")
             return self._failure("BrowserActionFailed", f"{current} failed: {_first_line(e)}", screenshot=True)
+
+    def _why_in_vain(self, step: dict[str, Any]) -> str | None:
+        """What a person would say about a step that has waited until its time was up."""
+        selector = str(step.get("selector") or "")
+        if not selector:
+            return None
+        element = self._page.locator(selector).first
+        try:
+            if not self._page.locator(selector).count():
+                return "nothing on the page matches it."
+            if not element.is_visible():
+                return "it is on the page, but not visible."
+            if not element.is_enabled():
+                return "it is on the page, but disabled."
+            if step.get("action") == "select":
+                wanted = str(step.get("value") or "")
+                entries = element.evaluate("e => [...(e.options ?? [])].map(o => [o.value, o.label.trim()])")
+                if not any(wanted in entry for entry in entries):
+                    names = ", ".join(label for _, label in entries if label)
+                    return (f"the list has no entry '{_abbreviate(wanted, 100)}'. "
+                            f"Its entries: {_abbreviate(names, 300) or 'none'}.")
+        except PlaywrightError:
+            pass
+        return None
 
     def _perform(self, step: dict[str, Any]) -> None:
         action, value = step.get("action"), step.get("value")

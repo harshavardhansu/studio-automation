@@ -22,7 +22,7 @@ import { useApi } from '../api/client'
 import { cleanConfig, missingSettings } from '../api/connectors'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Connection, ConnectionCheck, Connector, ConnectorParameter, Credential, CredentialType, Environment } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, Row, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
 const CREDENTIAL_TYPES: Record<CredentialType, string> = {
@@ -91,7 +91,7 @@ function History({ connection, onClose }: { connection: Connection | null; onClo
           items.length === 0 ? (
             <EmptyState>Not tested yet.</EmptyState>
           ) : (
-            <Table>
+            <WideTable>
               <Table.Tbody>
                 {items.map((c) => (
                   <Table.Tr key={c.id}>
@@ -113,7 +113,7 @@ function History({ connection, onClose }: { connection: Connection | null; onClo
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>
@@ -220,108 +220,106 @@ export function ConnectionsPage() {
           items.length === 0 ? (
             <EmptyState>No connections yet.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={900}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Name</Table.Th>
-                    <Table.Th>Connector</Table.Th>
-                    <Table.Th>Used in</Table.Th>
-                    <Table.Th>Health</Table.Th>
-                    <Table.Th>Last test</Table.Th>
-                    <Table.Th />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((c) => (
-                    <Table.Tr key={c.id}>
-                      <Table.Td>
-                        <Code>{c.name}</Code>
-                        {!c.enabled && (
-                          <Text size="xs" c="orange">
-                            Disabled
-                          </Text>
-                        )}
-                        {c.description && (
-                          <Text size="xs" c="dimmed">
-                            {c.description}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{connectorOf(c.connector)?.name ?? c.connector}</Text>
+            <WideTable minWidth={900} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Connector</Table.Th>
+                  <Table.Th>Used in</Table.Th>
+                  <Table.Th>Health</Table.Th>
+                  <Table.Th>Last test</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((c) => (
+                  <Table.Tr key={c.id}>
+                    <Table.Td>
+                      <Code>{c.name}</Code>
+                      {!c.enabled && (
+                        <Text size="xs" c="orange">
+                          Disabled
+                        </Text>
+                      )}
+                      {c.description && (
                         <Text size="xs" c="dimmed">
-                          {[
-                            ...new Set(
-                              (connectorOf(c.connector)?.config ?? [])
-                                .filter((p) => p.type === 'HOST' && c.config[p.name])
-                                .map((p) => String(c.config[p.name])),
-                            ),
-                          ].join(', ')}
+                          {c.description}
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{c.environmentId ? (c.environmentName ?? c.environmentId) : 'All environments'}</Text>
-                      </Table.Td>
-                      <Table.Td maw={320}>
-                        <StatusBadge value={c.checking ? 'TESTING' : c.health} />
-                        <Text size="xs" c={c.health === 'FAILED' ? 'red' : 'dimmed'} style={{ overflowWrap: 'anywhere' }}>
-                          {c.healthMessage || (c.health === 'UNKNOWN' ? 'Not tested with these settings' : '')}
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{connectorOf(c.connector)?.name ?? c.connector}</Text>
+                      <Text size="xs" c="dimmed">
+                        {[
+                          ...new Set(
+                            (connectorOf(c.connector)?.config ?? [])
+                              .filter((p) => p.type === 'HOST' && c.config[p.name])
+                              .map((p) => String(c.config[p.name])),
+                          ),
+                        ].join(', ')}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{c.environmentId ? (c.environmentName ?? c.environmentId) : 'All environments'}</Text>
+                    </Table.Td>
+                    <Table.Td maw={320}>
+                      <StatusBadge value={c.checking ? 'TESTING' : c.health} />
+                      <Text size="xs" c={c.health === 'FAILED' && !c.checking ? 'red' : 'dimmed'} style={{ overflowWrap: 'anywhere' }}>
+                        {c.checking ? 'A worker is trying it. This can take a minute.' : c.healthMessage || (c.health === 'UNKNOWN' ? 'Not tested with these settings' : '')}
+                      </Text>
+                      {c.restsUntil && (
+                        <Text size="xs" c="orange">
+                          {c.failuresInRow} failures in a row.{' '}
+                          {new Date(c.restsUntil) > new Date()
+                            ? `Tasks wait until ${new Date(c.restsUntil).toLocaleTimeString()}. A successful test ends the wait.`
+                            : 'One task at a time tries it again.'}
                         </Text>
-                        {c.restsUntil && (
-                          <Text size="xs" c="orange">
-                            {c.failuresInRow} failures in a row.{' '}
-                            {new Date(c.restsUntil) > new Date()
-                              ? `Tasks wait until ${new Date(c.restsUntil).toLocaleTimeString()}. A successful test ends the wait.`
-                              : 'One task at a time tries it again.'}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(c.healthAt)}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} justify="flex-end" wrap="nowrap">
-                          {canManage && (
-                            <Tooltip label="Test connection">
-                              <ActionIcon variant="subtle" aria-label={`Test ${c.name}`} loading={c.checking} onClick={() => test.mutate(c)}>
-                                <IconPlugConnected size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
-                          <Tooltip label="Earlier tests">
-                            <ActionIcon variant="subtle" aria-label={`Tests of ${c.name}`} onClick={() => setHistory(c)}>
-                              <IconHistory size={16} />
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(c.healthAt)}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} justify="flex-end" wrap="nowrap">
+                        {canManage && (
+                          <Tooltip label="Test connection">
+                            <ActionIcon variant="subtle" aria-label={`Test ${c.name}`} loading={c.checking} onClick={() => test.mutate(c)}>
+                              <IconPlugConnected size={16} />
                             </ActionIcon>
                           </Tooltip>
-                          {canManage && (
-                            <>
-                              <Tooltip label="Edit">
-                                <ActionIcon variant="subtle" aria-label={`Edit ${c.name}`} onClick={() => open(c)}>
-                                  <IconPencil size={16} />
-                                </ActionIcon>
-                              </Tooltip>
-                              <Tooltip label="Delete">
-                                <ActionIcon
-                                  variant="subtle"
-                                  color="red"
-                                  aria-label={`Delete ${c.name}`}
-                                  onClick={() => {
-                                    if (window.confirm(`Delete ${c.name}? Workflows that use it will stop working.`)) remove.mutate(c)
-                                  }}
-                                >
-                                  <IconTrash size={16} />
-                                </ActionIcon>
-                              </Tooltip>
-                            </>
-                          )}
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                        )}
+                        <Tooltip label="Earlier tests">
+                          <ActionIcon variant="subtle" aria-label={`Tests of ${c.name}`} onClick={() => setHistory(c)}>
+                            <IconHistory size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        {canManage && (
+                          <>
+                            <Tooltip label="Edit">
+                              <ActionIcon variant="subtle" aria-label={`Edit ${c.name}`} onClick={() => open(c)}>
+                                <IconPencil size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Delete">
+                              <ActionIcon
+                                variant="subtle"
+                                color="red"
+                                aria-label={`Delete ${c.name}`}
+                                onClick={() => {
+                                  if (window.confirm(`Delete ${c.name}? Workflows that use it will stop working.`)) remove.mutate(c)
+                                }}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </>
+                        )}
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>
@@ -389,7 +387,7 @@ export function ConnectionsPage() {
                 value={form.pool}
                 onChange={(e) => setForm({ ...form, pool: e.currentTarget.value })}
               />
-              <Group grow align="flex-start">
+              <Row onPhones={2}>
                 <NumberInput
                   label="Operations per minute"
                   description="Empty: no limit."
@@ -408,7 +406,7 @@ export function ConnectionsPage() {
                   value={form.checkIntervalMinutes ?? ''}
                   onChange={(v) => setForm({ ...form, checkIntervalMinutes: typeof v === 'number' ? v : null })}
                 />
-              </Group>
+              </Row>
               <TextInput label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.currentTarget.value })} />
               <Switch label="Enabled" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.currentTarget.checked })} />
               <Group justify="flex-end">

@@ -4,7 +4,9 @@ import base64
 import io
 import json
 import os
+import random
 import zipfile
+from contextlib import suppress
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,7 @@ import pytest
 from openpyxl.chart import BarChart, Reference
 
 from studio_worker import folders
+from studio_worker.connectors import sheets
 from studio_worker.connectors.files import FilesConnector
 from studio_worker.connectors.sdk import ConnectorError, Session
 
@@ -249,3 +252,22 @@ def test_harmful_and_fragile_files_are_refused(box: Box) -> None:
     before = (box.root / "chart.xlsx").read_bytes()
     assert "They would be lost" in box.fails("InvalidFile", "writeCells", path="chart.xlsx", cells={"A1": 5})
     assert (box.root / "chart.xlsx").read_bytes() == before
+
+
+def test_every_kind_of_damage_to_a_table_gives_a_clear_error() -> None:
+    """Any other error would count as an unclear outcome, and somebody would have to look at it."""
+    workbook, saved, chance = openpyxl.Workbook(), io.BytesIO(), random.Random(7)
+    for n in range(30):
+        workbook.active.append([f"Item {n}", n * 1.5, date(2026, 12, 1)])
+    workbook.save(saved)
+    refused = 0
+    for _ in range(250):
+        damaged = bytearray(saved.getvalue())
+        for _ in range(chance.choice((1, 5, 60))):
+            damaged[chance.randrange(len(damaged))] = chance.randrange(256)
+        with suppress(ConnectorError):
+            sheets.read_table(bytes(damaged), "a.xlsx", "", header=True, addresses=True)
+            sheets.write_cells(bytes(damaged), "a.xlsx", "", [("B2", 5)])
+            refused -= 1
+        refused += 1
+    assert 20 < refused < 250

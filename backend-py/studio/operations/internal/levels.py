@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from pydantic import Field
 
@@ -15,6 +15,7 @@ from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, not_found, stale_version
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.zones import time_zone
 
 PERIOD = timedelta(days=30)
 # On time: a success within the promised time. Cancelled executions do not count. Executions that are not
@@ -99,7 +100,7 @@ class ServiceLevels:
                 raise bad_request("The environment does not exist.")
             if (r.due_time is None) != (not r.due_weekdays):
                 raise bad_request("A daily deadline needs a time and at least one day of the week.")
-            zone(r.time_zone)
+            time_zone(r.time_zone)
             user, t = self._current_user.get(), TenantContext.require()
             values = {**r.model_dump(), "due_weekdays": sorted(set(r.due_weekdays)), "ws": automation.workspace_id,
                       "u": user.id, "now": self._now(), "t": t}
@@ -155,13 +156,6 @@ class ServiceLevels:
             raise not_found("Service level")
         self._access.require(permission, rows[0]["workspace_id"])
         return LevelView(**rows[0])
-
-
-def zone(name: str) -> ZoneInfo:
-    try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise bad_request(f"Unknown time zone: {name}") from None
 
 
 def last_deadlines(due_time: time, weekdays: list[int], tz: ZoneInfo, now: datetime) -> tuple[datetime, datetime]:

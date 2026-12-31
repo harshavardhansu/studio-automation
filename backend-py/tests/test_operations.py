@@ -11,6 +11,8 @@ import pytest
 
 from studio.operations.internal.levels import last_deadlines
 from studio.shared.context import TenantContext
+from studio.shared.migrations import load
+from studio.shared.settings import MIGRATIONS
 from tests.conftest import (
     AUDITOR,
     PLATFORM_ADMIN,
@@ -67,7 +69,7 @@ def test_an_alert_opens_once_tells_people_and_closes_by_itself(studio: Studio) -
     look(studio)
     [alert] = alerts(studio)
     assert (alert["status"], alert["subjectName"], alert["message"]) == (
-        "OPEN", "Payments", "2 failed execution(s) in 30 minutes")
+        "OPEN", "Payments", "2 failed executions in 30 minutes")
     assert alert["allowedActions"] == ["ACKNOWLEDGE"]
     assert studio.get("/alerts/summary") == {"open": 1, "critical": 0, "acknowledged": 0}
     assert studio.notifications("ALERT") == ["WARNING"]
@@ -153,7 +155,7 @@ def test_alerts_about_workers_queues_triggers_and_people(studio: Studio) -> None
     look(s, 1441 * 60)
     found = {(x["ruleName"], x["subjectName"]): x["message"] for x in alerts(s)}
     assert found[("WORKER_QUARANTINED", "Robot")] == "Strange clicks"
-    assert found[("QUEUE_WAITING", "Paused")].startswith("1 item(s) wait too long, the oldest for 24 hours")
+    assert found[("QUEUE_WAITING", "Paused")].startswith("1 item waits too long, the oldest for 24 hours")
     assert ("APPROVAL_WAITING", "Approval") in found and ("LONG_RUNNING", "Register vendor") in found
     assert {r["kind"]: r["openAlerts"] for r in s.get("/alert-rules")}["WORKER_QUARANTINED"] == 1
 
@@ -178,7 +180,7 @@ def test_recommended_rules_an_action_and_rights(studio: Studio) -> None:
     [alert] = alerts(s)
     e = s.execution(json.loads(alert["actionResult"])["executionId"])
     assert (e["status"], e["triggerType"], e["outputs"]) == (
-        "SUCCEEDED", "ALERT", {"text": "Payments: 1 failed execution(s) in 1 hour"})
+        "SUCCEEDED", "ALERT", {"text": "Payments: 1 failed execution in 1 hour"})
 
     workspace_only, user_id = s.member("operator")
     role = s.post("/roles", {"name": "Operator", "permissions": ["monitor:read", "monitor:manage"]})["id"]
@@ -200,7 +202,8 @@ def test_service_levels(studio: Studio) -> None:
     saved = s.post("/service-levels", level)
     s.post("/service-levels", level, 409)
     s.put(f"/service-levels/{saved['id']}", {"level": {**level, "dueTime": "06:00"}, "version": 0}, 400)
-    s.put(f"/service-levels/{saved['id']}", {"level": {**level, "timeZone": "Mars/Base"}, "version": 0}, 400)
+    for unknown in ("Mars/Base", "Europe"):  # the second is a folder of the time zone database
+        s.put(f"/service-levels/{saved['id']}", {"level": {**level, "timeZone": unknown}, "version": 0}, 400)
     rule(s, "SERVICE_LEVEL")
     e = s.start(a)["id"]
     s.run()
@@ -371,7 +374,8 @@ def test_an_evidence_package_holds_everything_with_checksums(studio: Studio) -> 
 
 def test_only_platform_administrators_see_the_state_of_the_platform(studio: Studio, api: Api) -> None:
     status = api.get("/api/v1/platform/status", PLATFORM_ADMIN)
-    assert status["schemaVersion"] == "13" and status["database"].startswith("18")
+    newest = max(load(MIGRATIONS), key=lambda m: m.order).version
+    assert status["schemaVersion"] == newest and status["database"].startswith("18")
     assert (status["secretStore"], status["tracing"]) == ("NOT_CONFIGURED", False)
     assert status["connections"]["mainMost"] == 10
     api.get("/api/v1/platform/status", studio.admin, 403)

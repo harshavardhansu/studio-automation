@@ -1,6 +1,6 @@
 # Testing strategy
 
-What is tested, with what, and how to run it. The results of the last complete run are in the [newest phase report](../reports/).
+What is tested, with what, and how to run it. The results of the last complete run: [test report of 2026-12-29](../reports/test-report-2026-12-29.md).
 
 ## Principles
 
@@ -20,7 +20,8 @@ What is tested, with what, and how to run it. The results of the last complete r
 | Equivalence | schedules and expressions against recorded results of the earlier Java version; migrated bots against agreed results | `test_cron.py`, `test_expressions.py`, `test_migration.py` |
 | Connectors | PostgreSQL, MySQL, MariaDB, SQL Server, mail, SFTP, an open AI model | `worker-py/tests/test_connector_*.py` |
 | Pages | parts with rules of their own | `frontend/src/**/*.test.tsx` |
-| Whole product | in the browser, through all parts, on the production composition | `e2e/` |
+| Whole product | in the browser, through all parts, on the production composition. Every page also on the width of a phone, and against the rules of WCAG 2.2 AA that a program can check | `e2e/` |
+| Damage | the requests of all backend tests again, with odd values, damaged files and impossible addresses. The platform may refuse them but not fail | `backend-py/tests/damage.py` |
 | Load and failure | see [benchmarks](benchmarks.md) | `backend-py/benchmarks` |
 | Security | known weaknesses, secrets, images, code | GitHub, on every push |
 
@@ -31,6 +32,9 @@ What is tested, with what, and how to run it. The results of the last complete r
 cd backend-py
 .venv/Scripts/ruff check . && .venv/Scripts/mypy && .venv/Scripts/lint-imports
 .venv/Scripts/python -m pytest -n 3 --dist loadfile
+
+# Damage, about 10 minutes; only the list at the end counts, not the tests that fail
+.venv/Scripts/python -m pytest -p tests.damage --damage-seed 2 -n 3 --dist loadfile
 
 # Worker. Desktop tests move the mouse and need an unlocked screen
 cd worker-py
@@ -70,7 +74,7 @@ cd worker-py && .venv/Scripts/python -m piptools compile -q --generate-hashes --
 
 ## Not tested
 
-- Safari; screens of phones.
-- Accessibility with real assistive technology.
+- Safari on a real Mac or iPhone. Its engine (WebKit) showed all pages without errors on 2026-12-29.
+- Accessibility with real assistive technology. Automatic rules find only a part of all barriers.
 - Attacks by a specialist.
 - Weeks of continuous operation.

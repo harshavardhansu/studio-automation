@@ -149,8 +149,6 @@ class QueueService:
         with self._db.tx():
             user = self._current_user.get()
             automation = self._target(r)
-            self._access.require(Permission.QUEUE_MANAGE, automation.workspace_id)
-            self._access.require(Permission.EXECUTION_RUN, automation.workspace_id)
             columns = r.columns()
             try:
                 queue_id: UUID = self._db.scalar("""
@@ -172,7 +170,10 @@ class QueueService:
             user = self._current_user.get()
             queue = self._readable(queue_id)
             self._access.require(Permission.QUEUE_MANAGE, queue["workspace_id"])
-            automation = self._target(r)
+            same = all(queue[c] == getattr(r, c) for c in ("automation_id", "version_number", "environment_id",
+                                                           "item_argument"))
+            automation = self._directory.automation(r.automation_id) if same and status != "ACTIVE" else self._target(r)
+            assert automation
             if automation.workspace_id != queue["workspace_id"]:
                 raise bad_request("A queue's automation must stay in the queue's workspace.")
             self._access.require(Permission.EXECUTION_RUN, automation.workspace_id)
@@ -201,7 +202,15 @@ class QueueService:
             return self.get(queue_id)
 
     def _target(self, r: QueueRequest) -> AutomationRef:
-        return published_target(self._directory, r.automation_id, r.version_number, r.environment_id)
+        """Permissions come first: the reason of a refusal names the inputs of the automation."""
+        automation = published_target(self._directory, r.automation_id, r.version_number, r.environment_id)
+        self._access.require(Permission.QUEUE_MANAGE, automation.workspace_id)
+        self._access.require(Permission.EXECUTION_RUN, automation.workspace_id)
+        version = self._directory.version(r.automation_id, r.version_number)
+        assert version
+        if refused := self._factory.refused_inputs(version, {}, r.environment_id, r.item_argument):
+            raise bad_request(refused)
+        return automation
 
     # Items
 
@@ -260,6 +269,8 @@ class QueueService:
             self._access.require(Permission.QUEUE_MANAGE, queue["workspace_id"])
             if item.status not in ("FAILED", "DEAD_LETTER", "CANCELLED"):
                 raise conflict("Only failed, dead-lettered or cancelled items can be requeued.")
+            if queue["status"] == "ARCHIVED":
+                raise conflict("The queue is archived, so nothing would work on the item.")
             now = self._lifecycle.now()
             self._db.execute("""
                 update work_item set status = 'NEW', attempts = 0, next_attempt_at = null, execution_id = null,

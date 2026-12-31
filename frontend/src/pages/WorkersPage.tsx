@@ -1,11 +1,11 @@
-import { Alert, Anchor, Badge, Button, Code, CopyButton, Group, Modal, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Anchor, Button, Code, CopyButton, Group, Modal, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { CreatedWorker, Worker } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, OwnWord, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
 /** Shows a one-time registration key and how to use it. The key is never shown again. */
@@ -79,64 +79,62 @@ export function WorkersPage() {
           items.length === 0 ? (
             <EmptyState>No workers yet. Create one and register the worker program with its key.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={900}>
-              <Table striped highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Worker</Table.Th>
-                    <Table.Th>State</Table.Th>
-                    <Table.Th>Pool</Table.Th>
-                    <Table.Th>Capabilities</Table.Th>
-                    <Table.Th>Session</Table.Th>
-                    <Table.Th>Machine</Table.Th>
-                    <Table.Th>Version</Table.Th>
-                    <Table.Th>Last heartbeat</Table.Th>
+            <WideTable minWidth={900} striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Worker</Table.Th>
+                  <Table.Th>State</Table.Th>
+                  <Table.Th>Pool</Table.Th>
+                  <Table.Th>Capabilities</Table.Th>
+                  <Table.Th>Session</Table.Th>
+                  <Table.Th>Machine</Table.Th>
+                  <Table.Th>Version</Table.Th>
+                  <Table.Th>Last heartbeat</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((w) => (
+                  <Table.Tr key={w.id}>
+                    <Table.Td>
+                      <Anchor component={Link} to={`/t/${tenantId}/workers/${w.id}`} size="sm">
+                        {w.name}
+                      </Anchor>
+                    </Table.Td>
+                    <Table.Td>
+                      <StatusBadge value={w.state} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{w.pool}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4}>
+                        {w.capabilities.map((c) => (
+                          <OwnWord key={c} size="sm">
+                            {c}
+                          </OwnWord>
+                        ))}
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>{w.sessionType ? <StatusBadge value={w.sessionType} /> : '—'}</Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{w.hostName ?? '—'}</Text>
+                      {w.machine.memoryPercent != null && w.state === 'ONLINE' && (
+                        <Text size="xs" c={(w.machine.diskFreeMb ?? Infinity) < 2048 || w.machine.memoryPercent > 95 ? 'orange' : 'dimmed'}>
+                          CPU {Math.round(w.machine.cpuPercent ?? 0)} %, memory {Math.round(w.machine.memoryPercent)} %
+                          {w.machine.diskFreeMb != null && `, ${(w.machine.diskFreeMb / 1024).toFixed(1)} GB free`}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{w.agentVersion ?? '—'}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(w.heartbeatAt)}</Text>
+                    </Table.Td>
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((w) => (
-                    <Table.Tr key={w.id}>
-                      <Table.Td>
-                        <Anchor component={Link} to={`/t/${tenantId}/workers/${w.id}`} size="sm">
-                          {w.name}
-                        </Anchor>
-                      </Table.Td>
-                      <Table.Td>
-                        <StatusBadge value={w.state} />
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{w.pool}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4}>
-                          {w.capabilities.map((c) => (
-                            <Badge key={c} variant="outline" size="sm">
-                              {c}
-                            </Badge>
-                          ))}
-                        </Group>
-                      </Table.Td>
-                      <Table.Td>{w.sessionType ? <StatusBadge value={w.sessionType} /> : '—'}</Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{w.hostName ?? '—'}</Text>
-                        {w.machine.memoryPercent != null && w.state === 'ONLINE' && (
-                          <Text size="xs" c={(w.machine.diskFreeMb ?? Infinity) < 2048 || w.machine.memoryPercent > 95 ? 'orange' : 'dimmed'}>
-                            CPU {Math.round(w.machine.cpuPercent ?? 0)} %, memory {Math.round(w.machine.memoryPercent)} %
-                            {w.machine.diskFreeMb != null && `, ${(w.machine.diskFreeMb / 1024).toFixed(1)} GB free`}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{w.agentVersion ?? '—'}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(w.heartbeatAt)}</Text>
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>

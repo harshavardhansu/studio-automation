@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ApiError, errorMessage, useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
 import type { Environment } from '../api/types'
+import { many } from '../components/helpers'
 import { parseInput } from './model'
 import type { DebugRun, Step, ValidationIssue, WorkflowDefinition } from './types'
 
@@ -168,7 +169,7 @@ export function DebugPanel({
             <Group gap="xs">
               <Badge color={statusColors[trace.status]}>{trace.status}</Badge>
               <Text size="xs" c="dimmed">
-                {trace.steps.length} steps · {trace.durationMillis} ms
+                {many(trace.steps.length, 'step')} · {trace.durationMillis} ms
               </Text>
               {trace.pausedAt && (
                 <Text size="xs">

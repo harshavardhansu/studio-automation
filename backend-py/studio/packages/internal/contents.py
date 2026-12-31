@@ -11,6 +11,7 @@ from uuid import UUID
 
 from studio.connectors import CONNECTORS
 from studio.shared.models import ApiModel
+from studio.shared.words import many
 from studio.workflow import ACTIVITIES
 
 REFERENCE = "package:"
@@ -89,7 +90,7 @@ def effects(definitions: Mapping[str, Mapping[str, Any]]) -> list[str]:
             elif kind == "desktopActions":
                 found[f"Works in the Windows application '{config.get('application')}'"] = None
             elif kind == "aiAgent":
-                found[f"Lets an AI model choose among {len(config.get('tools') or [])} workflow(s)"] = None
+                found[f"Lets an AI model choose among {many(len(config.get('tools') or []), 'workflow')}"] = None
             elif kind == "processDocument":
                 found["Reads documents"] = None
     return sorted(found)

@@ -5,9 +5,10 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { errorMessage, useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { DocumentComparison, DocumentDetail, DocumentReading, Page, StoredDocument } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { Problems, ReadingValues } from '../components/documents'
 import { formatDateTime, shown, useActionMutation } from '../components/helpers'
+import { ProcessModal } from '../components/ProcessDocument'
 
 function Compare({ document: d, onClose }: { document: StoredDocument | null; onClose: () => void }) {
   const tenantId = useTenantId()
@@ -31,7 +32,7 @@ function Compare({ document: d, onClose }: { document: StoredDocument | null; on
           <QueryState query={comparison}>
             {(c) => (
               <>
-                <Table>
+                <WideTable>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Value</Table.Th>
@@ -48,7 +49,7 @@ function Compare({ document: d, onClose }: { document: StoredDocument | null; on
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
-                </Table>
+                </WideTable>
                 <Text size="sm" fw={600}>
                   Lines that differ
                 </Text>
@@ -90,7 +91,7 @@ function Reading({ reading: r }: { reading: DocumentReading }) {
         )}
         <Problems problems={r.problems} />
         {r.changes.length > 0 && (
-          <Table withTableBorder>
+          <WideTable withTableBorder>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Corrected</Table.Th>
@@ -107,7 +108,7 @@ function Reading({ reading: r }: { reading: DocumentReading }) {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         )}
         <ReadingValues kind={kind} fields={r.data.fields} tables={r.data.tables} />
       </Stack>
@@ -122,6 +123,7 @@ export function DocumentPage() {
   const navigate = useNavigate()
   const { permissions } = useAccess(tenantId)
   const [comparing, setComparing] = useState(false)
+  const [processing, setProcessing] = useState(false)
   const detail = useQuery({
     queryKey: ['tenant', tenantId, 'documents', documentId],
     queryFn: () => api.get<DocumentDetail>(tenantApi(tenantId, `/documents/${documentId}`)),
@@ -136,7 +138,7 @@ export function DocumentPage() {
   })
   if (detail.error) return <Alert color="red">{errorMessage(detail.error)}</Alert>
   return (
-    <QueryState query={detail}>
+    <QueryState query={detail} page="Document">
       {({ document: d, readings }) => (
         <>
           <Breadcrumbs mb="sm">
@@ -153,6 +155,7 @@ export function DocumentPage() {
                 <Button variant="default" onClick={() => download.mutate(d)} loading={download.isPending}>
                   Download original
                 </Button>
+                {permissions.can('execution:run', d.workspaceId) && <Button onClick={() => setProcessing(true)}>Process</Button>}
                 <Button variant="default" onClick={() => setComparing(true)} disabled={readings.length === 0}>
                   Compare
                 </Button>
@@ -187,6 +190,7 @@ export function DocumentPage() {
             ))}
           </Stack>
           <Compare document={comparing ? d : null} onClose={() => setComparing(false)} />
+          {processing && <ProcessModal tenantId={tenantId} document={d} onClose={() => setProcessing(false)} />}
         </>
       )}
     </QueryState>

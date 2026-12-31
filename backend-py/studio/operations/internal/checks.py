@@ -6,9 +6,11 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from studio.operations.internal.levels import PERIOD, ServiceLevels, last_deadlines, zone
+from studio.operations.internal.levels import PERIOD, ServiceLevels, last_deadlines
 from studio.shared.context import TenantContext
 from studio.shared.db import Database
+from studio.shared.words import many
+from studio.shared.zones import time_zone
 
 ENOUGH = 5  # ended executions before a failure rate or an attainment says anything
 FAILED = "('FAILED', 'TIMED_OUT')"
@@ -78,7 +80,8 @@ class Checks:
             s,
             n=s.threshold,
         )
-        return [Finding("automation", str(r["id"]), r["name"], f"{r['n']} failed execution(s) in {_span(s.minutes)}",
+        return [Finding("automation", str(r["id"]), r["name"],
+                        f"{many(r['n'], 'failed execution')} in {_span(s.minutes)}",
                         r["workspace_id"]) for r in rows]
 
     def failure_rate(self, s: Scope) -> list[Finding]:
@@ -128,7 +131,8 @@ class Checks:
                 found.append(Finding("execution", str(e["id"]), name, f"Not finished after "
                                      f"{_ago(s.now, e['created_at'])}; promised: {_span(level['max_minutes'])}", ws))
             if level["due_time"]:
-                due, before = last_deadlines(level["due_time"], level["due_weekdays"], zone(level["time_zone"]), s.now)
+                due, before = last_deadlines(level["due_time"], level["due_weekdays"],
+                                             time_zone(level["time_zone"]), s.now)
                 if level["updated_at"] < due and not self._rows(
                     """
                         select 1 from execution where tenant_id = :t and automation_id = :target
@@ -172,7 +176,8 @@ class Checks:
                and (cast(:a as uuid) is null or g.automation_id = :a) group by g.id""",
             s,
         )
-        return [Finding("trigger", str(r["id"]), r["name"], f"Did not start {r['n']} time(s) in {_span(s.minutes)}: "
+        return [Finding("trigger", str(r["id"]), r["name"],
+                        f"Did not start {many(r['n'], 'time')} in {_span(s.minutes)}: "
                         f"{r['why']}", r["workspace_id"]) for r in rows]
 
     # Queues
@@ -184,7 +189,8 @@ class Checks:
              where q.tenant_id = :t and q.status <> 'ARCHIVED' and i.status = 'NEW' and i.created_at < :since
                and (cast(:ws as uuid) is null or q.workspace_id = :ws)
                and (cast(:a as uuid) is null or q.automation_id = :a) group by q.id""", s)
-        return [Finding("queue", str(r["id"]), r["name"], f"{r['n']} item(s) wait too long, the oldest for "
+        return [Finding("queue", str(r["id"]), r["name"],
+                        f"{many(r['n'], 'item waits', 'items wait')} too long, the oldest for "
                         f"{_ago(s.now, r['since'])}", r["workspace_id"]) for r in rows]
 
     def dead_letters(self, s: Scope) -> list[Finding]:
@@ -194,7 +200,8 @@ class Checks:
                and (cast(:ws as uuid) is null or q.workspace_id = :ws)
                and (cast(:a as uuid) is null or q.automation_id = :a)
              group by q.id having count(*) >= :n""", s, n=s.threshold)
-        return [Finding("queue", str(r["id"]), r["name"], f"{r['n']} item(s) failed for good and need a decision",
+        return [Finding("queue", str(r["id"]), r["name"],
+                        f"{many(r['n'], 'item')} failed for good: a person has to decide",
                         r["workspace_id"]) for r in rows]
 
     # Workers, connections, security
@@ -224,7 +231,8 @@ class Checks:
             select capability, pool, count(*) as n, min(created_at) as since from worker_task
              where tenant_id = :t and status = 'QUEUED' and created_at < :since group by capability, pool""", s)
         return [Finding("capability", f"{r['capability']}/{r['pool'] or ''}", r["capability"] + (
-            f" (pool {r['pool']})" if r["pool"] else ""), f"{r['n']} task(s) find no worker, the oldest since "
+            f" (pool {r['pool']})" if r["pool"] else ""),
+            f"{many(r['n'], 'task finds', 'tasks find')} no worker, the oldest since "
             f"{_ago(s.now, r['since'])}") for r in rows]
 
     def connections(self, s: Scope) -> list[Finding]:

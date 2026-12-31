@@ -3,10 +3,10 @@
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any, NoReturn
+from typing import Annotated, Any, NoReturn
 from uuid import UUID
 
-from fastapi import Request
+from fastapi import Path
 
 from studio.identity.api import CurrentUser, CurrentUserProvider, Permission, WorkspaceScope
 from studio.shared import telemetry
@@ -61,7 +61,7 @@ class CurrentUserService:
 
     def _find(self, issuer: str, subject: str, tenant_id: UUID | None) -> Row | None:
         return self._db.optional("""
-            select u.id, u.email, u.display_name, u.status, u.platform_admin, u.last_session_id,
+            select u.id, u.email, u.display_name, u.status, u.platform_admin, u.session_ids,
                    t.status as tenant_status, m.status as member_status
               from app_user u
               left join tenant t on t.id = cast(:tenant as uuid)
@@ -95,11 +95,13 @@ class CurrentUserService:
                            "Ask an administrator for access.")
 
     def _record_sign_in(self, user: Row, session_id: str | None) -> None:
-        if session_id is None or session_id == user["last_session_id"]:
+        if session_id is None or session_id in user["session_ids"]:
             return
+        # The latest twenty: enough for one person's devices.
         updated = self._db.execute("""
-            update app_user set last_session_id = :sid, last_sign_in_at = now()
-             where id = :id and last_session_id is distinct from :sid""", sid=session_id, id=user["id"])
+            update app_user set session_ids = (array_prepend(cast(:sid as text), session_ids))[1:20],
+                   last_sign_in_at = now()
+             where id = :id and cast(:sid as text) <> all(session_ids)""", sid=session_id, id=user["id"])
         if updated:
             self._audit.record_platform(Actor(user["id"], user["email"]), "USER_SIGNED_IN", "user", user["id"])
 
@@ -194,9 +196,9 @@ class TenantGate:
         self._current_user = current_user
         self._audit = audit
 
-    def __call__(self, request: Request) -> None:
+    def __call__(self, tenant: Annotated[str, Path(alias="tenantId", json_schema_extra={"format": "uuid"})]) -> None:
         try:
-            tenant_id = UUID(request.path_params["tenantId"])
+            tenant_id = UUID(tenant)
         except ValueError:
             raise not_found("Tenant") from None
         user, access = self._current_user.member(tenant_id)

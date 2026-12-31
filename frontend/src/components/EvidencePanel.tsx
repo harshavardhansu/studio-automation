@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
 import type { Evidence, WorkerTask } from '../api/types'
-import { EmptyState, QueryState, StatusBadge } from './common'
+import { EmptyState, QueryState, StatusBadge, WideTable } from './common'
 import { formatDateTime } from './helpers'
 
 function EvidenceItem({ tenantId, executionId, evidence }: { tenantId: string; executionId: string; evidence: Evidence }) {
@@ -40,7 +40,7 @@ function EvidenceItem({ tenantId, executionId, evidence }: { tenantId: string; e
             <Image src={content.data} alt={`Screenshot ${evidence.name}`} radius="sm" />
           </Anchor>
         ) : (
-          <Code block style={{ maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+          <Code block tabIndex={0} style={{ maxHeight: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
             {content.data}
           </Code>
         )}
@@ -72,7 +72,7 @@ export function EvidencePanel({ tenantId, executionId }: { tenantId: string; exe
           items.length === 0 ? (
             <EmptyState>This execution has no worker tasks.</EmptyState>
           ) : (
-            <Table>
+            <WideTable>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Activity</Table.Th>
@@ -121,7 +121,7 @@ export function EvidencePanel({ tenantId, executionId }: { tenantId: string; exe
                   )
                 })}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>

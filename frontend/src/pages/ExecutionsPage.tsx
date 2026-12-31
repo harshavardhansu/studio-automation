@@ -7,6 +7,7 @@ import { tenantApi, useTenantId } from '../api/hooks'
 import type { Automation, Execution, Page } from '../api/types'
 import { EXECUTION_STATUSES } from '../components/executions'
 import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { many } from '../components/helpers'
 import { ExecutionTable } from '../components/ExecutionTable'
 
 export function ExecutionsPage() {
@@ -71,7 +72,7 @@ export function ExecutionsPage() {
               <ExecutionTable tenantId={tenantId} items={p.items} />
               <Group justify="space-between" mt="md">
                 <Text size="sm" c="dimmed">
-                  {p.totalItems} executions
+                  {many(p.totalItems, 'execution')}
                 </Text>
                 {p.totalItems > p.size && (
                   <Pagination total={Math.ceil(p.totalItems / p.size)} value={page + 1} onChange={(n) => setPage(n - 1)} />

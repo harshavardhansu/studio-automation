@@ -9,6 +9,7 @@ from urllib.parse import unquote, urlsplit
 from studio.migration.internal.a360 import Action, Bot, actions
 from studio.migration.internal.converter import ActionReport, literal_or_expression, plain, title
 from studio.shared.models import ApiModel
+from studio.shared.words import many
 
 _CODE = ("Python", "PythonAPITask", "DLL", "JavaScript", "VBScript", "Java", "PowerShell")
 _GROUPS = ("Step.step", "Comment.Comment")
@@ -198,15 +199,15 @@ def assess_risk(inventory: Inventory, report: list[ActionReport], unknown_bots: 
         high = True
         reasons.append("the platform has no counterpart for: " + ", ".join(unsupported[:8]))
     if inventory.code:
-        reasons.append(f"runs program code in {len(inventory.code)} line(s)")
+        reasons.append(f"runs program code in {many(len(inventory.code), 'line')}")
     if unknown_bots:
         reasons.append(
             "calls bots that are not in this project: " + ", ".join(b.rsplit("/", 1)[-1] for b in unknown_bots[:8])
         )
     if checks:
-        reasons.append(f"{checks} converted action(s) should be checked")
+        reasons.append(f"{many(checks, 'converted action')} to be checked")
     if inventory.secrets:
-        reasons.append(f"held secrets as plain text in {len(inventory.secrets)} place(s)")
+        reasons.append(f"held secrets as plain text in {many(len(inventory.secrets), 'place')}")
     if inventory.unprotected and inventory.actions and not inventory.try_blocks:
         reasons.append("has no error handling")
     if inventory.triggers:

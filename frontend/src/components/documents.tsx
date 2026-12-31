@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/client'
 import type { DocumentProblem, DocumentTypeDefinition, FoundTable, FoundValue } from '../api/types'
 import { shown } from './helpers'
+import { WideTable } from './common'
 
 const ORIGINS: Record<FoundValue['found'], string> = {
   '': 'not found',
@@ -87,7 +88,7 @@ export function PagePicture({ path, number, marks, active, onSelect }: { path: s
 export function ReadingValues({ kind, fields, tables }: { kind: DocumentTypeDefinition; fields: Record<string, FoundValue>; tables: Record<string, FoundTable> }) {
   return (
     <Stack>
-      <Table>
+      <WideTable>
         <Table.Tbody>
           {kind.fields.map((f) => {
             const found = fields[f.name]
@@ -100,7 +101,7 @@ export function ReadingValues({ kind, fields, tables }: { kind: DocumentTypeDefi
             )
           })}
         </Table.Tbody>
-      </Table>
+      </WideTable>
       {kind.tables.map((t) => {
         const found = tables[t.name]
         return (
@@ -108,26 +109,24 @@ export function ReadingValues({ kind, fields, tables }: { kind: DocumentTypeDefi
             <Text size="sm" fw={600} mb={4} component="div">
               {t.label} {found && <Confidence value={found} acceptAt={kind.acceptAt} />}
             </Text>
-            <Table.ScrollContainer minWidth={400}>
-              <Table withTableBorder>
-                <Table.Thead>
-                  <Table.Tr>
+            <WideTable minWidth={400} withTableBorder>
+              <Table.Thead>
+                <Table.Tr>
+                  {t.columns.map((c) => (
+                    <Table.Th key={c.name}>{c.heading}</Table.Th>
+                  ))}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {(found?.rows ?? []).map((row, i) => (
+                  <Table.Tr key={i}>
                     {t.columns.map((c) => (
-                      <Table.Th key={c.name}>{c.heading}</Table.Th>
+                      <Table.Td key={c.name}>{shown(row[c.name])}</Table.Td>
                     ))}
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {(found?.rows ?? []).map((row, i) => (
-                    <Table.Tr key={i}>
-                      {t.columns.map((c) => (
-                        <Table.Td key={c.name}>{shown(row[c.name])}</Table.Td>
-                      ))}
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           </div>
         )
       })}

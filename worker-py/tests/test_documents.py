@@ -187,3 +187,8 @@ def test_limits_cancellation_and_changed_files() -> None:
     gone = documents.run({"sha256": "", "mediaType": "", "types": [], "decided": False},
                          Context(lambda: False, lambda: pytest.fail("no credential"), refused))
     assert gone.error_code == "DocumentUnavailable" and "cancelled" in str(gone.error_message)
+
+
+def test_a_damaged_page_is_named() -> None:
+    result = run(pdf(INVOICE).replace(b"/Type /Page ", b"/Type /Pagx "))
+    assert (result.error_code, result.error_message) == ("DocumentUnreadable", "Page 1 of the PDF is damaged.")

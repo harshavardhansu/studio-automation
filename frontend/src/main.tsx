@@ -9,8 +9,10 @@ import { createRoot } from 'react-dom/client'
 import { AuthProvider } from 'react-oidc-context'
 import { RouterProvider } from 'react-router'
 import { ApiError } from './api/client'
-import { oidcConfig, type SignInState } from './auth/oidcConfig'
+import { userManager, type SignInState } from './auth/oidcConfig'
 import { router } from './router'
+import { cssVariables, theme } from './theme'
+import { startWindowsInTheirFirstField } from './windows'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,11 +31,13 @@ function onSigninCallback(user: User | void) {
   void router.navigate(returnTo, { replace: true })
 }
 
+startWindowsInTheirFirstField()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider defaultColorScheme="auto">
+    <MantineProvider theme={theme} cssVariablesResolver={cssVariables} defaultColorScheme="auto">
       <Notifications position="bottom-right" />
-      <AuthProvider {...oidcConfig} onSigninCallback={onSigninCallback}>
+      <AuthProvider userManager={userManager} onSigninCallback={onSigninCallback}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
         </QueryClientProvider>

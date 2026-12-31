@@ -15,7 +15,7 @@ from studio.connectors import CONNECTORS
 from studio.workflow import agents, catalog
 from studio.workflow.catalog import ActivitySpec, FieldSpec
 from studio.workflow.definition import Argument, Node, Variable, WorkflowDefinition
-from studio.workflow.expressions import ExpressionError, compile_expression
+from studio.workflow.expressions import ExpressionError, compile_expression, text_hint
 from studio.workflow.graph import Region, ValidationIssue, WorkflowGraph
 from studio.workflow.values import DataType, java_text
 
@@ -197,7 +197,8 @@ class _Validator:
         try:
             found = compile_expression(source, scope).result_type
         except ExpressionError as e:
-            self.error("invalid-expression", f"{where}: {e}", node_id, field)
+            hint = text_hint(source) if expected in (None, DataType.STRING, DataType.ANY) else ""
+            self.error("invalid-expression", f"{where}: {e}{hint}", node_id, field)
             return
         if expected and not expected.accepts_static(found):
             self.error("type-mismatch", f"{where} must produce {expected.describe()} but produces {found.kind}.",

@@ -130,6 +130,19 @@ def test_disabled_member_loses_access(api: Api, tenant: Tenant) -> None:
     assert api.get("/api/v1/me", member)["tenants"] == []
 
 
+def test_somebody_with_two_devices_does_not_sign_in_with_every_request(api: Api, tenant: Tenant) -> None:
+    person, _ = tenant.member("person")
+
+    def sign_ins() -> int:
+        found = api.get("/api/v1/platform/audit-events?action=USER_SIGNED_IN&size=200", PLATFORM_ADMIN)["items"]
+        return sum(e["actorLabel"] == person for e in found)
+
+    before = sign_ins()
+    for device in ("computer", "phone", "computer", "phone", "computer"):
+        api.get("/api/v1/me", person, sid=device)
+    assert sign_ins() == before + 2
+
+
 def test_suspended_tenant_refuses_its_members_until_reactivated(api: Api, tenant: Tenant) -> None:
     def version() -> int:
         return next(t["version"] for t in api.get("/api/v1/platform/tenants", PLATFORM_ADMIN) if t["id"] == tenant.id)
@@ -172,3 +185,60 @@ def test_permission_enum_matches_the_database_catalog(tenant: Tenant) -> None:
 
     catalog = {p["code"]: p["workspaceScoped"] for p in tenant.get("/permissions")}
     assert catalog == {p.code: p.workspace_scoped for p in Permission}
+
+
+def test_groups_are_filled_emptied_and_deleted(tenant: Tenant) -> None:
+    member, member_id = tenant.member("member")
+    group = tenant.post("/groups", {"name": "Buyers"})["id"]
+    tenant.post("/groups", {"name": " Buyers "}, 409)
+    for _ in range(2):  # adding somebody twice changes nothing
+        tenant.put(f"/groups/{group}/members/{member_id}", None, 204)
+    assert [m["email"] for m in tenant.get(f"/groups/{group}/members")] == [member]
+    tenant.put(f"/groups/{group}/members/{uuid.uuid4()}", None, 400)
+    tenant.delete(f"/groups/{group}/members/{member_id}")
+    tenant.delete(f"/groups/{group}/members/{member_id}", 404)
+
+    # A deleted group takes its rights along.
+    tenant.put(f"/groups/{group}/members/{member_id}", None, 204)
+    tenant.assign(VIEWER, groupId=group)
+    tenant.get("/environments", user=member)
+    tenant.delete(f"/groups/{group}")
+    tenant.get("/environments", 403, user=member)
+    tenant.get(f"/groups/{group}/members", 404)
+    tenant.delete(f"/groups/{group}", 404)
+    actions = [e["action"] for e in tenant.get("/audit-events?size=50")["items"]]
+    assert actions.count("GROUP_MEMBER_ADDED") == 2 and {"GROUP_MEMBER_REMOVED", "GROUP_DELETED"} <= set(actions)
+
+
+def test_roles_are_changed_and_deleted(tenant: Tenant) -> None:
+    member, member_id = tenant.member("member")
+    role = tenant.post("/roles", {"name": "Reader", "permissions": ["automation:read"]})
+    path, target = f"/roles/{role['id']}", {"userId": member_id}
+    assignment = tenant.assign(role["id"], **target)["id"]
+    tenant.get("/environments", 403, user=member)
+
+    # A change counts at once, for everybody who has the role.
+    change = {"name": " Watcher ", "description": "Looks at environments", "permissions": ["environment:read"]}
+    changed = tenant.put(path, {**change, "version": 0})
+    assert (changed["name"], changed["permissions"], changed["version"]) == ("Watcher", ["environment:read"], 1)
+    tenant.get("/environments", user=member)
+    tenant.put(path, {**change, "version": 0}, 409)
+    tenant.put(path, {**change, "permissions": [], "version": 1}, 400)
+    tenant.post("/roles", {"name": "Other", "permissions": ["audit:read"]})
+    tenant.put(path, {**change, "name": "Other", "version": 1}, 409)
+    assert tenant.get("/roles")[-1]["name"] == "Watcher"  # a refused change leaves nothing behind
+
+    # An assignment names one existing person or group, once.
+    tenant.post("/role-assignments", {"roleId": role["id"], **target}, 409)
+    tenant.post("/role-assignments", {"roleId": role["id"]}, 400)
+    group = tenant.post("/groups", {"name": "G"})["id"]
+    tenant.post("/role-assignments", {"roleId": role["id"], "groupId": group, **target}, 400)
+    tenant.post("/role-assignments", {"roleId": str(uuid.uuid4()), **target}, 404)
+    tenant.post("/role-assignments", {"roleId": role["id"], "userId": str(uuid.uuid4())}, 400)
+
+    tenant.delete(path, 409)  # somebody still has it
+    tenant.delete(f"/role-assignments/{assignment}")
+    tenant.get("/environments", 403, user=member)
+    tenant.delete(path)
+    tenant.delete(path, 404)
+    tenant.delete(f"/roles/{VIEWER}", 403)

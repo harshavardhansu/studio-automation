@@ -1,5 +1,6 @@
 """HTTP client for the worker API of the control plane (``/api/v1/worker/**``)."""
 
+import json
 from typing import Any
 
 import httpx
@@ -8,9 +9,18 @@ from studio_worker import __version__
 
 
 class ApiError(Exception):
+    """The server refused a request. The text is the reason that the server gives."""
+
     def __init__(self, status: int, body: str) -> None:
-        super().__init__(f"HTTP {status}: {body[:500]}")
+        super().__init__(_reason(status, body))
         self.status = status
+
+
+def _reason(status: int, body: str) -> str:
+    try:
+        return f"{json.loads(body)['detail']} (HTTP {status})"
+    except (ValueError, KeyError, TypeError):
+        return f"HTTP {status}: {body[:500]}"
 
 
 class ControlPlane:
@@ -83,7 +93,11 @@ class ControlPlane:
                             else self._http.post(path, timeout=timeout, headers=headers))
         if response.status_code == 204:
             return None
-        parsed: dict[str, Any] = response.json()
+        try:
+            parsed: dict[str, Any] = response.json()
+        except ValueError:
+            raise ApiError(response.status_code, f"This server is not the platform. It says: {response.text[:200]}") \
+                from None
         return parsed
 
 

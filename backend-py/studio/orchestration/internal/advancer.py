@@ -18,7 +18,7 @@ from studio.orchestration.internal.host import DurableHost, NonDeterminism, Serv
 from studio.orchestration.internal.lifecycle import Execution, ExecutionLifecycle, error_info, jsonb
 from studio.orchestration.internal.tasks import EngineTasks
 from studio.shared.db import Database
-from studio.shared.events import EventBus
+from studio.shared.events import EventBus, Settled
 from studio.shared.models import iso_instant
 from studio.workflow import Options, Trace, content_hash, read_definition, run
 
@@ -106,6 +106,8 @@ class Advancer:
                                        error=error_info(failure.code, failure.message, failure.node_id))
             else:
                 self._suspend(e, trace, host)
+            if host.closed:
+                self._events.publish(Settled(e.tenant_id, host.closed))
 
     def _review(self, e: Execution, code: str, message: str, reason: str) -> None:
         self._lifecycle.finish(e, ExecutionStatus.NEEDS_REVIEW, reason, error=error_info(code, message))

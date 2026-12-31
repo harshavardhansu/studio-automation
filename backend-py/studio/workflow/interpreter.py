@@ -29,6 +29,7 @@ from pydantic import ConfigDict
 
 from studio.connectors import CONNECTORS
 from studio.shared.hosts import host_allowed, request_host
+from studio.shared.words import many
 from studio.workflow import agents, catalog
 from studio.workflow.cel.library import text as as_text
 from studio.workflow.cel.values import equal
@@ -290,11 +291,12 @@ def run(definition: WorkflowDefinition, inputs: Mapping[str, Any] | None, enviro
 
 
 def check_inputs(definition: WorkflowDefinition, inputs: Mapping[str, Any] | None, environment: WorkflowEnvironment,
-                 environment_id: UUID | None) -> Failure | None:
-    """Checks inputs and parameters without running any activity, so bad input fails before queueing."""
+                 environment_id: UUID | None, later: str | None = None) -> Failure | None:
+    """Checks inputs and parameters without running any activity, so bad input fails before queueing. ``later``: an
+    argument whose value exists only when the run starts."""
     state = _Run(environment, Options(environment_id))
     try:
-        state.initialize(state.frame(definition, 0, "main", "main"), inputs or {})
+        state.initialize(state.frame(definition, 0, "main", "main"), inputs or {}, later)
     except (_Fault, _Stop) as e:
         return e.failure
     return None
@@ -338,14 +340,16 @@ class _Run:
 
     # Inputs
 
-    def initialize(self, frame: _Frame, inputs: Mapping[str, Any]) -> None:
+    def initialize(self, frame: _Frame, inputs: Mapping[str, Any], later: str | None = None) -> None:
         d = frame.definition
         accepted = {a.name for a in d.inputs}
-        for name in inputs:
+        for name in [*inputs, *([later] if later else [])]:
             if name not in accepted:
-                raise _Stop("InvalidInput", f"{frame.name} has no IN argument '{name}'.")
+                raise _Stop("InvalidInput", f"{frame.name if frame.depth else 'The workflow'} has no input '{name}'.")
         for a in d.inputs:
             assert a.name
+            if a.name == later:
+                continue
             if inputs.get(a.name) is not None:
                 value = self.setup_value(a.type, inputs[a.name], f"Input '{a.name}'")
             elif a.default_value is not None:
@@ -539,7 +543,7 @@ class _Run:
                     if not self.round(frame, node, scope.enter(
                             f"{label} #{i}", f"{node.id}#{i}", **{node.text("itemVariable"): typed})):
                         return _Outcome("done", f"Left at item {i} of {len(items)}")
-                return _Outcome("done", f"{len(items)} item(s) processed")
+                return _Outcome("done", f"{many(len(items), 'item')} processed")
             case catalog.WHILE:
                 configured = node.integer("maxIterations")
                 maximum = 1000 if configured is None else configured
@@ -552,7 +556,7 @@ class _Run:
                     self.check_limits(node)  # a loop with an empty body runs no steps
                     if not self.round(frame, node, scope.enter(f"{label} #{iterations}", f"{node.id}#{iterations}")):
                         return _Outcome("done", f"Left at iteration {iterations}")
-                return _Outcome("done", f"{iterations} iteration(s)")
+                return _Outcome("done", many(iterations, 'iteration'))
             case catalog.EXIT_LOOP | catalog.NEXT_ITEM:
                 raise _LoopExit(node.type == catalog.NEXT_ITEM)
             case catalog.OPEN_POINT:
@@ -948,7 +952,7 @@ class _Run:
                     frame.globals[node.text("resultVariable")] = {"answer": answer, "toolsUsed": used, "turns": turn,
                                                                   "model": reply["model"], "aiGenerated": True}
                 told = ", ".join(f"{u['tool']} {u['outcome'].lower()}" for u in used) or "no tools"
-                return _Outcome("next", f"Answered by {reply['model']} after {turn} turn(s), {told}")
+                return _Outcome("next", f"Answered by {reply['model']} after {many(turn, 'turn')}, {told}")
             results = []
             for number, call in enumerate(reply["calls"], 1):
                 outcome, text = self.use_tool(frame, node, scope, f"#turn{turn}.{number}", call, tools, subs)

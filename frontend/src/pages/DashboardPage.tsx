@@ -1,4 +1,4 @@
-import { Anchor, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useApi } from '../api/client'
@@ -10,11 +10,11 @@ import { PageHeader, QueryState, StatusBadge } from '../components/common'
 function Stat({ label, value, to }: { label: string; value: number | null | undefined; to?: string }) {
   if (value === null || value === undefined) return null
   return (
-    <Card withBorder padding="lg">
+    <Card withBorder p={{ base: 'sm', xs: 'lg' }}>
       <Text size="sm" c="dimmed">
         {label}
       </Text>
-      <Title order={2} mt={4}>
+      <Text component="div" fz="h2" fw={700} mt={4}>
         {to ? (
           <Anchor component={Link} to={to} inherit underline="never">
             {value}
@@ -22,7 +22,7 @@ function Stat({ label, value, to }: { label: string; value: number | null | unde
         ) : (
           value
         )}
-      </Title>
+      </Text>
     </Card>
   )
 }
@@ -56,7 +56,7 @@ export function DashboardPage() {
       <QueryState query={dashboard}>
         {(d) => (
           <Stack gap="lg">
-            <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={{ base: 'xs', xs: 'md' }}>
               <Stat label="Active workspaces" value={d.workspaces} to={`${base}/workspaces`} />
               <Stat label="Active projects" value={d.projects} />
               <Stat label="Active automations" value={d.automations?.active} to={`${base}/automations`} />
@@ -92,7 +92,7 @@ export function DashboardPage() {
                     </Anchor>
                   )}
                 </Group>
-                <SimpleGrid cols={{ base: 2, md: 5 }}>
+                <SimpleGrid cols={{ base: 2, md: 5 }} spacing={{ base: 'xs', xs: 'md' }}>
                   <Stat label="Active now" value={summary.data.active} to={`${base}/executions?status=RUNNING&status=QUEUED&status=DISPATCHED&status=RETRYING&status=WAITING_FOR_APPROVAL`} />
                   <Stat label="Waiting for approval" value={summary.data.waitingForApproval} to={`${base}/approvals`} />
                   <Stat label="Succeeded (24 h)" value={summary.data.succeeded24h} to={`${base}/executions?status=SUCCEEDED`} />

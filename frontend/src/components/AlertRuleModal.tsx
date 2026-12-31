@@ -5,7 +5,7 @@ import { useApi } from '../api/client'
 import { tenantApi } from '../api/hooks'
 import type { AlertKind, AlertRule, AlertRuleInput, Severity } from '../api/operations'
 import type { Automation, AutomationVersion, Environment, Page, Role } from '../api/types'
-import { QueryState } from './common'
+import { QueryState, Row } from './common'
 import { useActionMutation } from './helpers'
 
 const ADMINISTRATOR = '00000000-0000-7000-8000-000000000001'
@@ -79,11 +79,11 @@ function RuleForm({ tenantId, rule, kinds, onClose }: { tenantId: string; rule: 
         </Text>
       )}
       <TextInput label="Name" value={values.name} onChange={(e) => change({ name: e.currentTarget.value })} maxLength={100} required />
-      <Group grow align="flex-start">
+      <Row>
         {kind?.thresholdLabel && <NumberInput label={kind.thresholdLabel} min={0} value={values.threshold ?? ''} onChange={(v) => change({ threshold: v === '' ? null : Number(v) })} />}
         {kind?.minutesLabel && <NumberInput label={kind.minutesLabel} min={1} max={43200} value={values.minutes ?? ''} onChange={(v) => change({ minutes: v === '' ? null : Number(v) })} />}
         <Select label="Severity" data={['INFO', 'WARNING', 'CRITICAL']} value={values.severity} onChange={(v) => v && change({ severity: v as Severity })} allowDeselect={false} />
-      </Group>
+      </Row>
       {kind?.narrow && (
         <Select label="Only this automation" placeholder="Every automation" data={names} value={values.automationId} onChange={(automationId) => change({ automationId })} clearable searchable />
       )}
@@ -101,7 +101,7 @@ function RuleForm({ tenantId, rule, kinds, onClose }: { tenantId: string; rule: 
       />
       {values.action && (
         <Stack gap="xs" pl="lg">
-          <Group grow align="flex-start">
+          <Row>
             <Select
               label="Automation"
               data={names}
@@ -117,8 +117,8 @@ function RuleForm({ tenantId, rule, kinds, onClose }: { tenantId: string; rule: 
               onChange={(v) => v && change({ action: { ...values.action!, versionNumber: Number(v) } })}
               required
             />
-          </Group>
-          <Group grow align="flex-start">
+          </Row>
+          <Row>
             <Select
               label="Environment"
               placeholder="None"
@@ -128,7 +128,7 @@ function RuleForm({ tenantId, rule, kinds, onClose }: { tenantId: string; rule: 
               clearable
             />
             <TextInput label="Argument for the alert" value={values.action.argument} onChange={(e) => change({ action: { ...values.action!, argument: e.currentTarget.value } })} required />
-          </Group>
+          </Row>
           <Text size="xs" c="dimmed">
             The argument gets an object with rule, severity, subject, message and openedAt. The automation runs with your authority.
           </Text>

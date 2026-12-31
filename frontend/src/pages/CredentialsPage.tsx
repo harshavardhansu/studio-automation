@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Credential, CredentialStore, CredentialType, Environment } from '../api/types'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
 const TYPES: Record<CredentialType, { label: string; fields: { name: string; label: string; secret: boolean; multiline?: boolean }[] }> = {
@@ -153,88 +153,86 @@ export function CredentialsPage() {
           items.length === 0 ? (
             <EmptyState>No credentials yet.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={900}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Name</Table.Th>
-                    <Table.Th>Type</Table.Th>
-                    <Table.Th>Used in</Table.Th>
-                    <Table.Th>Allowed hosts</Table.Th>
-                    <Table.Th>Value set</Table.Th>
-                    <Table.Th>Last used</Table.Th>
-                    <Table.Th />
+            <WideTable minWidth={900} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Type</Table.Th>
+                  <Table.Th>Used in</Table.Th>
+                  <Table.Th>Allowed hosts</Table.Th>
+                  <Table.Th>Value set</Table.Th>
+                  <Table.Th>Last used</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((c) => (
+                  <Table.Tr key={c.id}>
+                    <Table.Td>
+                      <Code>{c.name}</Code>
+                      {c.description && (
+                        <Text size="xs" c="dimmed">
+                          {c.description}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{TYPES[c.type].label}</Text>
+                      {c.tokenUrl && (
+                        <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
+                          {c.tokenUrl}
+                        </Text>
+                      )}
+                      {c.headerName && (
+                        <Text size="xs" c="dimmed">
+                          Header {c.headerName}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{c.environmentId ? (c.environmentName ?? c.environmentId) : 'All environments'}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{c.allowedHosts.join(', ')}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(c.rotatedAt)}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(c.lastUsedAt)}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {canManage && (
+                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                          <Tooltip label="Replace value">
+                            <ActionIcon variant="subtle" aria-label={`Replace the value of ${c.name}`} onClick={() => open('rotate', c)}>
+                              <IconRefresh size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Edit">
+                            <ActionIcon variant="subtle" aria-label={`Edit ${c.name}`} onClick={() => open('edit', c)}>
+                              <IconPencil size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Delete">
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              aria-label={`Delete ${c.name}`}
+                              onClick={() => {
+                                if (window.confirm(`Delete ${c.name}? Workflows that use it will stop working. This cannot be undone.`)) remove.mutate(c)
+                              }}
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
+                      )}
+                    </Table.Td>
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((c) => (
-                    <Table.Tr key={c.id}>
-                      <Table.Td>
-                        <Code>{c.name}</Code>
-                        {c.description && (
-                          <Text size="xs" c="dimmed">
-                            {c.description}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{TYPES[c.type].label}</Text>
-                        {c.tokenUrl && (
-                          <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>
-                            {c.tokenUrl}
-                          </Text>
-                        )}
-                        {c.headerName && (
-                          <Text size="xs" c="dimmed">
-                            Header {c.headerName}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{c.environmentId ? (c.environmentName ?? c.environmentId) : 'All environments'}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{c.allowedHosts.join(', ')}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(c.rotatedAt)}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{formatDateTime(c.lastUsedAt)}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        {canManage && (
-                          <Group gap={4} justify="flex-end" wrap="nowrap">
-                            <Tooltip label="Replace value">
-                              <ActionIcon variant="subtle" aria-label={`Replace the value of ${c.name}`} onClick={() => open('rotate', c)}>
-                                <IconRefresh size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                            <Tooltip label="Edit">
-                              <ActionIcon variant="subtle" aria-label={`Edit ${c.name}`} onClick={() => open('edit', c)}>
-                                <IconPencil size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                            <Tooltip label="Delete">
-                              <ActionIcon
-                                variant="subtle"
-                                color="red"
-                                aria-label={`Delete ${c.name}`}
-                                onClick={() => {
-                                  if (window.confirm(`Delete ${c.name}? Workflows that use it will stop working. This cannot be undone.`)) remove.mutate(c)
-                                }}
-                              >
-                                <IconTrash size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                          </Group>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>

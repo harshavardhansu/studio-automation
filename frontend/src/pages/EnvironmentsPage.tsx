@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Environment, EnvironmentType } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { EnvironmentRequired, EnvironmentRulesModal, StopEnvironmentModal } from '../components/EnvironmentRules'
-import { formatDateTime, useActionMutation } from '../components/helpers'
+import { formatDateTime, many, useActionMutation } from '../components/helpers'
 import { NamedEntityModal, type NamedEntityValues } from '../components/NamedEntityModal'
 
 export function EnvironmentsPage() {
@@ -58,78 +58,76 @@ export function EnvironmentsPage() {
           items.length === 0 ? (
             <EmptyState>No environments defined yet.</EmptyState>
           ) : (
-            <Table.ScrollContainer minWidth={600}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Name</Table.Th>
-                    <Table.Th>Type</Table.Th>
-                    <Table.Th>Status</Table.Th>
-                    <Table.Th>Rules</Table.Th>
-                    <Table.Th>Updated</Table.Th>
-                    <Table.Th />
+            <WideTable minWidth={600} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Type</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th>Rules</Table.Th>
+                  <Table.Th>Updated</Table.Th>
+                  <ButtonsHead />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((env) => (
+                  <Table.Tr key={env.id}>
+                    <Table.Td>
+                      <Text size="sm" fw={500}>
+                        {env.name}
+                      </Text>
+                      {env.description && (
+                        <Text size="xs" c="dimmed">
+                          {env.description}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <StatusBadge value={env.type} />
+                    </Table.Td>
+                    <Table.Td>
+                      <StatusBadge value={env.stopped ? 'STOPPED' : env.status} />
+                      {env.stopped && (
+                        <Text size="xs" c="dimmed">
+                          {env.stoppedReason}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">
+                        {env.releaseRequired ? `Released versions only, ${many(env.approvalsRequired, 'approval')}` : 'Every version'}
+                        {env.runnerRoleIds.length > 0 && `; ${many(env.runnerRoleIds.length, 'role')}`}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{formatDateTime(env.updatedAt)}</Table.Td>
+                    <Table.Td>
+                      {canManage && (
+                        <Group justify="flex-end">
+                          <Menu position="bottom-end">
+                            <Menu.Target>
+                              <Button size="xs" variant="subtle" aria-label={`Change ${env.name}`}>
+                                Change
+                              </Button>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                              <Menu.Item onClick={() => setEditing(env)}>Name and status</Menu.Item>
+                              <Menu.Item onClick={() => setRuling(env)}>Rules</Menu.Item>
+                              {env.stopped ? (
+                                <Menu.Item onClick={() => resume.mutate(env.id)}>Resume</Menu.Item>
+                              ) : (
+                                <Menu.Item color="red" onClick={() => setStopping(env)}>
+                                  Stop new executions
+                                </Menu.Item>
+                              )}
+                            </Menu.Dropdown>
+                          </Menu>
+                        </Group>
+                      )}
+                    </Table.Td>
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((env) => (
-                    <Table.Tr key={env.id}>
-                      <Table.Td>
-                        <Text size="sm" fw={500}>
-                          {env.name}
-                        </Text>
-                        {env.description && (
-                          <Text size="xs" c="dimmed">
-                            {env.description}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <StatusBadge value={env.type} />
-                      </Table.Td>
-                      <Table.Td>
-                        <StatusBadge value={env.stopped ? 'STOPPED' : env.status} />
-                        {env.stopped && (
-                          <Text size="xs" c="dimmed">
-                            {env.stoppedReason}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">
-                          {env.releaseRequired ? `Released versions only, ${env.approvalsRequired} approval(s)` : 'Every version'}
-                          {env.runnerRoleIds.length > 0 && `; ${env.runnerRoleIds.length} role(s)`}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>{formatDateTime(env.updatedAt)}</Table.Td>
-                      <Table.Td>
-                        {canManage && (
-                          <Group justify="flex-end">
-                            <Menu position="bottom-end">
-                              <Menu.Target>
-                                <Button size="xs" variant="subtle" aria-label={`Change ${env.name}`}>
-                                  Change
-                                </Button>
-                              </Menu.Target>
-                              <Menu.Dropdown>
-                                <Menu.Item onClick={() => setEditing(env)}>Name and status</Menu.Item>
-                                <Menu.Item onClick={() => setRuling(env)}>Rules</Menu.Item>
-                                {env.stopped ? (
-                                  <Menu.Item onClick={() => resume.mutate(env.id)}>Resume</Menu.Item>
-                                ) : (
-                                  <Menu.Item color="red" onClick={() => setStopping(env)}>
-                                    Stop new executions
-                                  </Menu.Item>
-                                )}
-                              </Menu.Dropdown>
-                            </Menu>
-                          </Group>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </WideTable>
           )
         }
       </QueryState>

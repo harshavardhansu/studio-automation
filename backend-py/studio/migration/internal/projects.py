@@ -23,6 +23,7 @@ from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, not_found, stale_version
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.words import many
 from studio.workflow import DataType, json_safe, read_definition, to_json, to_tree
 
 BotStatus = Literal["IMPORTED", "CONVERTED", "ACCEPTED", "LIVE", "ROLLED_BACK", "EXCLUDED"]
@@ -467,7 +468,7 @@ class MigrationService:
                  where id = :id""", a=automation_id, h=saved.definition_hash, now=self._clock(), id=bot_id,
                              **_stored(conversion))
             self.record(row["project_id"], bot_id, "BOT_CONVERTED",
-                        f"Converted with {saved.open_points} open point(s) into the automation's draft")
+                        f"Converted with {many(saved.open_points, 'open point')} into the automation's draft")
 
     def _new_automation(self, target_project_id: UUID, row: Row) -> UUID:
         folder = row["path"].rsplit("/", 2)[-2] if row["path"].count("/") else ""

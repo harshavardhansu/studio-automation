@@ -200,7 +200,8 @@ class Platform:
             db, clock, user, migrations, automation_directory, executions, events))
         orchestration_web.tenant_routes(
             tenant_api, executions,
-            ApprovalService(db, user, directory, automation_directory, lifecycle, tasks, documents, publisher), queues,
+            ApprovalService(db, user, directory, automation_directory, lifecycle, tasks, documents, publisher,
+                            events), queues,
             triggers)
 
         # Workers sign in with their own credentials; only registration works without.
@@ -216,6 +217,7 @@ class Platform:
         self.web = web = FastAPI(title="STUDIO AUTOMATION", version=__version__, lifespan=self._lifespan,
                                  openapi_url="/api/openapi.json" if settings.api_docs else None,
                                  docs_url="/api/docs" if settings.api_docs else None, redoc_url=None,
+                                 responses=errors.REFUSED,
                                  telemetry=telemetry.FASTAPI)
         errors.install(web)
         web.include_router(self._health())

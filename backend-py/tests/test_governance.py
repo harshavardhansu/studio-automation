@@ -325,7 +325,7 @@ def test_an_access_review_removes_what_nobody_needs(studio: Studio) -> None:
     assert items[mine]["own"] and "your own access" in decide("KEEP", mine, expected=403)["detail"]
     decide("REVOKE", (viewer, "Viewer"), ("Finance team", "Automation Developer"))
     decide("KEEP", (reviewer, "Tenant Administrator"), (auditor, "Auditor"))
-    assert "1 assignment(s) still need a decision" in s.post(f"/access-reviews/{r}/completion", None, 409)["detail"]
+    assert "1 assignment without a decision" in s.post(f"/access-reviews/{r}/completion", None, 409)["detail"]
     decide("KEEP", mine, user=reviewer)
     assert s.get(f"/access-reviews/{r}", user=auditor)["review"]["toRemove"] == 2
     done = s.post(f"/access-reviews/{r}/completion", None, 200)

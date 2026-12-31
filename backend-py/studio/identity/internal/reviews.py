@@ -17,6 +17,7 @@ from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, forbidden, not_found
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.words import many
 
 UNUSED_AFTER = timedelta(days=90)
 _POWERFUL = {
@@ -153,7 +154,7 @@ class AccessReviewService:
             self._access.require(Permission.GOVERNANCE_MANAGE)
             review = self._open(review_id)
             if review.undecided:
-                raise conflict(f"{review.undecided} assignment(s) still need a decision.")
+                raise conflict(f"{many(review.undecided, 'assignment')} without a decision.")
             user, t = self._current_user.get(), TenantContext.require()
             removed: list[Row] = []
             for item in self._db.all("""

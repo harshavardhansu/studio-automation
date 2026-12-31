@@ -23,6 +23,7 @@ from studio.shared.db import Database, Row
 from studio.shared.errors import bad_request, conflict, not_found, stale_version
 from studio.shared.events import EventBus
 from studio.shared.models import ApiModel, Timestamp
+from studio.shared.words import many
 from studio.workflow import DataType, normalize
 
 MAX_CASES = 1000
@@ -225,7 +226,7 @@ class EquivalenceService:
                 values (:t, :b, :name, :origin, cast(:inputs as jsonb), cast(:expected as jsonb), :active, :by, :now,
                         :now)""", t=t, b=row["id"], by=by, now=now, **values)
         if added:
-            self._migrations.record(row["project_id"], row["id"], "TESTS_ADDED", f"{added} test(s) added")
+            self._migrations.record(row["project_id"], row["id"], "TESTS_ADDED", f"{many(added, 'test')} added")
         return added
 
     def generate(self, bot_id: UUID) -> int:
@@ -373,7 +374,7 @@ class EquivalenceService:
                 self._finished(execution_id)  # it may have been refused at once
         with self._db.tx():
             self._migrations.record(row["project_id"], bot_id, "TESTS_STARTED",
-                                    f"{len(cases)} test(s) started with version {version}")
+                                    f"{many(len(cases), 'test')} started with version {version}")
         return len(cases)
 
     def _finished(self, execution_id: UUID) -> None:

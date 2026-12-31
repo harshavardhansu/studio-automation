@@ -6,7 +6,7 @@ import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Project, Workspace } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { NamedEntityModal, type NamedEntityValues } from '../components/NamedEntityModal'
 
@@ -56,7 +56,7 @@ export function WorkspaceDetailPage() {
   const canManageProjects = permissions.can('project:manage', workspaceId)
 
   return (
-    <QueryState query={workspace}>
+    <QueryState query={workspace} page="Workspace">
       {(w) => (
         <>
           <Breadcrumbs mb="sm">
@@ -93,49 +93,47 @@ export function WorkspaceDetailPage() {
                 items.length === 0 ? (
                   <EmptyState>No projects in this workspace yet.</EmptyState>
                 ) : (
-                  <Table.ScrollContainer minWidth={600}>
-                    <Table striped>
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>Project</Table.Th>
-                          <Table.Th>Automations</Table.Th>
-                          <Table.Th>Status</Table.Th>
-                          <Table.Th>Updated</Table.Th>
-                          <Table.Th />
+                  <WideTable minWidth={600} striped>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Project</Table.Th>
+                        <Table.Th>Automations</Table.Th>
+                        <Table.Th>Status</Table.Th>
+                        <Table.Th>Updated</Table.Th>
+                        <ButtonsHead />
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {items.map((p) => (
+                        <Table.Tr key={p.id}>
+                          <Table.Td>
+                            <Anchor component={Link} to={`/t/${tenantId}/automations?workspaceId=${w.id}&projectId=${p.id}`}>
+                              {p.name}
+                            </Anchor>
+                            {p.description && (
+                              <Text size="xs" c="dimmed" lineClamp={1}>
+                                {p.description}
+                              </Text>
+                            )}
+                          </Table.Td>
+                          <Table.Td>{p.automationCount}</Table.Td>
+                          <Table.Td>
+                            <StatusBadge value={p.status} />
+                          </Table.Td>
+                          <Table.Td>{formatDateTime(p.updatedAt)}</Table.Td>
+                          <Table.Td>
+                            {canManageProjects && (
+                              <Group justify="flex-end">
+                                <ActionIcon variant="subtle" aria-label={`Edit ${p.name}`} onClick={() => setEditingProject(p)}>
+                                  <IconPencil size={16} />
+                                </ActionIcon>
+                              </Group>
+                            )}
+                          </Table.Td>
                         </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {items.map((p) => (
-                          <Table.Tr key={p.id}>
-                            <Table.Td>
-                              <Anchor component={Link} to={`/t/${tenantId}/automations?workspaceId=${w.id}&projectId=${p.id}`}>
-                                {p.name}
-                              </Anchor>
-                              {p.description && (
-                                <Text size="xs" c="dimmed" lineClamp={1}>
-                                  {p.description}
-                                </Text>
-                              )}
-                            </Table.Td>
-                            <Table.Td>{p.automationCount}</Table.Td>
-                            <Table.Td>
-                              <StatusBadge value={p.status} />
-                            </Table.Td>
-                            <Table.Td>{formatDateTime(p.updatedAt)}</Table.Td>
-                            <Table.Td>
-                              {canManageProjects && (
-                                <Group justify="flex-end">
-                                  <ActionIcon variant="subtle" aria-label={`Edit ${p.name}`} onClick={() => setEditingProject(p)}>
-                                    <IconPencil size={16} />
-                                  </ActionIcon>
-                                </Group>
-                              )}
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
+                      ))}
+                    </Table.Tbody>
+                  </WideTable>
                 )
               }
             </QueryState>

@@ -6,8 +6,8 @@ import { useApi } from '../api/client'
 import type { Release, ReleaseAction, ReleaseDetail } from '../api/governance'
 import { tenantApi } from '../api/hooks'
 import type { AutomationVersion, Environment, Page } from '../api/types'
-import { EmptyState, QueryState } from './common'
-import { formatDateTime, useActionMutation } from './helpers'
+import { ButtonsHead, EmptyState, QueryState, WideTable } from './common'
+import { formatDateTime, many, useActionMutation } from './helpers'
 
 const look: Record<Release['status'], [string, string]> = {
   REQUESTED: ['yellow', 'waits for approval'],
@@ -54,7 +54,7 @@ export function RequestReleaseModal({
   const request = useActionMutation({
     action: () => api.post<Release>(tenantApi(tenantId, '/releases'), { automationId, versionNumber: version, environmentId, notes, moveTriggers }),
     invalidate: [['tenant', tenantId]],
-    successMessage: (r) => (r.status === 'ACTIVE' ? 'Released' : 'Release requested. The approvers were notified.'),
+    successMessage: (r) => (r.status === 'ACTIVE' ? 'Released' : 'Release requested'),
     onSuccess: (r) => onClose(r),
   })
   return (
@@ -71,7 +71,7 @@ export function RequestReleaseModal({
         {chosen && (
           <Text size="sm" c="dimmed">
             {chosen.releaseRequired
-              ? `${chosen.approvalsRequired} approval(s) needed, from somebody other than you and the person who published this version.`
+              ? `${many(chosen.approvalsRequired, 'approval')} needed, from somebody other than you and the person who published this version.`
               : 'This environment needs no approval, so the release takes effect at once.'}
           </Text>
         )}
@@ -145,7 +145,7 @@ export function ReleaseModal({ tenantId, releaseId, onClose }: { tenantId: strin
             <Stack>
               <Group justify="space-between" align="flex-start">
                 <div>
-                  <Title order={4}>
+                  <Title order={3} size="h4">
                     <Anchor component={Link} to={`/t/${tenantId}/automations/${r.automationId}`} inherit>
                       {r.automationName}
                     </Anchor>{' '}
@@ -180,7 +180,7 @@ export function ReleaseModal({ tenantId, releaseId, onClose }: { tenantId: strin
               )}
               {r.status === 'REQUESTED' && (
                 <Alert color={approvers.length ? 'blue' : 'orange'}>
-                  {r.decisions.filter((d) => d.approved).length} of {r.approvalsRequired} approval(s) given.{' '}
+                  {r.decisions.filter((d) => d.approved).length} of {many(r.approvalsRequired, 'approval')} given.{' '}
                   {approvers.length ? `May approve: ${approvers.join(', ')}.` : 'Nobody else may approve it. Give another member a role with the permission release:approve.'}
                 </Alert>
               )}
@@ -269,44 +269,42 @@ export function ReleaseModal({ tenantId, releaseId, onClose }: { tenantId: strin
 
 export function ReleaseTable({ items, onOpen, showAutomation = true }: { items: Release[]; onOpen: (id: string) => void; showAutomation?: boolean }) {
   return (
-    <Table.ScrollContainer minWidth={700}>
-      <Table striped highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            {showAutomation && <Table.Th>Automation</Table.Th>}
-            <Table.Th>Version</Table.Th>
-            <Table.Th>Environment</Table.Th>
-            <Table.Th>State</Table.Th>
-            <Table.Th>Asked for by</Table.Th>
-            <Table.Th>When</Table.Th>
-            <Table.Th />
+    <WideTable minWidth={700} striped highlightOnHover>
+      <Table.Thead>
+        <Table.Tr>
+          {showAutomation && <Table.Th>Automation</Table.Th>}
+          <Table.Th>Version</Table.Th>
+          <Table.Th>Environment</Table.Th>
+          <Table.Th>State</Table.Th>
+          <Table.Th>Asked for by</Table.Th>
+          <Table.Th>When</Table.Th>
+          <ButtonsHead />
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {items.map((r) => (
+          <Table.Tr key={r.id}>
+            {showAutomation && <Table.Td>{r.automationName}</Table.Td>}
+            <Table.Td>v{r.versionNumber}</Table.Td>
+            <Table.Td>{r.environmentName}</Table.Td>
+            <Table.Td>
+              <ReleaseBadge status={r.status} />
+            </Table.Td>
+            <Table.Td>
+              <Text size="sm">{r.requestedBy}</Text>
+            </Table.Td>
+            <Table.Td>
+              <Text size="sm">{formatDateTime(r.activatedAt ?? r.requestedAt)}</Text>
+            </Table.Td>
+            <Table.Td>
+              <Button size="xs" variant={r.allowedActions.includes('APPROVE') ? 'filled' : 'subtle'} onClick={() => onOpen(r.id)}>
+                {r.allowedActions.includes('APPROVE') ? 'Decide' : 'Open'}
+              </Button>
+            </Table.Td>
           </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {items.map((r) => (
-            <Table.Tr key={r.id}>
-              {showAutomation && <Table.Td>{r.automationName}</Table.Td>}
-              <Table.Td>v{r.versionNumber}</Table.Td>
-              <Table.Td>{r.environmentName}</Table.Td>
-              <Table.Td>
-                <ReleaseBadge status={r.status} />
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm">{r.requestedBy}</Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm">{formatDateTime(r.activatedAt ?? r.requestedAt)}</Text>
-              </Table.Td>
-              <Table.Td>
-                <Button size="xs" variant={r.allowedActions.includes('APPROVE') ? 'filled' : 'subtle'} onClick={() => onOpen(r.id)}>
-                  {r.allowedActions.includes('APPROVE') ? 'Decide' : 'Open'}
-                </Button>
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+        ))}
+      </Table.Tbody>
+    </WideTable>
   )
 }
 
@@ -335,7 +333,7 @@ export function ReleasesPanel({
   return (
     <div>
       <Group justify="space-between" mb="sm">
-        <Title order={4}>Releases</Title>
+        <Title order={2} size="h4">Releases</Title>
         {canRequest && newest > 0 && (
           <Button size="xs" variant="light" onClick={() => setVersion(newest)}>
             Release v{newest}

@@ -1,7 +1,6 @@
 import {
   Alert,
   Anchor,
-  Badge,
   Breadcrumbs,
   Button,
   Card,
@@ -23,8 +22,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Execution, ExecutionDetail, ExecutionLog, ExecutionStep } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, OwnWord, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
+import { RunExecutionModal } from '../components/RunExecutionModal'
 import { formatDuration, triggerLabel } from '../components/executions'
 import { EvidencePanel } from '../components/EvidencePanel'
 import { Explanation } from '../components/Explanation'
@@ -46,7 +46,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function JsonBlock({ value }: { value: unknown }) {
   return (
-    <Code block style={{ maxHeight: 320, overflow: 'auto' }}>
+    <Code block tabIndex={0} style={{ maxHeight: 320, overflow: 'auto' }}>
       {JSON.stringify(value, null, 2)}
     </Code>
   )
@@ -57,56 +57,54 @@ function StepsTable({ steps }: { steps: ExecutionStep[] }) {
   if (steps.length === 0) return <EmptyState>No steps yet. The engine has not run this execution.</EmptyState>
   return (
     <>
-      <Table.ScrollContainer minWidth={760}>
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>#</Table.Th>
-              <Table.Th>Activity</Table.Th>
-              <Table.Th>Status</Table.Th>
-              <Table.Th>Detail</Table.Th>
-              <Table.Th>Context</Table.Th>
-              <Table.Th>Time</Table.Th>
+      <WideTable minWidth={760} striped highlightOnHover>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>#</Table.Th>
+            <Table.Th>Activity</Table.Th>
+            <Table.Th>Status</Table.Th>
+            <Table.Th>Detail</Table.Th>
+            <Table.Th>Context</Table.Th>
+            <Table.Th>Time</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {steps.map((s) => (
+            <Table.Tr key={s.key} style={{ cursor: 'pointer' }} onClick={() => setOpen(s)}>
+              <Table.Td>{s.seq}</Table.Td>
+              <Table.Td style={{ paddingLeft: 12 + s.depth * 16 }}>
+                <Text size="sm">{s.label}</Text>
+                <Text size="xs" c="dimmed">
+                  {s.nodeType}
+                  {s.depth > 0 ? ` · ${s.workflow}` : ''}
+                </Text>
+              </Table.Td>
+              <Table.Td>
+                <StatusBadge value={s.status} />
+              </Table.Td>
+              <Table.Td>
+                <Text size="sm" c={s.error ? 'red' : undefined} lineClamp={2}>
+                  {s.error ? `${s.error.code}: ${s.error.message}` : (s.detail ?? '—')}
+                </Text>
+              </Table.Td>
+              <Table.Td>
+                <Text size="xs" c="dimmed">
+                  {s.context || '—'}
+                </Text>
+              </Table.Td>
+              <Table.Td>
+                <Text size="xs">{s.durationMicros < 1000 ? `${s.durationMicros} µs` : `${(s.durationMicros / 1000).toFixed(1)} ms`}</Text>
+              </Table.Td>
             </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {steps.map((s) => (
-              <Table.Tr key={s.key} style={{ cursor: 'pointer' }} onClick={() => setOpen(s)}>
-                <Table.Td>{s.seq}</Table.Td>
-                <Table.Td style={{ paddingLeft: 12 + s.depth * 16 }}>
-                  <Text size="sm">{s.label}</Text>
-                  <Text size="xs" c="dimmed">
-                    {s.nodeType}
-                    {s.depth > 0 ? ` · ${s.workflow}` : ''}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <StatusBadge value={s.status} />
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm" c={s.error ? 'red' : undefined} lineClamp={2}>
-                    {s.error ? `${s.error.code}: ${s.error.message}` : (s.detail ?? '—')}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="xs" c="dimmed">
-                    {s.context || '—'}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="xs">{s.durationMicros < 1000 ? `${s.durationMicros} µs` : `${(s.durationMicros / 1000).toFixed(1)} ms`}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+          ))}
+        </Table.Tbody>
+      </WideTable>
       <Modal opened={!!open} onClose={() => setOpen(null)} title={open ? `${open.seq}. ${open.label}` : ''} size="lg">
         {open && (
           <Stack gap="sm">
             <Group gap="xs">
               <StatusBadge value={open.status} />
-              {open.port && <Badge variant="outline">→ {open.port}</Badge>}
+              {open.port && <OwnWord>→ {open.port}</OwnWord>}
             </Group>
             <Field label="Key">
               <Code>{open.key}</Code>
@@ -135,7 +133,7 @@ function LogsTable({ logs }: { logs: ExecutionLog[] }) {
   if (logs.length === 0) return <EmptyState>No log entries. Log activities write here.</EmptyState>
   const color = { INFO: undefined, WARN: 'orange', ERROR: 'red' } as const
   return (
-    <Table striped>
+    <WideTable striped>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Step</Table.Th>
@@ -164,7 +162,7 @@ function LogsTable({ logs }: { logs: ExecutionLog[] }) {
           </Table.Tr>
         ))}
       </Table.Tbody>
-    </Table>
+    </WideTable>
   )
 }
 
@@ -177,6 +175,7 @@ export function ExecutionDetailPage() {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [holding, setHolding] = useState(false)
+  const [changing, setChanging] = useState(false)
   const [holdReason, setHoldReason] = useState('')
   const key = ['tenant', tenantId, 'executions', executionId]
   const live = (d: ExecutionDetail | undefined) => (d && TERMINAL.includes(d.execution.status) ? false : 2000)
@@ -187,18 +186,21 @@ export function ExecutionDetailPage() {
     refetchInterval: (q) => live(q.state.data),
   })
   const running = !!detail.data && !TERMINAL.includes(detail.data.execution.status)
+  // Until they were asked for once more after the end. What came last would be missing otherwise.
+  const untilTheEnd = ({ state }: { state: { dataUpdatedAt: number; error: unknown } }) =>
+    running || (detail.data && !state.error && state.dataUpdatedAt <= detail.dataUpdatedAt) ? 2000 : false
   const steps = useQuery({
     queryKey: [...key, 'steps'],
     queryFn: () => api.get<ExecutionStep[]>(tenantApi(tenantId, `/executions/${executionId}/steps`)),
-    refetchInterval: running ? 2000 : false,
+    refetchInterval: untilTheEnd,
   })
   const logs = useQuery({
     queryKey: [...key, 'logs'],
     queryFn: () => api.get<ExecutionLog[]>(tenantApi(tenantId, `/executions/${executionId}/logs`)),
-    refetchInterval: running ? 2000 : false,
+    refetchInterval: untilTheEnd,
   })
 
-  const invalidate = [['tenant', tenantId, 'executions']]
+  const invalidate = [['tenant', tenantId, 'executions'], ['tenant', tenantId, 'notifications']]
   const act = useActionMutation({
     action: (action: 'pause' | 'resume') => api.post<Execution>(tenantApi(tenantId, `/executions/${executionId}/${action}`)),
     invalidate,
@@ -225,7 +227,7 @@ export function ExecutionDetailPage() {
   })
 
   return (
-    <QueryState query={detail}>
+    <QueryState query={detail} page="Execution">
       {({ execution: e, transitions, waits }) => (
         <>
           <Breadcrumbs mb="sm">
@@ -262,6 +264,7 @@ export function ExecutionDetailPage() {
                     <Button variant="default">More</Button>
                   </Menu.Target>
                   <Menu.Dropdown>
+                    {e.allowedActions.includes('RERUN') && <Menu.Item onClick={() => setChanging(true)}>Run with other inputs…</Menu.Item>}
                     <Menu.Item onClick={() => void api.download(tenantApi(tenantId, `/executions/${e.id}/evidence-package`), `execution-${e.id}.zip`)}>Download everything as evidence</Menu.Item>
                     {permissions.can('governance:manage') && !e.purgedAt && (
                       <Menu.Item onClick={() => (e.holdReason ? hold.mutate(false) : setHolding(true))}>{e.holdReason ? 'End the hold' : 'Keep the details (hold)'}</Menu.Item>
@@ -401,7 +404,7 @@ export function ExecutionDetailPage() {
                 {waits.length === 0 ? (
                   <EmptyState>No timers, approvals or deadlines.</EmptyState>
                 ) : (
-                  <Table striped>
+                  <WideTable striped>
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th>Kind</Table.Th>
@@ -441,7 +444,7 @@ export function ExecutionDetailPage() {
                         </Table.Tr>
                       ))}
                     </Table.Tbody>
-                  </Table>
+                  </WideTable>
                 )}
               </Tabs.Panel>
               <Tabs.Panel value="evidence" pt="md">
@@ -450,6 +453,7 @@ export function ExecutionDetailPage() {
             </Tabs>
           </Stack>
 
+          {changing && <RunExecutionModal opened like={e} tenantId={tenantId} automationId={e.automationId} automationName={e.automationName} onClose={() => setChanging(false)} />}
           <Modal opened={holding} onClose={() => setHolding(false)} title="Keep the details">
             <Stack>
               <Text size="sm">The retention rules do not delete this execution's details until somebody ends the hold.</Text>

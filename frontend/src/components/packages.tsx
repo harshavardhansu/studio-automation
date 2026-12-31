@@ -6,9 +6,11 @@ import { Link } from 'react-router'
 import { ApiError, errorMessage, useApi } from '../api/client'
 import { tenantApi, useAccess } from '../api/hooks'
 import { chosenNames, NAMED, NEEDS, packagePath, type Installation, type Need, type PackageDetail } from '../api/packages'
-import type { Connection, Credential, Project, Workspace } from '../api/types'
-import { QueryState } from './common'
+import type { Connection, Credential } from '../api/types'
+import { QueryState, WideTable } from './common'
 import { useActionMutation } from './helpers'
+import { ProjectChoice } from './ProjectChoice'
+import { useProjectChoice } from './places'
 import { SimpleText } from './SimpleText'
 
 /** Who made a package. The name is only a claim; the key is what counts. */
@@ -27,20 +29,11 @@ export function PublishedBy({ publisher, fingerprint }: { publisher: string; fin
 function InstallForm({ tenantId, detail, onDone }: { tenantId: string; detail: PackageDetail; onDone: (done: Installation) => void }) {
   const api = useApi()
   const { permissions } = useAccess(tenantId)
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null)
-  const [projectId, setProjectId] = useState<string | null>(null)
+  const place = useProjectChoice(tenantId, (workspaceId) => permissions.can('automation:manage', workspaceId))
+  const { projectId } = place
   const [prefix, setPrefix] = useState('')
   const [chosen, setChosen] = useState<Record<string, string>>({})
   const [publish, setPublish] = useState(false)
-  const workspaces = useQuery({
-    queryKey: ['tenant', tenantId, 'workspaces'],
-    queryFn: () => api.get<Workspace[]>(tenantApi(tenantId, '/workspaces')),
-  })
-  const projects = useQuery({
-    queryKey: ['tenant', tenantId, 'workspaces', workspaceId, 'projects'],
-    queryFn: () => api.get<Project[]>(tenantApi(tenantId, `/workspaces/${workspaceId}/projects`)),
-    enabled: !!workspaceId,
-  })
   const connections = useQuery({
     queryKey: ['tenant', tenantId, 'connections'],
     queryFn: () => api.get<Connection[]>(tenantApi(tenantId, '/connections')),
@@ -74,26 +67,7 @@ function InstallForm({ tenantId, detail, onDone }: { tenantId: string; detail: P
   const named = detail.needs.filter((n) => NAMED[n.kind])
   return (
     <Stack>
-      <Group grow align="flex-start">
-        <Select
-          label="Workspace"
-          required
-          data={(workspaces.data ?? []).filter((w) => w.status === 'ACTIVE').map((w) => ({ value: w.id, label: w.name }))}
-          value={workspaceId}
-          onChange={(v) => {
-            setWorkspaceId(v)
-            setProjectId(null)
-          }}
-        />
-        <Select
-          label="Project"
-          required
-          disabled={!workspaceId}
-          data={(projects.data ?? []).filter((p) => p.status === 'ACTIVE').map((p) => ({ value: p.id, label: p.name }))}
-          value={projectId}
-          onChange={setProjectId}
-        />
-      </Group>
+      <ProjectChoice state={place} />
       <TextInput label="Text before the names" description="For example the department, if you install the package more than once." value={prefix} maxLength={60} onChange={(e) => setPrefix(e.currentTarget.value)} />
       {named.map((n) => {
         const id = `${n.kind}:${n.name}`
@@ -235,7 +209,7 @@ export function PackageModal({ tenantId, packageId, version, onClose }: { tenant
 
 export function InstalledItems({ tenantId, installation }: { tenantId: string; installation: Installation }) {
   return (
-    <Table>
+    <WideTable>
       <Table.Tbody>
         {installation.items.map((i) => (
           <Table.Tr key={i.key}>
@@ -266,7 +240,7 @@ export function InstalledItems({ tenantId, installation }: { tenantId: string; i
           </Table.Tr>
         ))}
       </Table.Tbody>
-    </Table>
+    </WideTable>
   )
 }
 

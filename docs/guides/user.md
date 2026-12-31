@@ -4,7 +4,7 @@ For people who start automations, decide, or look at results. Which pages you se
 
 ## Sign in
 
-Open the address your administrator gave you. At the first sign-in you set a password and a second factor (an app on your phone that shows six digits). You are asked again after 30 minutes without activity.
+Open the address your administrator gave you. At the first sign-in you set a password and a second factor (an app on your phone that shows six digits). You are asked again when the page was closed for 30 minutes, and after 10 hours at the latest. An open page stays signed in, so lock your computer when you leave it.
 
 If it says "Your account has not been provisioned", an administrator has to add you.
 
@@ -22,6 +22,8 @@ If it says "Your account has not been provisioned", an administrator has to add 
 | Failed | not done; the reason is at the top |
 | **Unknown** | **it is not clear whether the last step was done. Look in the other system before you run it again** |
 
+**Re-run** does the same again. To correct an input first: **More > Run with other inputs**.
+
 When something failed, the page says the likely cause. **Ask the failure analyst** gives a longer answer, if your administrator has set up an AI model. Further down are the steps, and the screenshots of the workers.
 
 ## Decide
@@ -35,7 +37,7 @@ Your name and the time are recorded.
 
 ## Documents and queues
 
-- **Documents:** upload a file, see its values, compare two files.
+- **Documents:** upload a file, see its values, compare two files. One that was only added can be processed later (**Process**).
 - **Work queues:** a list of things to be done, such as orders. You can add one, see what became of it, and put a failed one in again.
 
 ## Questions

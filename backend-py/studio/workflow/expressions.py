@@ -1,5 +1,6 @@
 """Compiles and evaluates workflow expressions, with messages meant for workflow authors."""
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -9,6 +10,9 @@ from studio.workflow import cel
 from studio.workflow.values import DataType, from_cel
 
 MAX_EXPRESSION_LENGTH = 4000
+
+# Words, without anything that calculates, compares or calls something.
+_WORDS = re.compile(r"(?!params\.|.* - |.*\?.*:|.*&&)(?=.*[^\W\d_])(?:[\w .,;:!?@#$€&-]|(?<=\d)%|(?<=\w)['/](?=\w))+")
 
 
 class ExpressionError(Exception):
@@ -30,6 +34,15 @@ def _describe(source: str, issue: cel.Issue) -> str:
     # The column within the line, counted from 1.
     column = issue.position - (source.rfind("\n", 0, issue.position) + 1) + 1
     return f"{issue.message} (at character {column})"
+
+
+def text_hint(source: str) -> str:
+    """What to add to a compile error when somebody has most likely written a text without its quotation marks."""
+    text = source.strip()
+    if len(text) > MAX_EXPRESSION_LENGTH or text.startswith("!") or not _WORDS.fullmatch(text):
+        return ""
+    quote = '"' if "'" in text else "'"
+    return f". If this is meant as text, it needs quotation marks: {quote}{abbreviate(text, 60)}{quote}"
 
 
 @lru_cache(maxsize=5000)

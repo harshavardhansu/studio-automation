@@ -5,8 +5,8 @@ import { Link, useSearchParams } from 'react-router'
 import { useApi } from '../api/client'
 import type { AccessReview, AccessReviewDetail, Retention, RetentionRules } from '../api/governance'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
-import { formatDateTime, useActionMutation } from '../components/helpers'
+import { EmptyState, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
+import { formatDateTime, many, useActionMutation } from '../components/helpers'
 
 export function GovernancePage() {
   const tenantId = useTenantId()
@@ -68,7 +68,7 @@ function ReviewsTab({ tenantId, canManage, open, onOpen }: { tenantId: string; c
           items.length === 0 ? (
             <EmptyState>No reviews yet.</EmptyState>
           ) : (
-            <Table striped>
+            <WideTable striped>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Review</Table.Th>
@@ -103,7 +103,7 @@ function ReviewsTab({ tenantId, canManage, open, onOpen }: { tenantId: string; c
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>
@@ -156,7 +156,7 @@ function Review({ tenantId, reviewId, canManage, onBack }: { tenantId: string; r
                 <Anchor component="button" size="sm" onClick={onBack}>
                   All reviews
                 </Anchor>
-                <Title order={4}>
+                <Title order={2} size="h4">
                   {r.name} <StatusBadge value={r.status} />
                 </Title>
               </div>
@@ -177,84 +177,82 @@ function Review({ tenantId, reviewId, canManage, onBack }: { tenantId: string; r
                 {r.items - r.undecided} of {r.items} decided, {r.toRemove} to be removed. Due {formatDateTime(r.dueAt)}.
               </Text>
             </div>
-            <Table.ScrollContainer minWidth={800}>
-              <Table striped>
-                <Table.Thead>
-                  <Table.Tr>
+            <WideTable minWidth={800} striped>
+              <Table.Thead>
+                <Table.Tr>
+                  {working && (
+                    <Table.Th w={40}>
+                      <Checkbox
+                        aria-label="Choose all"
+                        checked={mine.length > 0 && chosen.length === mine.length}
+                        indeterminate={chosen.length > 0 && chosen.length < mine.length}
+                        onChange={(e) => setChosen(e.currentTarget.checked ? mine : [])}
+                      />
+                    </Table.Th>
+                  )}
+                  <Table.Th>Member or group</Table.Th>
+                  <Table.Th>Role</Table.Th>
+                  <Table.Th>To consider</Table.Th>
+                  <Table.Th>Decision</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((i) => (
+                  <Table.Tr key={i.id}>
                     {working && (
-                      <Table.Th w={40}>
+                      <Table.Td>
                         <Checkbox
-                          aria-label="Choose all"
-                          checked={mine.length > 0 && chosen.length === mine.length}
-                          indeterminate={chosen.length > 0 && chosen.length < mine.length}
-                          onChange={(e) => setChosen(e.currentTarget.checked ? mine : [])}
+                          aria-label={`Choose ${i.subject}, ${i.roleName}`}
+                          disabled={i.own}
+                          checked={chosen.includes(i.id)}
+                          onChange={(e) => setChosen(e.currentTarget.checked ? [...chosen, i.id] : chosen.filter((c) => c !== i.id))}
                         />
-                      </Table.Th>
+                      </Table.Td>
                     )}
-                    <Table.Th>Member or group</Table.Th>
-                    <Table.Th>Role</Table.Th>
-                    <Table.Th>To consider</Table.Th>
-                    <Table.Th>Decision</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {items.map((i) => (
-                    <Table.Tr key={i.id}>
-                      {working && (
-                        <Table.Td>
-                          <Checkbox
-                            aria-label={`Choose ${i.subject}, ${i.roleName}`}
-                            disabled={i.own}
-                            checked={chosen.includes(i.id)}
-                            onChange={(e) => setChosen(e.currentTarget.checked ? [...chosen, i.id] : chosen.filter((c) => c !== i.id))}
-                          />
-                        </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{i.subject}</Text>
+                      <Text size="xs" c="dimmed">
+                        {i.isGroup ? `group, ${many(i.memberCount, 'member')}` : `last sign-in ${formatDateTime(i.lastSignInAt)}`}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{i.roleName}</Text>
+                      <Text size="xs" c="dimmed">
+                        {i.workspaceName ?? 'whole tenant'}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {i.hints.map((h) => (
+                        <Text key={h} size="xs">
+                          {h}
+                        </Text>
+                      ))}
+                      {i.own && (
+                        <Text size="xs" c="orange">
+                          Your own access: somebody else decides.
+                        </Text>
                       )}
-                      <Table.Td>
-                        <Text size="sm">{i.subject}</Text>
-                        <Text size="xs" c="dimmed">
-                          {i.isGroup ? `group, ${i.memberCount} member(s)` : `last sign-in ${formatDateTime(i.lastSignInAt)}`}
+                    </Table.Td>
+                    <Table.Td>
+                      {i.decision ? (
+                        <>
+                          <Badge variant="light" color={i.decision === 'KEEP' ? 'green' : 'red'}>
+                            {i.result ?? (i.decision === 'KEEP' ? 'keep' : 'remove')}
+                          </Badge>
+                          <Text size="xs" c="dimmed">
+                            {i.decidedBy}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text size="sm" c="dimmed">
+                          open
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{i.roleName}</Text>
-                        <Text size="xs" c="dimmed">
-                          {i.workspaceName ?? 'whole tenant'}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        {i.hints.map((h) => (
-                          <Text key={h} size="xs">
-                            {h}
-                          </Text>
-                        ))}
-                        {i.own && (
-                          <Text size="xs" c="orange">
-                            Your own access: somebody else decides.
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td>
-                        {i.decision ? (
-                          <>
-                            <Badge variant="light" color={i.decision === 'KEEP' ? 'green' : 'red'}>
-                              {i.result ?? (i.decision === 'KEEP' ? 'keep' : 'remove')}
-                            </Badge>
-                            <Text size="xs" c="dimmed">
-                              {i.decidedBy}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text size="sm" c="dimmed">
-                            open
-                          </Text>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </WideTable>
             {working && (
               <Group justify="flex-end">
                 <Button variant="subtle" color="gray" onClick={() => end.mutate('cancel')}>
@@ -325,7 +323,7 @@ function RetentionForm({ tenantId, retention, canManage }: { tenantId: string; r
         )}
       </Stack>
       <div>
-        <Title order={4} mb="xs">
+        <Title order={2} size="h4" mb="xs">
           On hold
         </Title>
         {retention.holds.length === 0 ? (
@@ -333,7 +331,7 @@ function RetentionForm({ tenantId, retention, canManage }: { tenantId: string; r
             Nothing. An execution can be put on hold on its page, for example for an investigation. Its details are then kept.
           </Text>
         ) : (
-          <Table>
+          <WideTable>
             <Table.Tbody>
               {retention.holds.map((h) => (
                 <Table.Tr key={h.executionId}>
@@ -346,11 +344,11 @@ function RetentionForm({ tenantId, retention, canManage }: { tenantId: string; r
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         )}
       </div>
       <div>
-        <Title order={4} mb="xs">
+        <Title order={2} size="h4" mb="xs">
           Deleted so far
         </Title>
         {retention.runs.length === 0 ? (
@@ -358,7 +356,7 @@ function RetentionForm({ tenantId, retention, canManage }: { tenantId: string; r
             Nothing yet.
           </Text>
         ) : (
-          <Table>
+          <WideTable>
             <Table.Tbody>
               {retention.runs.map((r) => (
                 <Table.Tr key={r.finishedAt}>
@@ -371,7 +369,7 @@ function RetentionForm({ tenantId, retention, canManage }: { tenantId: string; r
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         )}
       </div>
     </Stack>

@@ -14,7 +14,16 @@ from studio.orchestration import ExecutionStatus
 from studio.orchestration.internal.engine import Engine, new_node_id
 from studio.shared.context import TenantContext
 from studio.shared.settings import EngineSettings
-from tests.conftest import TENANT_ADMINISTRATOR, VIEWER, Api, Studio, Tenant, bearer
+from tests.conftest import (
+    AUTOMATION_DEVELOPER,
+    PLATFORM_ADMIN,
+    TENANT_ADMINISTRATOR,
+    VIEWER,
+    Api,
+    Studio,
+    Tenant,
+    bearer,
+)
 from tests.wf import Wf
 
 
@@ -146,6 +155,71 @@ def test_timers_and_approvals_are_durable_waits(studio: Studio) -> None:
     assert [x["resolution"]["decision"] for x in studio.get(f"/executions/{e}/approvals")] == ["APPROVED"]
 
 
+def test_a_reminder_ends_with_the_decision(studio: Studio) -> None:
+    colleague = studio.with_role(TENANT_ADMINISTRATOR)
+
+    def open_reminders(user: str | None = None) -> list[tuple[str, str]]:
+        found = studio.get("/notifications?unreadOnly=true", user=user)["items"]
+        return [(n["resourceType"], n["resourceId"]) for n in found if n["category"] in ("APPROVAL", "RELEASE")]
+
+    a = studio.published("Pay invoice", delay_then_approval())
+    decided, cancelled = studio.start(a)["id"], studio.start(a)["id"]
+    studio.run()
+    studio.run(61)
+    waiting = {w["executionId"]: w["id"] for w in studio.get("/approvals")}
+    # The reminder leads to the decision, not only to the execution.
+    assert sorted(open_reminders(colleague)) == sorted(("approval", i) for i in waiting.values())
+    studio.post(f"/approvals/{waiting[decided]}/decision", {"decision": "APPROVED"}, 200)
+    assert open_reminders() == open_reminders(colleague) == [("approval", waiting[cancelled])]
+    studio.post(f"/executions/{cancelled}/cancel", None, 200)
+    assert open_reminders() == open_reminders(colleague) == []
+
+    # The same for releases.
+    production = studio.post("/environments", {"name": "Live", "type": "PRODUCTION"})["id"]
+    request = {"automationId": a, "versionNumber": 1, "environmentId": production, "notes": "", "moveTriggers": False}
+    release = studio.post("/releases", request)
+    assert open_reminders(colleague) == [("release", release["id"])]
+    studio.post(f"/releases/{release['id']}/cancel", None, 200)
+    assert open_reminders(colleague) == []
+
+
+def test_nothing_new_starts_in_a_suspended_tenant(studio: Studio) -> None:
+    """Its members cannot stop anything, because they have no access. What runs already comes to its end."""
+    path = f"/api/v1/platform/tenants/{studio.id}"
+
+    def become(status: str) -> None:
+        [version] = [t["version"] for t in studio.api.get("/api/v1/platform/tenants", PLATFORM_ADMIN)
+                     if t["id"] == studio.id]
+        studio.api.patch(path, PLATFORM_ADMIN, {"status": status, "version": version})
+
+    a = studio.published("Doubler", doubler())
+    schedule = studio.post("/triggers", {"name": "Often", "automationId": a, "versionNumber": 1, "kind": "SCHEDULE",
+                                         "scheduleType": "CRON", "cron": "* * * * *", "inputs": {"x": 2}})["id"]
+    slow = studio.published("Sleeper", sleeper(30))
+    studio.post("/triggers", {"name": "Then", "automationId": a, "versionNumber": 1, "kind": "COMPLETION",
+                              "sourceAutomationId": slow, "sourceStatuses": ["SUCCEEDED"], "inputs": {"x": 3}})
+    q = studio.post("/queues", {"name": "Work", "automationId": studio.published("Item", item_processor()),
+                                "versionNumber": 1, "itemArgument": "item", "maxConcurrency": 1, "maxAttempts": 1,
+                                "retryInitialSeconds": 1, "retryBackoff": 1})["id"]
+    running = studio.start(slow)["id"]
+    studio.run()
+    item = studio.post(f"/queues/{q}/items", {"payload": {"ref": "1", "seconds": 0, "mode": "ok"}})["id"]
+
+    become("SUSPENDED")
+    studio.run(61)
+    become("ACTIVE")
+    assert studio.execution(running)["status"] == "SUCCEEDED"
+    assert studio.item(item)["status"] == "NEW"
+    assert studio.get(f"/executions?automationId={a}")["totalItems"] == 0
+    event = studio.get(f"/triggers/{schedule}/events")[0]
+    assert (event["event"], event["detail"]) == ("FAILED", "This tenant is suspended.")
+
+    studio.run(301)  # at the latest then, the queue looks again
+    assert studio.item(item)["status"] == "SUCCEEDED"
+    studio.run(61)
+    assert {e["status"] for e in studio.get(f"/executions?automationId={a}")["items"]} == {"SUCCEEDED"}
+
+
 def test_pause_resume_and_cancel(studio: Studio) -> None:
     a = studio.published("Sleeper", sleeper(30))
     e = studio.start(a)["id"]
@@ -272,6 +346,66 @@ def test_queue_settings_are_checked_and_versioned(studio: Studio) -> None:
     assert studio.item(item)["status"] == "SUCCEEDED"
 
 
+def test_an_archived_queue_takes_nothing_and_waiting_items_can_be_cancelled(studio: Studio) -> None:
+    a = studio.published("Process item", item_processor())
+    q = queue(studio, a)
+    body = {"name": "Old", "automationId": a, "versionNumber": 1, "itemArgument": "item", "maxConcurrency": 1,
+            "maxAttempts": 1, "retryInitialSeconds": 0, "retryBackoff": 1}
+    item = {"payload": {"ref": "1", "mode": "business", "seconds": 0}}
+    failed = studio.post(f"/queues/{q}/items", item)["id"]
+    studio.run()
+    assert studio.item(failed)["status"] == "FAILED"
+    studio.patch(f"/queues/{q}", {"queue": body, "status": "PAUSED", "version": 0})
+    waiting = studio.post(f"/queues/{q}/items", item)["id"]
+    studio.post(f"/work-items/{waiting}/requeue", None, 409)
+    assert studio.post(f"/work-items/{waiting}/cancel", None, 200)["status"] == "CANCELLED"
+    assert [e["event"] for e in studio.get(f"/work-items/{waiting}")["events"]] == ["ADDED", "CANCELLED"]
+
+    # Nothing would ever work on an item in an archived queue.
+    studio.patch(f"/queues/{q}", {"queue": body, "status": "ARCHIVED", "version": 1})
+    studio.post(f"/queues/{q}/items", item, 409)
+    studio.post(f"/work-items/{failed}/requeue", None, 409)
+    studio.patch(f"/queues/{q}", {"queue": {**body, "environmentId": str(uuid.uuid4())}, "status": "ACTIVE",
+                                  "version": 2}, 400)
+
+
+def test_a_queue_whose_items_the_workflow_cannot_take_is_not_saved(studio: Studio) -> None:
+    a = studio.published("Doubler", doubler())
+    body = {"name": "Numbers", "automationId": a, "versionNumber": 1, "itemArgument": "x", "maxConcurrency": 1,
+            "maxAttempts": 1, "retryInitialSeconds": 0, "retryBackoff": 1}
+    refused = studio.post("/queues", {**body, "itemArgument": "item"}, 400)
+    assert refused["detail"] == "The workflow has no input 'item'."
+    two = studio.published("Two", (Wf().arg("a", "STRING").arg("b", "STRING").node("start", "start").node("end", "end")
+                                   .link("start>end").as_map()))
+    refused = studio.post("/queues", {**body, "automationId": two, "itemArgument": "a"}, 400)
+    assert refused["detail"] == "Input 'b' is required."
+    path = f"/queues/{studio.post('/queues', body)['id']}"
+    assert "'item'" in studio.patch(path, {"queue": {**body, "itemArgument": "item"}, "status": "ACTIVE",
+                                           "version": 0}, 400)["detail"]
+
+    # After its version has been retired, a queue can still be paused and archived, but not started.
+    [version] = studio.get(f"/automations/{a}/versions")
+    studio.post(f"/automations/{a}/versions/{version['id']}/retire", None, 200)
+    studio.patch(path, {"queue": body, "status": "PAUSED", "version": 0})
+    assert "not published" in studio.patch(path, {"queue": body, "status": "ACTIVE", "version": 1}, 400)["detail"]
+    studio.patch(path, {"queue": body, "status": "ARCHIVED", "version": 1})
+
+
+def test_only_people_who_may_run_an_automation_learn_what_it_needs(studio: Studio) -> None:
+    """The reason why a queue is refused names the inputs of its automation."""
+    body = {"name": "Numbers", "automationId": studio.published("Doubler", doubler()), "versionNumber": 1,
+            "itemArgument": "item", "maxConcurrency": 1, "maxAttempts": 1, "retryInitialSeconds": 0, "retryBackoff": 1}
+    # Somebody who manages the queues of another workspace.
+    sales = studio.post("/workspaces", {"name": "Sales"})["id"]
+    studio.project = studio.post(f"/workspaces/{sales}/projects", {"name": "Leads"})["id"]
+    own = {**body, "automationId": studio.published("Own", doubler()), "itemArgument": "x"}
+    outsider, user_id = studio.member("outsider")
+    studio.assign(AUTOMATION_DEVELOPER, userId=user_id, workspaceId=sales)
+    studio.post("/queues", body, 403, outsider)
+    queue_id = studio.post("/queues", own, user=outsider)["id"]
+    studio.patch(f"/queues/{queue_id}", {"queue": body, "status": "ACTIVE", "version": 0}, 403, outsider)
+
+
 def test_schedules_fire_once_miss_fires_and_honour_excluded_dates(studio: Studio) -> None:
     a = studio.published("Doubler", doubler())
     preview = studio.post("/triggers/cron-preview", {"cron": "*/5 * * * *", "timeZone": "Asia/Kolkata"}, 200)
@@ -311,6 +445,89 @@ def test_schedules_fire_once_miss_fires_and_honour_excluded_dates(studio: Studio
     studio.run(3601)
     assert studio.get(f"/triggers/{once['id']}/events")[0]["event"] == "SKIPPED_CALENDAR"
     assert studio.get(f"/triggers/{once['id']}")["nextFireAt"] is None
+
+
+def test_a_schedule_is_changed_and_then_runs_as_whoever_changed_it(studio: Studio) -> None:
+    a, b = studio.published("Doubler", doubler()), studio.published("Other", doubler())
+    schedule = {"name": "Daily", "automationId": a, "versionNumber": 1, "kind": "SCHEDULE", "inputs": {"x": 1},
+                "scheduleType": "CRON", "cron": "0 5 * * *", "timeZone": "UTC"}
+    trigger = studio.post("/triggers", schedule)
+    path, developer = f"/triggers/{trigger['id']}", studio.with_role(AUTOMATION_DEVELOPER)
+    soon = (studio.clock() + timedelta(minutes=30)).astimezone(UTC).replace(second=0, microsecond=0)
+    changed = {**schedule, "name": "Now and then", "automationId": b, "inputs": {"x": 5},
+               "cron": f"{soon.minute} {soon.hour} * * *"}
+
+    def put(version: int, expected: int = 200, user: str | None = None, **more: Any) -> Any:
+        return studio.put(path, {"trigger": {**changed, **more}, "version": version}, expected, user=user)
+
+    # What cannot work is refused, and the schedule stays as it was.
+    put(0, 400, kind="COMPLETION", sourceAutomationId=a, sourceStatuses=["SUCCEEDED"])
+    put(0, 400, scheduleType=None)
+    put(0, 400, scheduleType="ONCE", cron=None)
+    put(0, 400, scheduleType="ONCE", runAt="2020-01-01T00:00:00Z")
+    put(0, 400, startAt="2030-01-02T00:00:00Z", endAt="2030-01-01T00:00:00Z")
+    put(0, 400, startAt="2030-01-01T06:00:00Z", endAt="2030-01-01T07:00:00Z", cron="0 5 * * *")
+    put(0, 400, startAt="2030-01-01T06:00:00")  # without an offset nobody knows which moment is meant
+    put(0, 400, cron="61 * * * *")
+    put(0, 400, timeZone="Europe")
+    put(0, 400, versionNumber=2)
+    put(0, 403, user=studio.with_role(VIEWER))
+    assert studio.get(path)["nextFireAt"] == trigger["nextFireAt"]
+
+    after = put(0, user=developer)
+    assert (after["name"], after["automationId"], after["version"]) == ("Now and then", b, 1)
+    assert datetime.fromisoformat(after["nextFireAt"]) == soon
+    put(0, 409)
+    studio.run((soon - studio.clock()).total_seconds() + 1)
+    events = studio.get(f"{path}/events")
+    assert [e["event"] for e in events] == ["FIRED", "UPDATED", "CREATED"]
+    e = studio.execution(events[0]["executionId"])
+    who = next(m["userId"] for m in studio.get("/members")["items"] if m["email"] == developer)
+    assert (e["automationId"], e["outputs"], e["runAsUserId"]) == (b, {"y": 10}, who)
+
+    # A schedule that is switched off can be changed, and waits until somebody switches it on.
+    studio.post(f"{path}/disable", None, 200)
+    version = studio.get(path)["version"]
+    assert put(version)["nextFireAt"] is None
+    assert studio.post(f"{path}/enable", None, 200)["nextFireAt"]
+
+    # Whoever loses the right to run the automation, stops their schedules.
+    version = studio.get(path)["version"]
+    due = datetime.fromisoformat(put(version, user=developer)["nextFireAt"])
+    [assignment] = [r["id"] for r in studio.get("/role-assignments") if r["userEmail"] == developer]
+    studio.delete(f"/role-assignments/{assignment}")
+    studio.run((due - studio.clock()).total_seconds() + 1)
+    last = studio.get(f"{path}/events")[0]
+    assert last["event"] == "FAILED" and "execution:run" in last["detail"]
+
+
+def test_a_trigger_whose_inputs_the_workflow_refuses_is_not_saved(studio: Studio) -> None:
+    """Otherwise it would look fine until the first night, when its run fails."""
+    a = studio.published("Doubler", doubler())
+    schedule = {"name": "Nightly", "automationId": a, "versionNumber": 1, "kind": "SCHEDULE", "scheduleType": "CRON",
+                "cron": "0 2 * * *", "timeZone": "UTC"}
+
+    def refused(body: dict[str, Any], reason: str) -> None:
+        assert reason in studio.post("/triggers", body, 400)["detail"]
+
+    refused(schedule, "Input 'x' is required.")
+    refused({**schedule, "inputs": {"x": "three"}}, "Input 'x'")
+    refused({**schedule, "inputs": {"x": 1, "z": 2}}, "The workflow has no input 'z'")
+    trigger = studio.post("/triggers", {**schedule, "inputs": {"x": 1}})
+    changed = {"trigger": {**schedule, "inputs": {}}, "version": 0}
+    assert "Input 'x' is required." in studio.put(f"/triggers/{trigger['id']}", changed, 400)["detail"]
+
+    # After another automation: one input can take that automation's result.
+    b = studio.published("Follower", (
+        Wf().arg("upstream", "OBJECT", constraint="value.status == 'SUCCEEDED'").arg("count", "INTEGER")
+        .node("start", "start").node("end", "end").link("start>end").as_map()))
+    after = {"name": "After", "automationId": b, "versionNumber": 1, "kind": "COMPLETION", "sourceAutomationId": a,
+             "sourceStatuses": ["SUCCEEDED"], "inputs": {"count": 1}}
+    refused(after, "Input 'upstream' is required.")
+    refused({**after, "upstreamArgument": "result"}, "The workflow has no input 'result'")
+    refused({**after, "upstreamArgument": "count"}, "'count' cannot take a result: it is an integer.")
+    refused({**after, "upstreamArgument": "upstream", "inputs": {}}, "Input 'count' is required.")
+    studio.post("/triggers", {**after, "upstreamArgument": "upstream"})
 
 
 def test_completion_triggers_chain_executions_up_to_the_depth_limit(studio: Studio) -> None:

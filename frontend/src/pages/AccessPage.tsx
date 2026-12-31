@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { Group as UserGroup, GroupMember, Member, Page, PermissionInfo, Role, RoleAssignment, Workspace } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { ButtonsHead, EmptyState, OwnWord, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 
 export function AccessPage() {
@@ -97,51 +97,49 @@ function MembersTab({ tenantId, canManage }: { tenantId: string; canManage: bool
       )}
       <QueryState query={members}>
         {(page) => (
-          <Table.ScrollContainer minWidth={700}>
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Account</Table.Th>
-                  <Table.Th>Tenant access</Table.Th>
-                  <Table.Th>Last sign-in</Table.Th>
-                  <Table.Th />
+          <WideTable minWidth={700} striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Account</Table.Th>
+                <Table.Th>Tenant access</Table.Th>
+                <Table.Th>Last sign-in</Table.Th>
+                <ButtonsHead />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {page.items.map((m) => (
+                <Table.Tr key={m.userId}>
+                  <Table.Td>
+                    <Text size="sm">{m.displayName}</Text>
+                    <Text size="xs" c="dimmed">
+                      {m.email}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge value={m.userStatus} />
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge value={m.membershipStatus} />
+                  </Table.Td>
+                  <Table.Td>{formatDateTime(m.lastSignInAt)}</Table.Td>
+                  <Table.Td>
+                    {canManage && (
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        color={m.membershipStatus === 'ACTIVE' ? 'red' : 'green'}
+                        loading={setStatus.isPending && setStatus.variables?.userId === m.userId}
+                        onClick={() => setStatus.mutate(m)}
+                      >
+                        {m.membershipStatus === 'ACTIVE' ? 'Disable' : 'Enable'}
+                      </Button>
+                    )}
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {page.items.map((m) => (
-                  <Table.Tr key={m.userId}>
-                    <Table.Td>
-                      <Text size="sm">{m.displayName}</Text>
-                      <Text size="xs" c="dimmed">
-                        {m.email}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge value={m.userStatus} />
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge value={m.membershipStatus} />
-                    </Table.Td>
-                    <Table.Td>{formatDateTime(m.lastSignInAt)}</Table.Td>
-                    <Table.Td>
-                      {canManage && (
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          color={m.membershipStatus === 'ACTIVE' ? 'red' : 'green'}
-                          loading={setStatus.isPending && setStatus.variables?.userId === m.userId}
-                          onClick={() => setStatus.mutate(m)}
-                        >
-                          {m.membershipStatus === 'ACTIVE' ? 'Disable' : 'Enable'}
-                        </Button>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              ))}
+            </Table.Tbody>
+          </WideTable>
         )}
       </QueryState>
       <Text size="xs" c="dimmed" mt="sm">
@@ -232,12 +230,12 @@ function GroupsTab({ tenantId, canManage }: { tenantId: string; canManage: boole
           items.length === 0 ? (
             <EmptyState>No groups yet. Groups let you assign roles to many members at once.</EmptyState>
           ) : (
-            <Table striped highlightOnHover>
+            <WideTable striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Group</Table.Th>
                   <Table.Th>Members</Table.Th>
-                  <Table.Th />
+                  <ButtonsHead />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -272,7 +270,7 @@ function GroupsTab({ tenantId, canManage }: { tenantId: string; canManage: boole
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )
         }
       </QueryState>
@@ -393,45 +391,43 @@ function AssignmentsTab({ tenantId, canManage }: { tenantId: string; canManage: 
       )}
       <QueryState query={assignments}>
         {(items) => (
-          <Table.ScrollContainer minWidth={640}>
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Role</Table.Th>
-                  <Table.Th>Granted to</Table.Th>
-                  <Table.Th>Scope</Table.Th>
-                  <Table.Th>Since</Table.Th>
-                  <Table.Th />
+          <WideTable minWidth={640} striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Role</Table.Th>
+                <Table.Th>Granted to</Table.Th>
+                <Table.Th>Scope</Table.Th>
+                <Table.Th>Since</Table.Th>
+                <ButtonsHead />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((a) => (
+                <Table.Tr key={a.id}>
+                  <Table.Td>{a.roleName}</Table.Td>
+                  <Table.Td>{a.userEmail ?? <OwnWord>Group: {a.groupName}</OwnWord>}</Table.Td>
+                  <Table.Td>{workspaceName(a.workspaceId)}</Table.Td>
+                  <Table.Td>{formatDateTime(a.createdAt)}</Table.Td>
+                  <Table.Td>
+                    {canManage && (
+                      <Group justify="flex-end">
+                        <ActionIcon
+                          variant="subtle"
+                          color="red"
+                          aria-label="Remove assignment"
+                          onClick={() => {
+                            if (window.confirm(`Remove ${a.roleName} from ${a.userEmail ?? a.groupName}?`)) unassign.mutate(a)
+                          }}
+                        >
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      </Group>
+                    )}
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {items.map((a) => (
-                  <Table.Tr key={a.id}>
-                    <Table.Td>{a.roleName}</Table.Td>
-                    <Table.Td>{a.userEmail ?? <Badge variant="outline">Group: {a.groupName}</Badge>}</Table.Td>
-                    <Table.Td>{workspaceName(a.workspaceId)}</Table.Td>
-                    <Table.Td>{formatDateTime(a.createdAt)}</Table.Td>
-                    <Table.Td>
-                      {canManage && (
-                        <Group justify="flex-end">
-                          <ActionIcon
-                            variant="subtle"
-                            color="red"
-                            aria-label="Remove assignment"
-                            onClick={() => {
-                              if (window.confirm(`Remove ${a.roleName} from ${a.userEmail ?? a.groupName}?`)) unassign.mutate(a)
-                            }}
-                          >
-                            <IconTrash size={16} />
-                          </ActionIcon>
-                        </Group>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              ))}
+            </Table.Tbody>
+          </WideTable>
         )}
       </QueryState>
       <Modal opened={assigning} onClose={() => setAssigning(false)} title="Assign role">
@@ -536,66 +532,64 @@ function RolesTab({ tenantId, canManage }: { tenantId: string; canManage: boolea
       )}
       <QueryState query={roles}>
         {(items) => (
-          <Table.ScrollContainer minWidth={700}>
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Role</Table.Th>
-                  <Table.Th>Permissions</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {items.map((r) => (
-                  <Table.Tr key={r.id}>
-                    <Table.Td>
-                      <Group gap={6}>
-                        <Text size="sm" fw={500}>
-                          {r.name}
-                        </Text>
-                        {r.system && (
-                          <Badge size="xs" variant="light">
-                            Built-in
-                          </Badge>
-                        )}
-                      </Group>
-                      <Text size="xs" c="dimmed">
-                        {r.description}
+          <WideTable minWidth={700} striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Role</Table.Th>
+                <Table.Th>Permissions</Table.Th>
+                <ButtonsHead />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((r) => (
+                <Table.Tr key={r.id}>
+                  <Table.Td>
+                    <Group gap={6}>
+                      <Text size="sm" fw={500}>
+                        {r.name}
                       </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4}>
-                        {r.permissions.map((code) => (
-                          <Badge key={code} size="xs" variant="outline" tt="none">
-                            {code}
-                          </Badge>
-                        ))}
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      {canManage && !r.system && (
-                        <Group gap={4} justify="flex-end" wrap="nowrap">
-                          <Button size="xs" variant="subtle" onClick={() => open(r)}>
-                            Edit
-                          </Button>
-                          <ActionIcon
-                            variant="subtle"
-                            color="red"
-                            aria-label={`Delete ${r.name}`}
-                            onClick={() => {
-                              if (window.confirm(`Delete role "${r.name}"?`)) remove.mutate(r)
-                            }}
-                          >
-                            <IconTrash size={16} />
-                          </ActionIcon>
-                        </Group>
+                      {r.system && (
+                        <Badge size="xs" variant="light">
+                          Built-in
+                        </Badge>
                       )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                      {r.description}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap={4}>
+                      {r.permissions.map((code) => (
+                        <Badge key={code} size="xs" variant="outline" tt="none" title={catalog.data?.find((p) => p.code === code)?.description}>
+                          {code}
+                        </Badge>
+                      ))}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    {canManage && !r.system && (
+                      <Group gap={4} justify="flex-end" wrap="nowrap">
+                        <Button size="xs" variant="subtle" onClick={() => open(r)}>
+                          Edit
+                        </Button>
+                        <ActionIcon
+                          variant="subtle"
+                          color="red"
+                          aria-label={`Delete ${r.name}`}
+                          onClick={() => {
+                            if (window.confirm(`Delete role "${r.name}"?`)) remove.mutate(r)
+                          }}
+                        >
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      </Group>
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </WideTable>
         )}
       </QueryState>
       <Modal opened={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'New custom role' : 'Edit role'} size="lg">
@@ -608,8 +602,8 @@ function RolesTab({ tenantId, canManage }: { tenantId: string; canManage: boolea
                 <Checkbox
                   key={p.code}
                   value={p.code}
-                  label={`${p.code} — ${p.description}`}
-                  description={p.workspaceScoped ? undefined : 'Tenant-level: effective only when assigned tenant-wide'}
+                  label={p.description}
+                  description={p.code + (p.workspaceScoped ? '' : ' · counts only if the role is given for the whole tenant')}
                 />
               ))}
             </Stack>

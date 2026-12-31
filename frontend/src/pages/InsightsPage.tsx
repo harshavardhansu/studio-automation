@@ -8,8 +8,8 @@ import { lastDays, money, seconds, type AutomationFigures, type Insights } from 
 import type { Automation, Environment, Page, Workspace } from '../api/types'
 import { BusinessCaseModal, RatesModal } from '../components/assumptions'
 import { DayColumns, RowBar, StatTile } from '../components/charts'
-import { EmptyState, PageHeader, QueryState } from '../components/common'
-import { formatDateTime } from '../components/helpers'
+import { ButtonsHead, EmptyState, PageHeader, QueryState, WideTable } from '../components/common'
+import { formatDateTime, many } from '../components/helpers'
 
 const PERIODS = ['7', '30', '90', '365']
 const number = (n: number) => n.toLocaleString()
@@ -24,7 +24,7 @@ function Section({ title, note, right, children }: { title: string; note?: strin
     <Card withBorder padding="lg">
       <Group justify="space-between" align="flex-start" mb="sm" wrap="nowrap">
         <div>
-          <Title order={4}>{title}</Title>
+          <Title order={2} size="h4">{title}</Title>
           {note && (
             <Text size="xs" c="dimmed">
               {note}
@@ -169,111 +169,107 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
       </Section>
 
       <Section title="Automations">
-        <Table.ScrollContainer minWidth={900}>
-          <Table striped style={numeric}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Automation</Table.Th>
-                <Table.Th ta="right">Executions</Table.Th>
-                <Table.Th ta="right">Success rate</Table.Th>
-                <Table.Th ta="right">Usual run time</Table.Th>
-                <Table.Th ta="right">95 % within</Table.Th>
-                <Table.Th w={200}>Time of workers</Table.Th>
-                <Table.Th ta="right">Cost per execution</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {d.automations.slice(0, 50).map((a: AutomationFigures) => (
-                <Table.Tr key={a.automationId}>
-                  <Table.Td>
-                    <Anchor component={Link} to={`/t/${tenantId}/automations/${a.automationId}`} size="sm">
-                      {a.name}
-                    </Anchor>
-                  </Table.Td>
-                  <Table.Td ta="right">{number(a.executions)}</Table.Td>
-                  <Table.Td ta="right">{a.successRate === null ? '—' : `${a.successRate} %`}</Table.Td>
-                  <Table.Td ta="right">{seconds(a.runMedian)}</Table.Td>
-                  <Table.Td ta="right">{seconds(a.runP95)}</Table.Td>
-                  <Table.Td>
-                    {a.workerSeconds > 0 ? (
-                      <Group wrap="nowrap" gap="xs">
-                        <Text size="sm" w={80} ta="right">
-                          {seconds(a.workerSeconds)}
-                        </Text>
-                        <div style={{ flex: 1 }}>
-                          <RowBar share={(100 * a.workerSeconds) / mostTime} label={`${a.name}: ${seconds(a.workerSeconds)}`} />
-                        </div>
-                      </Group>
-                    ) : (
-                      <Text size="sm" c="dimmed">
-                        none
+        <WideTable minWidth={900} striped style={numeric}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Automation</Table.Th>
+              <Table.Th ta="right">Executions</Table.Th>
+              <Table.Th ta="right">Success rate</Table.Th>
+              <Table.Th ta="right">Usual run time</Table.Th>
+              <Table.Th ta="right">95 % within</Table.Th>
+              <Table.Th w={200}>Time of workers</Table.Th>
+              <Table.Th ta="right">Cost per execution</Table.Th>
+              <ButtonsHead />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {d.automations.slice(0, 50).map((a: AutomationFigures) => (
+              <Table.Tr key={a.automationId}>
+                <Table.Td>
+                  <Anchor component={Link} to={`/t/${tenantId}/automations/${a.automationId}`} size="sm">
+                    {a.name}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td ta="right">{number(a.executions)}</Table.Td>
+                <Table.Td ta="right">{a.successRate === null ? '—' : `${a.successRate} %`}</Table.Td>
+                <Table.Td ta="right">{seconds(a.runMedian)}</Table.Td>
+                <Table.Td ta="right">{seconds(a.runP95)}</Table.Td>
+                <Table.Td>
+                  {a.workerSeconds > 0 ? (
+                    <Group wrap="nowrap" gap="xs">
+                      <Text size="sm" w={80} ta="right">
+                        {seconds(a.workerSeconds)}
                       </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td ta="right">{a.cost ? money(a.cost.perExecution, currency) : '—'}</Table.Td>
-                  <Table.Td>
-                    {canEnter && (
-                      <Button size="xs" variant="subtle" onClick={() => onEstimate(a.automationId, a.name)}>
-                        Savings
-                      </Button>
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+                      <div style={{ flex: 1 }}>
+                        <RowBar share={(100 * a.workerSeconds) / mostTime} label={`${a.name}: ${seconds(a.workerSeconds)}`} />
+                      </div>
+                    </Group>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      none
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td ta="right">{a.cost ? money(a.cost.perExecution, currency) : '—'}</Table.Td>
+                <Table.Td>
+                  {canEnter && (
+                    <Button size="xs" variant="subtle" onClick={() => onEstimate(a.automationId, a.name)}>
+                      Savings
+                    </Button>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </WideTable>
       </Section>
 
       <Section title="Why executions fail" note="The same error of the same activity counts as one cause">
         {d.failures.length === 0 ? (
           <EmptyState>No failures in this period.</EmptyState>
         ) : (
-          <Table.ScrollContainer minWidth={800}>
-            <Table striped style={numeric}>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Cause</Table.Th>
-                  <Table.Th>Automation</Table.Th>
-                  <Table.Th w={220}>Executions</Table.Th>
-                  <Table.Th ta="right">Period before</Table.Th>
-                  <Table.Th>Last time</Table.Th>
+          <WideTable minWidth={800} striped style={numeric}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Cause</Table.Th>
+                <Table.Th>Automation</Table.Th>
+                <Table.Th w={220}>Executions</Table.Th>
+                <Table.Th ta="right">Period before</Table.Th>
+                <Table.Th>Last time</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {d.failures.slice(0, 15).map((f) => (
+                <Table.Tr key={`${f.automationId}${f.code}${f.activity}`}>
+                  <Table.Td>
+                    <Text size="sm">{f.code}</Text>
+                    {f.activity && (
+                      <Text size="xs" c="dimmed">
+                        in {f.activity}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>{f.automationName}</Table.Td>
+                  <Table.Td>
+                    <Group wrap="nowrap" gap="xs">
+                      <Text size="sm" w={40} ta="right">
+                        {f.count}
+                      </Text>
+                      <div style={{ flex: 1 }}>
+                        <RowBar bad share={(100 * f.count) / mostFailures} label={`${f.code}: ${f.count}`} />
+                      </div>
+                    </Group>
+                  </Table.Td>
+                  <Table.Td ta="right">{f.before}</Table.Td>
+                  <Table.Td>
+                    <Anchor component={Link} to={`/t/${tenantId}/executions/${f.exampleId}`} size="sm">
+                      {formatDateTime(f.lastAt)}
+                    </Anchor>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {d.failures.slice(0, 15).map((f) => (
-                  <Table.Tr key={`${f.automationId}${f.code}${f.activity}`}>
-                    <Table.Td>
-                      <Text size="sm">{f.code}</Text>
-                      {f.activity && (
-                        <Text size="xs" c="dimmed">
-                          in {f.activity}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>{f.automationName}</Table.Td>
-                    <Table.Td>
-                      <Group wrap="nowrap" gap="xs">
-                        <Text size="sm" w={40} ta="right">
-                          {f.count}
-                        </Text>
-                        <div style={{ flex: 1 }}>
-                          <RowBar bad share={(100 * f.count) / mostFailures} label={`${f.code}: ${f.count}`} />
-                        </div>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td ta="right">{f.before}</Table.Td>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/t/${tenantId}/executions/${f.exampleId}`} size="sm">
-                        {formatDateTime(f.lastAt)}
-                      </Anchor>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              ))}
+            </Table.Tbody>
+          </WideTable>
         )}
       </Section>
 
@@ -283,7 +279,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
             {d.workers.length === 0 ? (
               <EmptyState>No worker was active.</EmptyState>
             ) : (
-              <Table style={numeric}>
+              <WideTable style={numeric}>
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Worker</Table.Th>
@@ -324,7 +320,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
-              </Table>
+              </WideTable>
             )}
           </Section>
         )}
@@ -332,7 +328,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
           {d.queues.length === 0 ? (
             <EmptyState>No items were added.</EmptyState>
           ) : (
-            <Table style={numeric}>
+            <WideTable style={numeric}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Queue</Table.Th>
@@ -359,14 +355,14 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </WideTable>
           )}
         </Section>
       </SimpleGrid>
 
       {d.levels.length > 0 && (
         <Section title="Service levels" note="Executions on time in this period. The dashed line marks what was promised.">
-          <Table style={numeric}>
+          <WideTable style={numeric}>
             <Table.Tbody>
               {d.levels.map((l) => {
                 const share = l.counted ? (100 * l.onTime) / l.counted : null
@@ -398,7 +394,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
                 )
               })}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         </Section>
       )}
 
@@ -408,13 +404,13 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
             <SimpleGrid cols={{ base: 2, md: 5 }}>
               <StatTile label="In this period" value={money(d.cost.total, currency)} />
               <StatTile label="Per execution" value={money(d.cost.perExecution, currency)} />
-              <StatTile label="Per finished item" value={money(d.cost.perItem, currency)} note={`${number(d.itemsDone)} item(s)`} />
+              <StatTile label="Per finished item" value={money(d.cost.perItem, currency)} note={`${number(d.itemsDone)} ${d.itemsDone === 1 ? 'item' : 'items'}`} />
               <StatTile label="Workers" value={money(d.cost.worker, currency)} note={seconds(t.workerSeconds)} />
               <StatTile label="AI models" value={money(d.cost.ai, currency)} note={d.cost.platform !== null ? `platform ${money(d.cost.platform, currency)}` : undefined} />
             </SimpleGrid>
             {t.aiAnswersWithoutPrice > 0 && (
               <Text size="xs" c="orange" mt="xs">
-                {t.aiAnswersWithoutPrice} answer(s) of AI models have no price, so they are missing here. Enter prices in the connection.
+                {many(t.aiAnswersWithoutPrice, 'answer')} of AI models without a price: not counted here. Enter prices in the connection.
               </Text>
             )}
           </>
@@ -427,43 +423,41 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
         {d.estimates.length === 0 ? (
           <EmptyState>None, because nobody has entered what an automation saves.</EmptyState>
         ) : (
-          <Table.ScrollContainer minWidth={900}>
-            <Table striped style={numeric}>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Automation</Table.Th>
-                  <Table.Th ta="right">Successes</Table.Th>
-                  <Table.Th ta="right">Hours saved</Table.Th>
-                  <Table.Th ta="right">Saved per month</Table.Th>
-                  <Table.Th ta="right">Cost per month</Table.Th>
-                  <Table.Th ta="right">Pays back after</Table.Th>
-                  <Table.Th ta="right">Return in the first year</Table.Th>
-                  <Table.Th>Assumption</Table.Th>
+          <WideTable minWidth={900} striped style={numeric}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Automation</Table.Th>
+                <Table.Th ta="right">Successes</Table.Th>
+                <Table.Th ta="right">Hours saved</Table.Th>
+                <Table.Th ta="right">Saved per month</Table.Th>
+                <Table.Th ta="right">Cost per month</Table.Th>
+                <Table.Th ta="right">Pays back after</Table.Th>
+                <Table.Th ta="right">Return in the first year</Table.Th>
+                <Table.Th>Assumption</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {d.estimates.map((e) => (
+                <Table.Tr key={e.automationId}>
+                  <Table.Td>{e.name}</Table.Td>
+                  <Table.Td ta="right">{number(e.units)}</Table.Td>
+                  <Table.Td ta="right">{number(e.hoursSaved)}</Table.Td>
+                  <Table.Td ta="right">{money(e.monthSaved, currency)}</Table.Td>
+                  <Table.Td ta="right">{money(e.monthCost, currency)}</Table.Td>
+                  <Table.Td ta="right">{e.paybackMonths === null ? 'never' : `${e.paybackMonths} months`}</Table.Td>
+                  <Table.Td ta="right">{e.yearRoi === null ? '—' : `${e.yearRoi} %`}</Table.Td>
+                  <Table.Td>
+                    <Text size="xs">
+                      {e.assumption.minutesPerUnit} min per {e.assumption.unit === 'EXECUTION' ? 'execution' : 'item'} at {money(e.assumption.personHour, currency)} an hour
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {e.assumption.updatedBy}: {e.assumption.source}
+                    </Text>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {d.estimates.map((e) => (
-                  <Table.Tr key={e.automationId}>
-                    <Table.Td>{e.name}</Table.Td>
-                    <Table.Td ta="right">{number(e.units)}</Table.Td>
-                    <Table.Td ta="right">{number(e.hoursSaved)}</Table.Td>
-                    <Table.Td ta="right">{money(e.monthSaved, currency)}</Table.Td>
-                    <Table.Td ta="right">{money(e.monthCost, currency)}</Table.Td>
-                    <Table.Td ta="right">{e.paybackMonths === null ? 'never' : `${e.paybackMonths} months`}</Table.Td>
-                    <Table.Td ta="right">{e.yearRoi === null ? '—' : `${e.yearRoi} %`}</Table.Td>
-                    <Table.Td>
-                      <Text size="xs">
-                        {e.assumption.minutesPerUnit} min per {e.assumption.unit === 'EXECUTION' ? 'execution' : 'item'} at {money(e.assumption.personHour, currency)} an hour
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {e.assumption.updatedBy}: {e.assumption.source}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              ))}
+            </Table.Tbody>
+          </WideTable>
         )}
         {d.estimates.length > 0 && !d.rates && (
           <Alert mt="sm" color="orange">
@@ -474,7 +468,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
 
       {d.migration && d.migration.length > 0 && (
         <Section title="Migration from Automation Anywhere" note="State today, not of this period">
-          <Table style={numeric}>
+          <WideTable style={numeric}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Project</Table.Th>
@@ -497,7 +491,7 @@ function Figures({ tenantId, d, canEnter, onEstimate }: { tenantId: string; d: I
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </WideTable>
         </Section>
       )}
     </Stack>

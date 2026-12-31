@@ -2,8 +2,13 @@ import { Button, Group, JsonInput, NumberInput, Select, Stack, Text, TextInput, 
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/client'
+import { Row } from './common'
 import { tenantApi } from '../api/hooks'
-import type { Automation, AutomationVersion, Environment, Page } from '../api/types'
+import type { Automation, Environment, Page } from '../api/types'
+import { parseInput } from '../studio/model'
+import type { Argument } from '../studio/types'
+import { InputField } from './InputFields'
+import { needed, useVersions } from './inputs'
 
 export type QueueFormValues = {
   name: string
@@ -52,11 +57,13 @@ export function QueueForm({
     queryKey: ['tenant', tenantId, 'automations', 'all'],
     queryFn: () => api.get<Page<Automation>>(tenantApi(tenantId, '/automations?size=200')),
   })
-  const versions = useQuery({
-    queryKey: ['tenant', tenantId, 'automations', v.automationId, 'versions'],
-    queryFn: () => api.get<AutomationVersion[]>(tenantApi(tenantId, `/automations/${v.automationId}/versions`)),
-    enabled: !!v.automationId,
-  })
+  const { usable, none, versionNumber, args } = useVersions(tenantId, v.automationId, v.versionNumber)
+  const inputs = (args ?? []).filter((a) => a.direction === 'IN')
+  const required = inputs.filter(needed)
+  // One that fits is suggested: the only one, or the only one that has to be filled.
+  const suggested = inputs.length === 1 ? inputs[0] : required.length === 1 ? required[0] : undefined
+  const itemArgument = inputs.find((a) => a.name === v.itemArgument)?.name ?? suggested?.name ?? null
+  const unfilled = required.filter((a) => a.name !== itemArgument)
   const environments = useQuery({
     queryKey: ['tenant', tenantId, 'environments'],
     queryFn: () => api.get<Environment[]>(tenantApi(tenantId, '/environments')),
@@ -66,7 +73,7 @@ export function QueueForm({
     <Stack>
       <TextInput label="Name" required value={v.name} onChange={(e) => set('name', e.currentTarget.value)} maxLength={100} />
       <Textarea label="Description" value={v.description} onChange={(e) => set('description', e.currentTarget.value)} />
-      <Group grow align="flex-start">
+      <Row>
         <Select
           label="Automation"
           required
@@ -78,14 +85,14 @@ export function QueueForm({
         <Select
           label="Version"
           required
-          data={(versions.data ?? [])
-            .filter((x) => x.status === 'PUBLISHED' && x.definitionHash)
-            .map((x) => ({ value: String(x.versionNumber), label: `v${x.versionNumber}` }))}
-          value={v.versionNumber ? String(v.versionNumber) : null}
-          onChange={(n) => set('versionNumber', n ? Number(n) : null)}
+          data={usable.map((x) => ({ value: String(x.versionNumber), label: `v${x.versionNumber}` }))}
+          value={versionNumber && String(versionNumber)}
+          onChange={(n) => set('versionNumber', Number(n))}
+          allowDeselect={false}
+          error={none ? 'Publish a version of it in the Studio first.' : undefined}
         />
-      </Group>
-      <Group grow align="flex-start">
+      </Row>
+      <Row>
         <Select
           label="Environment"
           placeholder="Default configuration"
@@ -94,29 +101,41 @@ export function QueueForm({
           value={v.environmentId}
           onChange={(id) => set('environmentId', id)}
         />
-        <TextInput
-          label="Item argument"
-          description="The workflow input that receives each item's payload"
+        <Select
+          label="Input for the item"
+          description="This input of the automation gets the data of each item"
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
           required
-          value={v.itemArgument}
-          onChange={(e) => set('itemArgument', e.currentTarget.value)}
+          data={inputs.map((a) => a.name)}
+          value={itemArgument}
+          onChange={(name) => set('itemArgument', name ?? '')}
+          allowDeselect={false}
+          error={
+            args && inputs.length === 0
+              ? 'This automation has no input that could take an item.'
+              : required.length > 1
+                ? `This automation needs ${required.map((a) => a.name).join(' and ')}. A queue can fill only one input.`
+                : itemArgument && unfilled.length > 0
+                  ? `This automation also needs ${unfilled[0].name}.`
+                  : undefined
+          }
         />
-      </Group>
-      <Group grow align="flex-start">
+      </Row>
+      <Row onPhones={2}>
         <NumberInput label="Max concurrency" min={1} max={100} value={v.maxConcurrency} onChange={(x) => set('maxConcurrency', num(x))} />
         <NumberInput label="Max attempts" min={1} max={20} value={v.maxAttempts} onChange={(x) => set('maxAttempts', num(x))} />
         <NumberInput label="First retry after (s)" min={0} max={86400} value={v.retryInitialSeconds} onChange={(x) => set('retryInitialSeconds', num(x))} />
         <NumberInput label="Backoff factor" min={1} max={10} step={0.5} decimalScale={2} value={v.retryBackoff} onChange={(x) => set('retryBackoff', num(x))} />
-      </Group>
+      </Row>
       <Text size="xs" c="dimmed">
-        Failed items are retried with exponential backoff until the attempts run out, then dead-lettered. Errors whose code starts with
-        "Business" and validation failures are not retried.
+        A failed item is tried again, each time after a longer wait. When its attempts are used up, it is set aside as a dead letter.
+        Errors whose code starts with "Business" and wrong inputs are not tried again.
       </Text>
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
           Cancel
         </Button>
-        <Button loading={submitting} disabled={!v.name.trim() || !v.automationId || !v.versionNumber} onClick={() => onSubmit(v)}>
+        <Button loading={submitting} disabled={!v.name.trim() || !args || !itemArgument || unfilled.length > 0} onClick={() => onSubmit({ ...v, versionNumber, itemArgument: itemArgument! })}>
           Save
         </Button>
       </Group>
@@ -125,24 +144,24 @@ export function QueueForm({
 }
 
 export function AddItemForm({
+  argument,
   submitting,
   onSubmit,
   onCancel,
 }: {
+  /** The input that gets the item, once it is known. */
+  argument: Argument | undefined
   submitting: boolean
   onSubmit: (values: { reference: string; payload: unknown; priority: number }) => void
   onCancel: () => void
 }) {
   const [reference, setReference] = useState('')
   const [payload, setPayload] = useState('{\n  \n}')
+  const [text, setText] = useState('')
   const [priority, setPriority] = useState<number | string>(50)
-  let parsed: unknown = undefined
-  let error: string | null = null
-  try {
-    parsed = JSON.parse(payload)
-  } catch {
-    error = 'Not valid JSON'
-  }
+  // A plain value is typed as it is; everything else is written as JSON.
+  const plain = argument && ['STRING', 'INTEGER', 'NUMBER', 'BOOLEAN'].includes(argument.type)
+  const { value: parsed, error } = plain ? parseInput(text, argument) : parseInput(payload, argument ?? { type: 'ANY' })
   return (
     <Stack>
       <TextInput
@@ -152,7 +171,19 @@ export function AddItemForm({
         onChange={(e) => setReference(e.currentTarget.value)}
         maxLength={200}
       />
-      <JsonInput label="Payload" value={payload} onChange={setPayload} autosize minRows={4} formatOnBlur error={error} />
+      {plain ? (
+        <InputField argument={{ ...argument, required: true, defaultValue: undefined }} text={text} onChange={setText} error={error} />
+      ) : (
+        <JsonInput
+          label="Data of the item"
+          description={'As JSON, for example {"supplier": "Acme", "amount": 250}'}
+          value={payload}
+          onChange={setPayload}
+          autosize
+          minRows={4}
+          error={error}
+        />
+      )}
       <NumberInput label="Priority" min={0} max={100} value={priority} onChange={setPriority} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
@@ -160,7 +191,7 @@ export function AddItemForm({
         </Button>
         <Button
           loading={submitting}
-          disabled={!!error}
+          disabled={parsed === undefined}
           onClick={() => onSubmit({ reference, payload: parsed, priority: typeof priority === 'number' ? priority : 50 })}
         >
           Add item

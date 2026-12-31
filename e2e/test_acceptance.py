@@ -27,6 +27,7 @@ from playwright.sync_api import Browser, expect
 
 from conftest import (
     ADMIN,
+    AUTH,
     BASH,
     FAILED,
     PICTURES,
@@ -289,6 +290,12 @@ def test_1_a_user_creates_and_publishes_a_workflow(world: World, person: Any, sh
     page.get_by_test_id("palette-log").wait_for()
     # First by hand: an activity from the list, which has to be connected before it can be published.
     page.get_by_test_id("palette-log").dblclick()
+    added = page.locator("[data-testid^=node-log]")
+    expect(added).to_have_count(1)
+    developer.click("Undo")
+    expect(added).to_have_count(0)
+    page.keyboard.press("Control+y")
+    expect(added).to_have_count(1)
     page.get_by_role("button", name="Publish").wait_for()
     expect(page.get_by_role("button", name="Publish")).to_be_disabled()
     # Then the whole workflow from a file.
@@ -346,8 +353,10 @@ def test_2_to_5_a_worker_does_the_work_and_the_result_is_right(
     developer.go(f"/t/{world.tenant}/automations/{world.ids['order']}")
     developer.click("Run")
     developer.choose("Environment", "Test")
-    page.get_by_label("Inputs").fill('{"vendor": "Müller & Söhne", "amount": 119.5}')
-    page.get_by_role("dialog").get_by_role("button", name="Run").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("vendor").fill("Müller & Söhne")
+    dialog.get_by_label("amount").fill("119.5")
+    dialog.get_by_role("button", name="Run").click()
     page.wait_for_url("**/executions/*")
     world.ids["first"] = page.url.rsplit("/", 1)[1].split("?")[0]
     developer.sees("SUCCEEDED", 90)
@@ -572,6 +581,66 @@ def test_the_marketplace_takes_packages_only_from_people_it_trusts(world: World,
     assert done["outputs"] == {"twice": 42}, done["error"]
 
 
+def test_a_moment_without_connection_costs_nothing(world: World, person: Any) -> None:
+    """It is away just when the page renews its sign-in. Whoever draws a workflow keeps what is not saved yet."""
+    developer = person(DEVELOPER)
+    page = developer.page
+    # The page renews one minute before its token ends. Here that is in 15 seconds instead of 4 minutes.
+    page.evaluate("""() => {
+        const key = Object.keys(sessionStorage).find(k => k.startsWith('oidc.user'))
+        const user = JSON.parse(sessionStorage.getItem(key))
+        sessionStorage.setItem(key, JSON.stringify({...user, expires_at: Math.floor(Date.now() / 1000) + 75}))
+    }""")
+    renewal = time.monotonic() + 15
+    developer.go(f"/t/{world.tenant}/automations/{world.ids['order']}/studio")
+    page.get_by_test_id("palette-log").dblclick()
+    developer.sees("Unsaved changes")
+    old = developer.token
+    assert time.monotonic() < renewal, "the page was too slow for this test"
+    page.context.set_offline(True)
+    page.wait_for_timeout((renewal - time.monotonic() + 4) * 1000)
+    expect(page.get_by_text("Unsaved changes")).to_be_visible()
+    assert developer.token == old
+    page.context.set_offline(False)
+    end = time.monotonic() + 20
+    while developer.token == old and time.monotonic() < end:
+        page.wait_for_timeout(500)
+    assert developer.token != old
+    expect(page.get_by_text("Unsaved changes")).to_be_visible()
+    developer.click("Undo")
+    developer.sees("Saved")
+
+
+def test_unsaved_work_survives_a_new_sign_in(world: World, person: Any) -> None:
+    """The session has ended, for example because the computer slept over lunch."""
+    developer = person(DEVELOPER)
+    page = developer.page
+    developer.go(f"/t/{world.tenant}/automations/{world.ids['order']}/studio")
+    page.get_by_test_id("palette-log").wait_for()
+    logs = page.locator("[data-testid^=node-log]")
+    before = logs.count()
+    # The identity provider ends the session, and from now on the servers refuse the token.
+    ended = httpx.post(f"https://{AUTH}/realms/studio-automation/protocol/openid-connect/logout", verify=False, data={
+        "client_id": "studio-web", "refresh_token": page.evaluate(
+            "JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('oidc.user'))))"
+            ".refresh_token")})
+    assert ended.status_code == 204, ended.text
+    refuse = lambda route: route.fulfill(status=401, json={"detail": "Authentication is required."})  # noqa: E731
+    page.route("**/api/v1/**", refuse)
+    page.get_by_test_id("palette-log").dblclick()
+    # Nobody is asked whether to leave: nothing gets lost.
+    page.get_by_label("Username or email").fill(developer.email)
+    page.unroute("**/api/v1/**", refuse)
+    page.locator("#password").fill(developer.password)
+    page.get_by_role("button", name="Sign In").click()
+    developer.sees("Your changes that were not saved are back.")
+    expect(logs).to_have_count(before + 1)
+    developer.sees("Unsaved changes")
+    developer.click("Undo")
+    developer.sees("Saved")
+    expect(logs).to_have_count(before)
+
+
 def test_11_the_pages_are_guarded(installation: Installation, world: World, person: Any) -> None:
     """The gateway's part of the security claims. The rest is measured elsewhere: see the reports."""
     headers = {k.lower(): v for k, v in person(BOSS).context.request.get(f"https://{STUDIO}/").headers.items()}
@@ -623,6 +692,40 @@ def test_11_the_pages_are_guarded(installation: Installation, world: World, pers
         ),
     ):
         assert secret not in dump and secret not in logs and secret not in inspected
+
+
+PAGES = ("", "workspaces", "automations", "executions", "approvals", "documents", "ai", "marketplace", "migration",
+         "queues", "workers", "connections", "credentials", "environments", "releases", "monitoring", "insights",
+         "governance", "access", "audit", "configuration", "notifications")
+
+
+def barriers(page: Any, axe: str) -> list[str]:
+    """What the rules of WCAG 2.2 AA find on the page that is open. They find only a part of all barriers."""
+    page.evaluate(axe)
+    found: list[str] = page.evaluate("""async () => (await axe.run(document, {resultTypes: ['violations'],
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']})).violations
+        .map(v => `${v.id} (${v.nodes.length}x): ${v.nodes[0].target}`)""")
+    return found
+
+
+def test_11_every_page_suits_screen_readers_and_phones(world: World, person: Any) -> None:
+    file = Path(__file__).parents[1] / "frontend/node_modules/axe-core/axe.min.js"
+    assert file.is_file(), "run 'npm ci' in frontend first"
+    boss, axe, faults = person(BOSS), file.read_text(encoding="utf-8"), []
+    page, before = boss.page, len(boss.problems)
+    for width, height in ((1500, 950), (375, 812)):
+        page.set_viewport_size({"width": width, "height": height})
+        for name in PAGES:
+            boss.go(f"/t/{world.tenant}/{name}")
+            expect(page.get_by_role("heading", level=1)).to_be_visible()
+            expect(page.locator(".mantine-Loader-root")).to_have_count(0)
+            wider = page.evaluate("(d) => d.scrollWidth - d.clientWidth", page.locator("html").element_handle())
+            if wider > 1:
+                faults.append(f"/{name}: {wider} pixels wider than a screen of {width}")
+            if width > 1000:
+                faults += [f"/{name}: {b}" for b in barriers(page, axe)]
+    page.set_viewport_size({"width": 1500, "height": 950})
+    assert faults + boss.problems[before:] == []
 
 
 def test_11_the_studio_stays_usable_with_large_workflows(world: World, person: Any,

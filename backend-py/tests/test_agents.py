@@ -99,7 +99,7 @@ def test_a_tool_that_only_reads_runs_at_once() -> None:
         "answer": {"city": "Oslo", "days": None}, "turns": 2, "model": "m-1", "aiGenerated": True, "toolsUsed": [
             {"tool": "find_city", "inputs": {"customer": "Lee", "year": None}, "outcome": "SUCCEEDED"}]}}
     assert [s.detail for s in done.steps if s.node_id == "agent"] == [
-        "Answered by m-1 after 2 turn(s), find_city succeeded"]
+        "Answered by m-1 after 2 turns, find_city succeeded"]
 
 
 def test_a_change_waits_for_a_person_who_sees_the_input() -> None:

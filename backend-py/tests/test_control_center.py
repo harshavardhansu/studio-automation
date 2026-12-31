@@ -1,6 +1,7 @@
 """Workspaces, projects, environments and automations, persisted end to end."""
 
 import uuid
+from typing import Any
 
 from tests.conftest import Api, Tenant
 
@@ -42,9 +43,7 @@ def test_automation_lifecycle_is_persisted_and_audited(api: Api, tenant: Tenant)
     assert tenant.get("/automations?q=sap")["totalItems"] == 1
     assert tenant.get("/automations?q=nothing-matches")["totalItems"] == 0
 
-    # Archiving the project blocks new automations; the audit trail records the update diff.
-    tenant.patch(f"/projects/{project}", {"name": "Accounts Payable", "status": "ARCHIVED", "version": 0})
-    tenant.post(f"/projects/{project}/automations", {"name": "Another", "criticality": "LOW"}, 409)
+    # The audit trail records the update diff.
     audit = tenant.get(f"/audit-events?resourceType=automation&resourceId={created['id']}")["items"]
     assert {"AUTOMATION_CREATED", "AUTOMATION_UPDATED", "WORKFLOW_DRAFT_SAVED", "AUTOMATION_VERSION_PUBLISHED",
             "AUTOMATION_VERSION_RETIRED"} <= {e["action"] for e in audit}
@@ -58,6 +57,41 @@ def test_automation_lifecycle_is_persisted_and_audited(api: Api, tenant: Tenant)
     assert dashboard["automations"]["byCriticality"]["CRITICAL"] == 1
     assert dashboard["automations"]["publishedVersions"] == 1
     assert dashboard["executions"]["available"] is True
+
+
+def test_nothing_stays_active_in_what_is_archived(tenant: Tenant) -> None:
+    """The schedules of an active automation keep running, so what holds one cannot be archived."""
+    workspace = tenant.post("/workspaces", {"name": "Finance"})["id"]
+    project = tenant.post(f"/workspaces/{workspace}/projects", {"name": "Payables"})["id"]
+    automation = tenant.post(f"/projects/{project}/automations", {"name": "Intake", "criticality": "LOW"})["id"]
+    paths = {"Finance": f"/workspaces/{workspace}", "Payables": f"/projects/{project}",
+             "Intake": f"/automations/{automation}"}
+
+    def change(name: str, status: str, expected: int = 200) -> Any:
+        version = tenant.get(paths[name])["version"]
+        extra = {"criticality": "LOW"} if name == "Intake" else {}
+        return tenant.patch(paths[name], {"name": name, "status": status, "version": version, **extra}, expected)
+
+    assert change("Finance", "ARCHIVED", 409)["detail"] == \
+        "The workspace still has 1 active project. Archive that first."
+    assert change("Payables", "ARCHIVED", 409)["detail"] == \
+        "The project still has 1 active automation. Archive that first."
+    tenant.post(f"/projects/{project}/automations", {"name": "Second", "criticality": "LOW"})
+    assert change("Payables", "ARCHIVED", 409)["detail"] == \
+        "The project still has 2 active automations. Archive them first."
+    [second] = tenant.get("/automations?q=Second")["items"]
+    paths["Second"] = f"/automations/{second['id']}"
+    tenant.patch(paths["Second"], {"name": "Second", "status": "ARCHIVED", "version": 0, "criticality": "LOW"})
+    for name in ("Intake", "Payables", "Finance"):
+        assert change(name, "ARCHIVED")["status"] == "ARCHIVED"
+
+    # Neither something new nor something old becomes active in what is archived.
+    tenant.post(f"/workspaces/{workspace}/projects", {"name": "Another"}, 409)
+    tenant.post(f"/projects/{project}/automations", {"name": "Another", "criticality": "LOW"}, 409)
+    assert change("Payables", "ACTIVE", 409)["detail"] == "The workspace is archived. Restore that first."
+    assert change("Intake", "ACTIVE", 409)["detail"] == "The project is archived. Restore that first."
+    for name in ("Finance", "Payables", "Intake"):
+        assert change(name, "ACTIVE")["status"] == "ACTIVE"
 
 
 def test_environments_are_managed_per_tenant(tenant: Tenant) -> None:

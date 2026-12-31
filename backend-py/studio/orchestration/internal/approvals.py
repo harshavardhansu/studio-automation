@@ -19,6 +19,7 @@ from studio.shared.audit import AuditPublisher
 from studio.shared.context import TenantContext
 from studio.shared.db import Database, Row
 from studio.shared.errors import conflict, forbidden, not_found
+from studio.shared.events import EventBus, Settled
 from studio.shared.models import ApiModel, Timestamp
 
 
@@ -77,7 +78,7 @@ _SELECT = """
 class ApprovalService:
     def __init__(self, db: Database, current_user: CurrentUserProvider, members: MemberDirectory,
                  directory: AutomationDirectory, lifecycle: ExecutionLifecycle, tasks: EngineTasks,
-                 documents: DocumentDirectory, audit: AuditPublisher) -> None:
+                 documents: DocumentDirectory, audit: AuditPublisher, events: EventBus) -> None:
         self._db = db
         self._current_user = current_user
         self._members = members
@@ -86,6 +87,7 @@ class ApprovalService:
         self._tasks = tasks
         self._documents = documents
         self._audit = audit
+        self._events = events
 
     def inbox(self) -> list[ApprovalView]:
         """Pending approvals the current member may decide, oldest first."""
@@ -125,6 +127,7 @@ class ApprovalService:
             update execution_wait
                set status = 'RESOLVED', resolution = cast(:r as jsonb), resolved_at = :now, resolved_by = :u
              where id = :id and status = 'PENDING'""", now=now, u=user.id, id=row["id"], r=jsonb(resolution))
+        self._events.publish(Settled(e.tenant_id, [row["id"]]))
         self._lifecycle.note(e, f"{decision.capitalize()} by {user.email}", user.actor)
         if not e.paused:
             self._tasks.request_by("ADVANCE", e.tenant_id, e.id, now, e.priority)

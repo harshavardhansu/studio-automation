@@ -1,11 +1,11 @@
-import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Menu, Modal, SimpleGrid, Stack, Table, Text, Textarea, Timeline } from '@mantine/core'
+import { Alert, Anchor, Breadcrumbs, Button, Card, Group, Menu, Modal, SimpleGrid, Stack, Table, Text, Textarea, Timeline } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useApi } from '../api/client'
 import { tenantApi, useAccess, useTenantId } from '../api/hooks'
 import type { CreatedWorker, Worker, WorkerEvent, WorkerTask } from '../api/types'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../components/common'
+import { EmptyState, OwnWord, PageHeader, QueryState, StatusBadge, WideTable } from '../components/common'
 import { formatDateTime, useActionMutation } from '../components/helpers'
 import { RegistrationKeyModal } from './WorkersPage'
 
@@ -82,7 +82,7 @@ export function WorkerDetailPage() {
   })
 
   return (
-    <QueryState query={worker}>
+    <QueryState query={worker} page="Worker">
       {(w) => (
         <>
           <Breadcrumbs mb="xs">
@@ -135,9 +135,9 @@ export function WorkerDetailPage() {
               <Field label="Capabilities">
                 <Group gap={4}>
                   {w.capabilities.length === 0 ? '—' : w.capabilities.map((c) => (
-                    <Badge key={c} variant="outline" size="sm">
+                    <OwnWord key={c} size="sm">
                       {c}
-                    </Badge>
+                    </OwnWord>
                   ))}
                 </Group>
               </Field>
@@ -162,7 +162,7 @@ export function WorkerDetailPage() {
                   items.length === 0 ? (
                     <EmptyState>No tasks yet.</EmptyState>
                   ) : (
-                    <Table>
+                    <WideTable>
                       <Table.Thead>
                         <Table.Tr>
                           <Table.Th>Activity</Table.Th>
@@ -187,7 +187,7 @@ export function WorkerDetailPage() {
                           </Table.Tr>
                         ))}
                       </Table.Tbody>
-                    </Table>
+                    </WideTable>
                   )
                 }
               </QueryState>

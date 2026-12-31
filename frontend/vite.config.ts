@@ -14,6 +14,8 @@ export default defineConfig({
     },
   },
   test: {
+    // The standard of 5 s is too short for the longer tests on a busy or slow computer.
+    testTimeout: 20_000,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
   },

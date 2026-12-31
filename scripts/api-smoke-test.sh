@@ -8,19 +8,23 @@ set -euo pipefail
 KC=http://localhost:8180/realms/studio-automation/protocol/openid-connect/token
 API=http://localhost:8080/api/v1
 RUN=$(date +%s)
+ANSWER=${TMPDIR:-/tmp}/smoke.$$
+trap 'rm -f "$ANSWER"' EXIT
+# On Windows, python3 can be a mere link to the Microsoft Store.
+for PYTHON in python3 python py; do "$PYTHON" -c "" 2>/dev/null && break; done
 
 token() {
   curl -sf -X POST "$KC" -d grant_type=password -d client_id=studio-dev-tester -d scope=openid \
-       -d username="$1" --data-urlencode "password=$STUDIO_DEV_PASSWORD" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+       -d username="$1" --data-urlencode "password=$STUDIO_DEV_PASSWORD" | "$PYTHON" -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
 }
 call() { # method path token [json] -> prints "status body"
   local method=$1 path=$2 tok=$3 body=${4:-}
   if [ -n "$body" ]; then
-    curl -s -o /tmp/smoke.$$ -w '%{http_code}' -X "$method" "$API$path" -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' -d "$body"
+    curl -s -o "$ANSWER" -w '%{http_code}' -X "$method" "$API$path" -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' -d "$body"
   else
-    curl -s -o /tmp/smoke.$$ -w '%{http_code}' -X "$method" "$API$path" -H "Authorization: Bearer $tok"
+    curl -s -o "$ANSWER" -w '%{http_code}' -X "$method" "$API$path" -H "Authorization: Bearer $tok"
   fi
-  printf ' '; cat /tmp/smoke.$$; echo
+  printf ' '; cat "$ANSWER"; echo
 }
 expect() { # expected-status description -- command...
   local want=$1 what=$2; shift 2
@@ -28,7 +32,7 @@ expect() { # expected-status description -- command...
   if [ "$got" = "$want" ]; then echo "PASS  $what ($got)"; else echo "FAIL  $what: expected $want, got $out"; exit 1; fi
   LAST=${out#* }
 }
-field() { python3 -c "import json,sys; print(json.loads(sys.argv[1])$1)" "$LAST"; }
+field() { "$PYTHON" -c "import json,sys; print(json.loads(sys.argv[1])$1)" "$LAST"; }
 
 PA=$(token platform.admin); TA=$(token tenant.admin); DEV=$(token developer); OUT=$(token outsider)
 
@@ -63,5 +67,4 @@ expect 403 "developer cannot create workspaces" call POST "/tenants/$T/workspace
 expect 200 "developer has role notification" call GET "/tenants/$T/notifications" "$DEV"
 expect 200 "audit chain verifies" call GET "/tenants/$T/audit-events/verification" "$TA"
 [ "$(field "['valid']")" = "True" ] && echo "PASS  audit chain valid ($(field "['eventsChecked']") events)" || { echo "FAIL  audit chain"; exit 1; }
-rm -f /tmp/smoke.$$
 echo "All smoke checks passed for tenant $T"
